@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\DocumentResource;
 use App\Models\Client;
 use App\Models\Document;
+use App\Models\DocumentRevision;
 use App\Models\Engagement;
 use App\Services\RetainerBilling;
 use App\Support\BillingProfile;
@@ -304,6 +305,108 @@ class DocumentController extends Controller
         $document->delete();
 
         return response()->json(null, 204);
+    }
+
+    /**
+     * Change the prices or dates of an issued invoice, keeping its number.
+     *
+     * Allowed: lines, discount, issue and due dates. Not allowed: the
+     * number, the client, the billed-to details. The new total may not fall
+     * below what has already been paid plus what credit notes took off (that
+     * would make the client a creditor: write a credit note or refund
+     * instead). Every change is recorded with who made it and the figures
+     * before and after.
+     */
+    public function amend(Request $request, Document $document): DocumentResource
+    {
+        if ($document->type !== 'invoice' || $document->status !== 'sent' || ! $document->number) {
+            throw ValidationException::withMessages([
+                'status' => 'Only an issued invoice that is not cancelled can be amended. Drafts are edited directly.',
+            ]);
+        }
+
+        $data = $request->validate([
+            'issue_date' => ['nullable', 'date'],
+            'due_date' => ['nullable', 'date', 'after_or_equal:issue_date'],
+            'discount_type' => ['nullable', Rule::in(Document::DISCOUNT_TYPES)],
+            'discount_value' => [
+                'nullable', 'numeric', 'min:0', 'max:99999999.99',
+                Rule::when($request->input('discount_type') === 'percent', ['max:100']),
+            ],
+            'discount_label' => ['nullable', 'string', 'max:120'],
+            'reason' => ['nullable', 'string', 'max:190'],
+            'items' => ['required', 'array', 'min:1', 'max:60'],
+            'items.*.description' => ['required', 'string', 'max:500'],
+            'items.*.quantity' => ['required', 'numeric', 'min:0', 'max:99999'],
+            'items.*.unit_price' => ['required', 'numeric', 'min:0', 'max:99999999.99'],
+        ]);
+
+        $document->load('items', 'payments');
+        $before = $document->snapshot();
+        $paid = $document->paidCentimes();
+        $credited = $document->creditedCentimes();
+
+        $discount = (float) ($data['discount_value'] ?? 0);
+        $hasDiscount = ! empty($data['discount_type']) && $discount > 0;
+
+        DB::transaction(function () use ($request, $document, $data, $hasDiscount, $discount, $before, $paid, $credited) {
+            $document->fill([
+                'issue_date' => $data['issue_date'] ?? $document->issue_date,
+                'due_date' => $data['due_date'] ?? $document->due_date,
+                'discount_type' => $hasDiscount ? $data['discount_type'] : null,
+                'discount_value' => $hasDiscount ? $discount : null,
+                'discount_label' => $hasDiscount ? ($data['discount_label'] ?? null) : null,
+            ])->save();
+
+            $document->items()->delete();
+            foreach (array_values($data['items']) as $position => $item) {
+                $document->items()->create([
+                    'position' => $position,
+                    'description' => $item['description'],
+                    'quantity' => $item['quantity'],
+                    'unit_price' => $item['unit_price'],
+                ]);
+            }
+
+            $document->unsetRelation('items');
+            $document->load('items');
+
+            // Checked on the saved figures, so the discount, VAT and
+            // rounding are the real ones; thrown inside the transaction so
+            // the whole edit is rolled back.
+            if ($document->totalCentimes() < $paid + $credited) {
+                throw ValidationException::withMessages([
+                    'items' => 'The new total is less than what has already been paid or credited on this invoice. Write a credit note or refund the difference instead.',
+                ]);
+            }
+
+            $after = $document->snapshot();
+
+            if ($after !== $before) {
+                DocumentRevision::create([
+                    'document_id' => $document->id,
+                    'user_id' => $request->user()?->id,
+                    'reason' => $data['reason'] ?? null,
+                    'before' => $before,
+                    'after' => $after,
+                ]);
+            }
+        });
+
+        return new DocumentResource($document->fresh()->load('items', 'payments'));
+    }
+
+    /** Who changed what on an issued invoice, newest first. */
+    public function revisions(Document $document): JsonResponse
+    {
+        return response()->json(['data' => $document->revisions()->with('user:id,name')->get()->map(fn (DocumentRevision $r) => [
+            'id' => $r->id,
+            'at' => $r->created_at?->toIso8601String(),
+            'by' => $r->user?->name,
+            'reason' => $r->reason,
+            'before' => $r->before,
+            'after' => $r->after,
+        ])]);
     }
 
     /**

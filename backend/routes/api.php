@@ -331,6 +331,11 @@ Route::prefix('v1')->group(function () {
                 ->middleware('can:money.manage');
             Route::delete('/documents/{document}', [DocumentController::class, 'destroy'])
                 ->middleware('can:money.manage');
+            // Prices and dates of an issued invoice, same number, audited.
+            Route::put('/documents/{document}/amend', [DocumentController::class, 'amend'])
+                ->middleware('can:money.manage');
+            Route::get('/documents/{document}/revisions', [DocumentController::class, 'revisions'])
+                ->middleware('can:money.view');
             // Correcting an issued invoice: a credit note, or credit + fresh draft.
             Route::post('/documents/{document}/credit-note', [DocumentController::class, 'creditNote'])
                 ->middleware('can:money.manage');

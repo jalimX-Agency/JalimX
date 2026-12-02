@@ -64,6 +64,34 @@ class Document extends Model
         return $this->belongsTo(self::class, 'credit_for_id');
     }
 
+    public function revisions(): HasMany
+    {
+        return $this->hasMany(DocumentRevision::class)->latest('id');
+    }
+
+    /**
+     * The figures an edit can change, for the audit trail.
+     *
+     * @return array<string, mixed>
+     */
+    public function snapshot(): array
+    {
+        $this->loadMissing('items');
+
+        return [
+            'issue_date' => $this->issue_date?->toDateString(),
+            'due_date' => $this->due_date?->toDateString(),
+            'discount_type' => $this->discount_type,
+            'discount_value' => $this->discount_value !== null ? (string) $this->discount_value : null,
+            'items' => $this->items->map(fn (DocumentItem $i) => [
+                'description' => $i->description,
+                'quantity' => (string) $i->quantity,
+                'unit_price' => (string) $i->unit_price,
+            ])->all(),
+            'total' => number_format($this->totalCentimes() / 100, 2, '.', ''),
+        ];
+    }
+
     /** Credit notes written against this invoice. */
     public function creditNotes(): HasMany
     {

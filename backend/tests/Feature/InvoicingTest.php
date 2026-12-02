@@ -475,4 +475,126 @@ class InvoicingTest extends TestCase
         $this->assertStringStartsWith('%PDF', $notePdf);
         $this->assertSame('AV-2026-0001.pdf', DocumentPdf::filename($note->fresh()));
     }
+
+    private function amendBody(array $over = []): array
+    {
+        return $over + [
+            'issue_date' => '2026-12-02',
+            'due_date' => '2026-12-20',
+            'reason' => 'Price agreed down',
+            'items' => [['description' => 'Work', 'quantity' => 1, 'unit_price' => 800]],
+        ];
+    }
+
+    public function test_an_issued_invoice_can_have_prices_and_dates_changed_with_the_same_number(): void
+    {
+        $doc = $this->invoice(1000);
+        $number = $doc->number;
+
+        $res = $this->putJson("/api/v1/admin/documents/{$doc->id}/amend", $this->amendBody())->assertOk();
+
+        $this->assertSame($number, $res->json('data.number'));
+        $this->assertSame('800.00', $res->json('data.totals.total'));
+        $this->assertSame('2026-12-20', $res->json('data.due_date'));
+        $this->assertSame('sent', $res->json('data.status'));
+        $this->assertSame($number, $doc->fresh()->number);
+    }
+
+    public function test_an_amendment_is_recorded_with_who_when_before_and_after(): void
+    {
+        $doc = $this->invoice(1000);
+        $this->putJson("/api/v1/admin/documents/{$doc->id}/amend", $this->amendBody())->assertOk();
+
+        $rev = $this->getJson("/api/v1/admin/documents/{$doc->id}/revisions")->assertOk()->json('data.0');
+
+        $this->assertSame('Price agreed down', $rev['reason']);
+        $this->assertNotNull($rev['by']);
+        $this->assertNotNull($rev['at']);
+        $this->assertSame('1000.00', $rev['before']['total']);
+        $this->assertSame('800.00', $rev['after']['total']);
+        $this->assertSame('2026-12-05', $rev['before']['due_date']);
+        $this->assertSame('2026-12-20', $rev['after']['due_date']);
+    }
+
+    public function test_an_unchanged_amendment_leaves_no_revision(): void
+    {
+        $doc = $this->invoice(1000);
+        $this->putJson("/api/v1/admin/documents/{$doc->id}/amend", $this->amendBody([
+            'issue_date' => '2026-12-01', 'due_date' => '2026-12-05',
+            'items' => [['description' => 'Work', 'quantity' => 1, 'unit_price' => 1000]],
+        ]))->assertOk();
+
+        $this->assertSame(0, $doc->revisions()->count());
+    }
+
+    public function test_the_new_total_cannot_fall_below_what_is_paid_and_nothing_changes(): void
+    {
+        $doc = $this->invoice(1000);
+        $doc->payments()->create(['amount' => 900, 'paid_on' => '2026-12-02', 'method' => 'cash']);
+
+        $this->putJson("/api/v1/admin/documents/{$doc->id}/amend", $this->amendBody())->assertStatus(422);
+
+        $doc = $doc->fresh()->load('items');
+        $this->assertSame(100000, $doc->totalCentimes());
+        $this->assertSame(0, $doc->revisions()->count());
+
+        // Down to exactly what was paid is allowed: the invoice is then settled.
+        $this->putJson("/api/v1/admin/documents/{$doc->id}/amend", $this->amendBody([
+            'items' => [['description' => 'Work', 'quantity' => 1, 'unit_price' => 900]],
+        ]))->assertOk()->assertJsonPath('data.settled', true);
+    }
+
+    public function test_the_new_total_cannot_fall_below_what_credit_notes_took_off_plus_payments(): void
+    {
+        $doc = $this->invoice(1000);
+        $doc->payments()->create(['amount' => 300, 'paid_on' => '2026-12-02', 'method' => 'cash']);
+        $this->postJson("/api/v1/admin/documents/{$doc->id}/credit-note", ['amount' => 400])->assertCreated();
+        $this->postJson('/api/v1/admin/documents/'.$doc->creditNotes()->first()->id.'/issue')->assertOk();
+
+        $this->putJson("/api/v1/admin/documents/{$doc->id}/amend", $this->amendBody())->assertOk(); // 800 >= 700
+        $this->putJson("/api/v1/admin/documents/{$doc->id}/amend", $this->amendBody([
+            'items' => [['description' => 'Work', 'quantity' => 1, 'unit_price' => 650]],
+        ]))->assertStatus(422);
+    }
+
+    public function test_the_balance_follows_an_amendment(): void
+    {
+        $doc = $this->invoice(1000);
+        $doc->payments()->create(['amount' => 300, 'paid_on' => '2026-12-02', 'method' => 'cash']);
+
+        $this->putJson("/api/v1/admin/documents/{$doc->id}/amend", $this->amendBody())
+            ->assertJsonPath('data.totals.due', '500.00');
+
+        $this->assertSame('500.00', $this->getJson('/api/v1/admin/overview')->json('data.money.0.outstanding'));
+    }
+
+    public function test_drafts_cancelled_quotes_and_credit_notes_cannot_be_amended(): void
+    {
+        $draft = $this->invoice(1000, [], false);
+        $this->putJson("/api/v1/admin/documents/{$draft->id}/amend", $this->amendBody())->assertStatus(422);
+
+        $cancelled = $this->invoice(1000);
+        $this->postJson("/api/v1/admin/documents/{$cancelled->id}/status", ['status' => 'cancelled'])->assertOk();
+        $this->putJson("/api/v1/admin/documents/{$cancelled->id}/amend", $this->amendBody())->assertStatus(422);
+
+        $doc = $this->invoice(1000);
+        $this->postJson("/api/v1/admin/documents/{$doc->id}/credit-note")->assertCreated();
+        $note = $doc->creditNotes()->first();
+        $this->postJson("/api/v1/admin/documents/{$note->id}/issue")->assertOk();
+        $this->putJson("/api/v1/admin/documents/{$note->id}/amend", $this->amendBody())->assertStatus(422);
+    }
+
+    public function test_amending_needs_the_manage_permission(): void
+    {
+        $doc = $this->invoice(1000);
+        $role = Role::create(['name' => 'Reader', 'guard_name' => 'web']);
+        $role->forceFill(['client_scope' => 'all'])->save();
+        $role->syncPermissions(['money.view']);
+        $user = User::factory()->create();
+        $user->assignRole($role);
+        Sanctum::actingAs($user);
+
+        $this->putJson("/api/v1/admin/documents/{$doc->id}/amend", $this->amendBody())->assertForbidden();
+        $this->getJson("/api/v1/admin/documents/{$doc->id}/revisions")->assertOk();
+    }
 }
