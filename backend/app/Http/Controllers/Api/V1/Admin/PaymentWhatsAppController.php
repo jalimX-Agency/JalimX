@@ -31,7 +31,7 @@ class PaymentWhatsAppController extends Controller
         $to = ClientMessenger::number($data['to'] ?? null, $client->phone);
 
         $currency = (string) $document->currency;
-        $due = $document->totalCentimes() - $document->paidCentimes();
+        $due = $document->balanceCentimes();
 
         try {
             ClientMessenger::make()->send(

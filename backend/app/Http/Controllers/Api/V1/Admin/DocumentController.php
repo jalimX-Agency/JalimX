@@ -7,6 +7,7 @@ use App\Http\Resources\DocumentResource;
 use App\Models\Client;
 use App\Models\Document;
 use App\Models\Engagement;
+use App\Services\RetainerBilling;
 use App\Support\BillingProfile;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -28,7 +29,8 @@ class DocumentController extends Controller
     public function store(Request $request, Client $client): JsonResponse
     {
         $data = $request->validate([
-            'type' => ['required', Rule::in(Document::TYPES)],
+            // A credit note is written from the invoice it corrects, never from scratch.
+            'type' => ['required', Rule::in(['quote', 'invoice'])],
             'engagement_id' => [
                 'nullable', 'integer',
                 // Someone else's engagement on this client's invoice would be
@@ -202,6 +204,10 @@ class DocumentController extends Controller
 
         $client = $document->client;
 
+        if ($document->type === 'credit_note') {
+            $this->refuseOverCredit($document);
+        }
+
         /*
          * All of it or none of it. Issuing is three writes - the status, the
          * frozen details, the number - and a document left sent without a
@@ -273,9 +279,167 @@ class DocumentController extends Controller
      */
     public function destroy(Document $document): JsonResponse
     {
+        /*
+         * Money that was recorded, or a credit note that was written, is
+         * part of the books. Deleting it would take the payments with it
+         * and leave a hole in the numbering, so the answer is a credit
+         * note (or cancelling), never a delete.
+         */
+        if ($document->status !== 'draft') {
+            $document->loadMissing('payments');
+
+            if ($document->payments->isNotEmpty()) {
+                return response()->json([
+                    'message' => 'This invoice has payments recorded against it, so it cannot be deleted. Cancel it, or write a credit note.',
+                ], 409);
+            }
+
+            if ($document->creditNotes()->exists()) {
+                return response()->json([
+                    'message' => 'A credit note refers to this invoice, so it cannot be deleted.',
+                ], 409);
+            }
+        }
+
         $document->delete();
 
         return response()->json(null, 204);
+    }
+
+    /**
+     * A credit note against an issued invoice: a draft that copies its lines
+     * (or a share of them), to be edited and issued like any document. This
+     * is how an issued invoice is corrected: it is never edited in place.
+     *
+     * `amount` credits a single sum instead of every line.
+     */
+    public function creditNote(Request $request, Document $document): JsonResponse
+    {
+        $data = $request->validate([
+            'amount' => ['nullable', 'numeric', 'min:0.01', 'max:99999999.99'],
+            'reason' => ['nullable', 'string', 'max:190'],
+        ]);
+
+        $note = DB::transaction(fn () => $this->makeCreditNote($document, $data['amount'] ?? null, $data['reason'] ?? null));
+
+        return response()->json(['data' => new DocumentResource($note->load('items', 'payments'))], 201);
+    }
+
+    /**
+     * "Edit" an issued invoice: a full credit note that cancels it out, and
+     * a fresh draft copy to fix and issue. Both are drafts; the original
+     * stays as it was issued, with its number.
+     */
+    public function correct(Document $document): JsonResponse
+    {
+        [$note, $copy] = DB::transaction(function () use ($document) {
+            $note = $this->makeCreditNote($document, null, 'Correction');
+
+            $copy = $document->client->documents()->create([
+                'type' => 'invoice',
+                'engagement_id' => $document->engagement_id,
+                'status' => 'draft',
+                'period' => $document->period?->toDateString(),
+                'issue_date' => now()->toDateString(),
+                'due_date' => now()->addDays(30)->toDateString(),
+                'currency' => $document->currency,
+                'tva_rate' => $document->tva_rate,
+                'discount_type' => $document->discount_type,
+                'discount_value' => $document->discount_value,
+                'discount_label' => $document->discount_label,
+                'subject' => $document->subject,
+                'notes' => $document->notes,
+                'terms' => $document->terms,
+            ]);
+
+            foreach ($document->items as $i => $item) {
+                $copy->items()->create([
+                    'position' => $i,
+                    'description' => $item->description,
+                    'quantity' => $item->quantity,
+                    'unit_price' => $item->unit_price,
+                ]);
+            }
+
+            return [$note, $copy];
+        });
+
+        return response()->json(['data' => [
+            'credit_note' => new DocumentResource($note->load('items', 'payments')),
+            'replacement' => new DocumentResource($copy->load('items', 'payments')),
+        ]], 201);
+    }
+
+    private function makeCreditNote(Document $invoice, ?string $amount, ?string $reason): Document
+    {
+        if ($invoice->type !== 'invoice' || $invoice->status !== 'sent' || ! $invoice->number) {
+            throw ValidationException::withMessages([
+                'document' => 'Only an issued invoice can be credited.',
+            ]);
+        }
+
+        $invoice->load('items', 'client');
+
+        $note = $invoice->client->documents()->create([
+            'type' => 'credit_note',
+            'credit_for_id' => $invoice->id,
+            'engagement_id' => $invoice->engagement_id,
+            'status' => 'draft',
+            'issue_date' => now()->toDateString(),
+            'currency' => $invoice->currency,
+            'tva_rate' => $invoice->tva_rate,
+            'subject' => 'Avoir sur '.$invoice->number,
+            'notes' => $reason,
+        ]);
+
+        if ($amount !== null) {
+            $note->items()->create([
+                'position' => 0,
+                'description' => 'Avoir sur la facture '.$invoice->number,
+                'quantity' => 1,
+                'unit_price' => (float) $amount,
+            ]);
+
+            return $note;
+        }
+
+        foreach ($invoice->items as $i => $item) {
+            $note->items()->create([
+                'position' => $i,
+                'description' => $item->description,
+                'quantity' => $item->quantity,
+                'unit_price' => $item->unit_price,
+            ]);
+        }
+
+        // The invoice's own discount comes off too, or the note would
+        // credit more than the client was ever charged.
+        $note->update([
+            'discount_type' => $invoice->discount_type,
+            'discount_value' => $invoice->discount_value,
+            'discount_label' => $invoice->discount_label,
+        ]);
+
+        return $note;
+    }
+
+    /** A credit note may not credit more than the invoice came to. */
+    private function refuseOverCredit(Document $note): void
+    {
+        $invoice = $note->creditFor;
+
+        if (! $invoice) {
+            return;
+        }
+
+        $invoice->load('items');
+        $room = $invoice->totalCentimes() - $invoice->creditedCentimes();
+
+        if ($note->totalCentimes() > $room) {
+            throw ValidationException::withMessages([
+                'items' => 'This credit note is more than what is left of the invoice it corrects.',
+            ]);
+        }
     }
 
     /** @return array<string, mixed>|null */
@@ -312,14 +476,16 @@ class DocumentController extends Controller
             ],
             // A retainer's month, with the dates it covers so the client
             // sees exactly which one this is.
-            'month' => [
-                'position' => 0,
-                'description' => $cycle
-                    ? $engagement->title.' — du '.$cycle['start']->format('d/m/Y').' au '.$cycle['end']->format('d/m/Y')
-                    : $engagement->title.' — '.($period ?? now())->translatedFormat('F Y'),
-                'quantity' => 1,
-                'unit_price' => $budget / 100,
-            ],
+            'month' => $period
+                ? RetainerBilling::lineFor($engagement, $period)
+                : [
+                    'position' => 0,
+                    'description' => $cycle
+                        ? $engagement->title.' — du '.$cycle['start']->format('d/m/Y').' au '.$cycle['end']->format('d/m/Y')
+                        : $engagement->title.' — '.($period ?? now())->translatedFormat('F Y'),
+                    'quantity' => 1,
+                    'unit_price' => $budget / 100,
+                ],
             default => null,
         };
     }

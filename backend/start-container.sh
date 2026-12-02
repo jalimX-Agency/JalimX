@@ -23,4 +23,15 @@ php artisan storage:link --force || true
 php artisan optimize:clear
 php artisan optimize
 
+# Railway has no cron of its own, and nothing else in this container ran the
+# Laravel scheduler, so task reminders, the monthly invoice drafts and the
+# overdue reminders never fired. A once-a-minute loop in the background is
+# the standard stand-in. /api/v1/admin/scheduler-status reports its heartbeat.
+(
+  while true; do
+    php artisan schedule:run --no-interaction >/dev/null 2>&1 || true
+    sleep 60
+  done
+) &
+
 exec docker-php-entrypoint --config /Caddyfile --adapter caddyfile

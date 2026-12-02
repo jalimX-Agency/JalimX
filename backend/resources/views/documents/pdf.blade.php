@@ -5,7 +5,7 @@
      * loudly in a browser.
      */
     $isInvoice = $document->type === 'invoice';
-    $heading = $isInvoice ? 'FACTURE' : 'DEVIS';
+    $heading = match ($document->type) { 'invoice' => 'FACTURE', 'credit_note' => 'AVOIR', default => 'DEVIS' };
     $currency = $document->currency;
 
     $money = fn ($amount) => number_format((float) $amount, 2, ',', ' ').' '.$currency;
@@ -246,11 +246,19 @@
                     <td>Total TTC</td>
                     <td class="num">{{ $money($totals['total']) }}</td>
                 </tr>
-                @if ((float) $totals['paid'] > 0)
-                    <tr>
-                        <td class="muted">Déjà réglé</td>
-                        <td class="num">− {{ $money($totals['paid']) }}</td>
-                    </tr>
+                @if ($document->type === 'invoice' && ((float) $totals['paid'] > 0 || (float) $totals['credited'] > 0))
+                    @if ((float) $totals['credited'] > 0)
+                        <tr>
+                            <td class="muted">Avoirs</td>
+                            <td class="num">− {{ $money($totals['credited']) }}</td>
+                        </tr>
+                    @endif
+                    @if ((float) $totals['paid'] > 0)
+                        <tr>
+                            <td class="muted">Déjà réglé</td>
+                            <td class="num">− {{ $money($totals['paid']) }}</td>
+                        </tr>
+                    @endif
                     <tr class="due">
                         <td>Reste à payer</td>
                         <td class="num">{{ $money($totals['due']) }}</td>

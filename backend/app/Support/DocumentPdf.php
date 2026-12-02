@@ -37,9 +37,8 @@ final class DocumentPdf
                 'tva' => DocumentResource::amount($document->tvaCentimes()),
                 'total' => DocumentResource::amount($document->totalCentimes()),
                 'paid' => DocumentResource::amount($document->paidCentimes()),
-                'due' => DocumentResource::amount(
-                    $document->totalCentimes() - $document->paidCentimes()
-                ),
+                'credited' => DocumentResource::amount($document->creditedCentimes()),
+                'due' => DocumentResource::amount($document->balanceCentimes()),
             ],
         ])
             ->setPaper('a4')

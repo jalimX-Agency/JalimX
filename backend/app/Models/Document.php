@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\DB;
  */
 class Document extends Model
 {
-    public const TYPES = ['quote', 'invoice'];
+    public const TYPES = ['quote', 'invoice', 'credit_note'];
 
     /** Shared by both types; the dashboard only offers the ones that fit. */
     public const STATUSES = ['draft', 'sent', 'accepted', 'declined', 'cancelled'];
@@ -28,7 +28,7 @@ class Document extends Model
     public const DISCOUNT_TYPES = ['percent', 'amount'];
 
     protected $fillable = [
-        'client_id', 'engagement_id', 'type', 'status',
+        'client_id', 'engagement_id', 'credit_for_id', 'type', 'status',
         'issue_date', 'due_date', 'period', 'currency', 'tva_rate',
         'discount_type', 'discount_value', 'discount_label',
         'subject', 'notes', 'terms',
@@ -40,6 +40,7 @@ class Document extends Model
             'issue_date' => 'date',
             'due_date' => 'date',
             'period' => 'date',
+            'last_reminded_at' => 'datetime',
             'tva_rate' => 'decimal:2',
             'discount_value' => 'decimal:2',
             'bill_to' => 'array',
@@ -55,6 +56,18 @@ class Document extends Model
     public function engagement(): BelongsTo
     {
         return $this->belongsTo(Engagement::class);
+    }
+
+    /** The invoice this credit note corrects. */
+    public function creditFor(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'credit_for_id');
+    }
+
+    /** Credit notes written against this invoice. */
+    public function creditNotes(): HasMany
+    {
+        return $this->hasMany(self::class, 'credit_for_id');
     }
 
     public function items(): HasMany
@@ -125,6 +138,29 @@ class Document extends Model
         );
     }
 
+    /** What issued credit notes take off this invoice, in centimes. */
+    public function creditedCentimes(): int
+    {
+        if ($this->type !== 'invoice') {
+            return 0;
+        }
+
+        return $this->creditNotes()
+            ->where('status', 'sent')
+            ->with('items')
+            ->get()
+            ->sum(fn (Document $note) => $note->totalCentimes());
+    }
+
+    /**
+     * What the client still owes: the total, less payments, less credit
+     * notes. Never below zero: an overpayment is not a debt.
+     */
+    public function balanceCentimes(): int
+    {
+        return max(0, $this->totalCentimes() - $this->paidCentimes() - $this->creditedCentimes());
+    }
+
     /**
      * Who it is billed to, from the client as they are now — what issuing
      * freezes into bill_to.
@@ -181,6 +217,11 @@ class Document extends Model
     public function assignNumber(): void
     {
         $year = (int) ($this->issue_date?->year ?? now()->year);
+        $prefix = match ($this->type) {
+            'invoice' => 'FAC',
+            'credit_note' => 'AV',
+            default => 'DEV',
+        };
 
         for ($attempt = 1; ; $attempt++) {
             $last = static::query()
@@ -192,7 +233,7 @@ class Document extends Model
             $this->year = $year;
             $this->number = sprintf(
                 '%s-%d-%04d',
-                $this->type === 'invoice' ? 'FAC' : 'DEV',
+                $prefix,
                 $year,
                 $this->sequence,
             );
