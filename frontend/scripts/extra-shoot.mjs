@@ -7,19 +7,18 @@ await page.fill('input[type="email"]', "jalimxagency@gmail.com");
 await page.fill('input[type="password"]', "password");
 await page.click('button[type="submit"]');
 await page.waitForURL((u) => !u.pathname.endsWith("/login"), { timeout: 15000 });
-await page.goto(`${APP}/admin`, { waitUntil: "networkidle" });
+await page.goto(`${APP}/admin/tasks`, { waitUntil: "networkidle" });
 await page.waitForSelector("main h1", { timeout: 15000 });
 await page.waitForTimeout(600);
-// Drill-down modal
-await page.getByText("Where from").first().click();
-await page.waitForSelector("dialog[open]", { timeout: 10000 });
-await page.waitForTimeout(700);
-await page.screenshot({ path: "/downloads/ui-today-modal.png" });
-await page.keyboard.press("Escape");
-await page.waitForTimeout(400);
-// Quick-action confirm
-await page.getByRole("button", { name: "Mark paid" }).first().click();
+// Board view
+await page.getByRole("button", { name: "Board" }).click();
 await page.waitForTimeout(600);
-await page.screenshot({ path: "/downloads/ui-today-confirm.png" });
+await page.screenshot({ path: "/downloads/after-tasks-board.png", fullPage: true });
+// Task drawer
+await page.getByRole("button", { name: "List" }).click();
+await page.waitForTimeout(400);
+await page.getByText("Send the November invoice").first().click();
+await page.waitForTimeout(800);
+await page.screenshot({ path: "/downloads/after-tasks-drawer.png" });
 await browser.close();
 console.log("ok");

@@ -69,6 +69,36 @@ const money = {
   },
 };
 
+
+const taskLinks = [
+  { id: 1, name: "Oasis Travel", works: [{ id: 12, title: "SEO retainer" }] },
+  { id: 2, name: "Atlas Trekking", works: [{ id: 11, title: "Site maintenance" }] },
+  { id: 3, name: "Medina Tours", works: [] },
+  { id: 5, name: "Riad Berber Towers", works: [] },
+  { id: 6, name: "Villa Serena", works: [] },
+];
+
+const bareTask = {
+  notes: null, checklist: [], due_time: null, repeat: null, reminders: [],
+  progress: 0, engagement_id: null, client_id: null, work: null, client: null,
+  done_at: null, created_at: "2026-11-20T09:00:00Z",
+};
+
+const tasks = [
+  { ...bareTask, id: 71, title: "Renew domain riad-berber-towers.com", status: "todo", priority: "high", due_on: "2026-11-30", client_id: 5, client: "Riad Berber Towers" },
+  { ...bareTask, id: 74, title: "Chase the text for the Villa Serena homepage", status: "waiting", priority: "normal", due_on: "2026-12-01", client_id: 6, client: "Villa Serena" },
+  { ...bareTask, id: 72, title: "Send the November invoice to Atlas Trekking", status: "doing", priority: "normal", due_on: "2026-12-02", client_id: 2, client: "Atlas Trekking", engagement_id: 11, work: "Site maintenance", progress: 50, checklist: [{ text: "Write the lines", done: true }, { text: "Check the ICE", done: false }] },
+  { ...bareTask, id: 75, title: "Call Karim B. about the desert camp site", status: "todo", priority: "normal", due_on: "2026-12-02" },
+  { ...bareTask, id: 73, title: "Prepare the quote for Villa Serena", status: "todo", priority: "high", due_on: "2026-12-03", client_id: 6, client: "Villa Serena" },
+  { ...bareTask, id: 76, title: "Backups and updates on the client sites", status: "todo", priority: "normal", due_on: "2026-12-05", repeat: "weekly", reminders: [0] },
+  { ...bareTask, id: 77, title: "Publish the Medina Tours hosting renewal notice", status: "todo", priority: "normal", due_on: "2026-12-06", client_id: 3, client: "Medina Tours" },
+  { ...bareTask, id: 78, title: "Quarterly review with Oasis Travel", status: "todo", priority: "normal", due_on: "2026-12-20", client_id: 1, client: "Oasis Travel", engagement_id: 12, work: "SEO retainer" },
+  { ...bareTask, id: 79, title: "Renew the agency insurance", status: "todo", priority: "low", due_on: "2026-12-28" },
+  { ...bareTask, id: 80, title: "Rewrite the portfolio page", status: "todo", priority: "low", due_on: null },
+  { ...bareTask, id: 81, title: "Fix the contact form on riad-berber-towers.com", status: "done", priority: "normal", due_on: "2026-12-01", client_id: 5, client: "Riad Berber Towers", done_at: "2026-12-01T14:00:00Z", progress: 100 },
+  { ...bareTask, id: 82, title: "Send the FAC-2026-041 reminder to Oasis Travel", status: "done", priority: "normal", due_on: "2026-11-28", client_id: 1, client: "Oasis Travel", done_at: "2026-11-28T10:00:00Z", progress: 100 },
+];
+
 const leadsPage = {
   data: [],
   meta: { current_page: 1, last_page: 1, total: 2, counts: { new: 1, contacted: 1, quoted: 0, won: 0, lost: 0 }, unread: 1 },
@@ -144,8 +174,13 @@ http.createServer((req, res) => {
     const kind = path.split("/").pop();
     return money[kind] ? json(res, 200, { data: money[kind] }) : json(res, 404, { message: "Not found" });
   }
+  if (path === "/api/v1/admin/tasks" && req.method === "GET") {
+    return json(res, 200, { data: tasks, links: taskLinks });
+  }
   if (path.match(/^\/api\/v1\/admin\/tasks\/\d+$/) && req.method === "PATCH") {
-    return json(res, 200, { data: { id: 1 }, next: null });
+    const id = Number(path.split("/").pop());
+    const t = tasks.find((x) => x.id === id) ?? { ...bareTask, id, title: "Task", status: "todo", priority: "normal", due_on: null };
+    return json(res, 200, { data: t, next: null });
   }
   // Anything else: an empty but valid answer, so pages degrade quietly.
   return json(res, 200, { data: [] });
