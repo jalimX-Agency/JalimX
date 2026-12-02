@@ -276,6 +276,7 @@ class OverviewController extends Controller
             ->map(fn (Document $d) => [
                 'id' => $d->id,
                 'type' => (string) $d->type,
+                'auto' => (bool) $d->auto_generated,
                 'client_id' => $d->client_id,
                 'client' => (string) ($d->client?->name ?? ''),
                 'subject' => $d->subject,

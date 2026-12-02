@@ -63,7 +63,7 @@ class GenerateMonthlyInvoices extends Command
                     continue;
                 }
 
-                $document = RetainerBilling::draftFor($retainer, $month);
+                $document = RetainerBilling::draftFor($retainer, $month, true);
                 $this->line("Drafted invoice #{$document->id}: {$retainer->title}, {$month->format('Y-m')}.");
                 $created++;
             }

@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { STATUS_LABEL } from "@/components/admin/lead-status";
 import { PageSkeleton, RowsSkeleton } from "@/components/admin/skeleton";
 import { useToast } from "@/components/admin/toast";
-import { admin, isSignedOut, type Overview } from "@/lib/admin/client";
+import { admin, isSignedOut, type InvoicingSettings, type Overview, type SchedulerStatus } from "@/lib/admin/client";
 
 /**
  * The first screen.
@@ -33,12 +33,24 @@ const day = (iso: string) =>
 export default function OverviewPage() {
   const [data, setData] = useState<Overview | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [scheduler, setScheduler] = useState<SchedulerStatus | null>(null);
+  const [automation, setAutomation] = useState<InvoicingSettings | null>(null);
 
   useEffect(() => {
     let live = true;
     admin.overview().then(
       (o) => live && setData(o),
       (e) => live && !isSignedOut(e) && setError(e.message),
+    );
+    // The automation notice is for whoever may change the settings; where
+    // those reads are refused, the page simply stays quiet about it.
+    admin.invoicingSettings().then(
+      (s) => live && setAutomation(s),
+      () => {},
+    );
+    admin.schedulerStatus().then(
+      (s) => live && setScheduler(s),
+      () => {},
     );
     return () => {
       live = false;
@@ -68,9 +80,24 @@ export default function OverviewPage() {
     data.drafts.length === 0 &&
     data.leads.unread === 0;
 
+  const automationOn = !!automation && (automation.auto_drafts || automation.reminders_enabled);
+  const schedulerDown = automationOn && !!scheduler && !scheduler.running;
+
   return (
     <div className="w-full">
       <h1 className="font-display text-3xl font-semibold tracking-tight">Today</h1>
+
+      {schedulerDown && (
+        <p
+          role="alert"
+          className="mt-6 max-w-[70ch] border border-[var(--hairline)] bg-[var(--panel)] px-5 py-3.5 text-sm text-[var(--color-signal)]"
+        >
+          Automatic drafts and reminders are switched on, but the scheduler is
+          not running on the server — nothing will be written or sent until it
+          is. It is one line in the server&rsquo;s cron, and the Settings page
+          shows the same warning.
+        </p>
+      )}
 
       {/* The money line first, because it is the reason this exists. One
           row per currency; almost always one row. */}
@@ -141,7 +168,7 @@ export default function OverviewPage() {
                   key={`${row.engagement_id}-${row.period}`}
                   href={`/admin/clients/${row.client_id}`}
                   title={`${row.client} — ${monthName(row.period)}`}
-                  note={row.title}
+                  note={`${row.title}${row.prorated ? " · part of the month" : ""}`}
                   right={row.amount ? money(row.amount, row.currency) : "No price set"}
                 />
               ))}
@@ -174,7 +201,7 @@ export default function OverviewPage() {
                   key={row.id}
                   href={`/admin/clients/${row.client_id}`}
                   title={`${row.client} · ${row.type === "invoice" ? "Invoice" : "Quote"}`}
-                  note={row.subject ?? "No subject"}
+                  note={`${row.auto ? "Written automatically · " : ""}${row.subject ?? "No subject"}`}
                   right={money(row.total, row.currency)}
                 />
               ))}

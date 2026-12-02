@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { useConfirm } from "@/components/admin/confirm";
 import { Field } from "@/components/admin/fields";
+import { AmendForm, CreditNoteForm, RevisionHistory } from "@/components/admin/issued-tools";
 import { useToast } from "@/components/admin/toast";
 import {
   admin,
@@ -76,6 +77,7 @@ function state(doc: BillingDocument): { label: string; tone: string } {
   if (doc.status === "draft") return { label: "Draft", tone: "text-[var(--fg-faint)]" };
   if (doc.status === "cancelled") return { label: "Cancelled", tone: "text-[var(--fg-faint)]" };
   if (doc.status === "declined") return { label: "Declined", tone: "text-[var(--fg-dim)]" };
+  if (doc.type === "credit_note") return { label: "Credit note", tone: "text-[var(--link)]" };
   if (doc.type === "quote") {
     return doc.status === "accepted"
       ? { label: "Accepted", tone: "text-[var(--link)]" }
@@ -96,8 +98,22 @@ export function Documents({ client }: { client: Client }) {
 
   const engagements = client.engagements ?? [];
 
-  const replace = (next: BillingDocument) =>
+  const replace = (next: BillingDocument) => {
     setRows((r) => r.map((d) => (d.id === next.id ? next : d)));
+    // An issued credit note changes what the invoice it corrects owes.
+    if (next.type === "credit_note" && next.status === "sent") {
+      admin.client(client.id).then(
+        (c) => setRows(c.documents ?? []),
+        () => undefined,
+      );
+    }
+  };
+
+  /** Documents made from another one (a credit note, a corrected copy). */
+  const added = (...docs: BillingDocument[]) => {
+    setRows((r) => [...docs, ...r]);
+    setOpen(docs[docs.length - 1].id);
+  };
 
   async function create(
     type: DocumentType,
@@ -208,7 +224,7 @@ export function Documents({ client }: { client: Client }) {
                 >
                   <span className="min-w-0">
                     <span className="block text-sm font-medium">
-                      {doc.number ?? (doc.type === "invoice" ? "Invoice" : "Quote")}
+                      {doc.number ?? (doc.type === "invoice" ? "Invoice" : doc.type === "credit_note" ? "Credit note" : "Quote")}
                       {doc.subject ? (
                         <span className="font-normal text-[var(--fg-dim)]"> · {doc.subject}</span>
                       ) : null}
@@ -251,6 +267,7 @@ export function Documents({ client }: { client: Client }) {
                       doc={doc}
                       clientPhone={client.phone}
                       onChanged={replace}
+                      onCreated={added}
                       onDeleted={() => {
                         setRows((r) => r.filter((d) => d.id !== doc.id));
                         setOpen(null);
@@ -1019,13 +1036,16 @@ function IssuedPanel({
   doc,
   clientPhone,
   onChanged,
+  onCreated,
   onDeleted,
 }: {
   doc: BillingDocument;
   clientPhone: string | null;
   onChanged: (next: BillingDocument) => void;
+  onCreated: (...docs: BillingDocument[]) => void;
   onDeleted: () => void;
 }) {
+  const [tool, setTool] = useState<"amend" | "credit" | "history" | null>(null);
   const [amount, setAmount] = useState(doc.totals.due);
   const [paidOn, setPaidOn] = useState(today());
   const [method, setMethod] = useState<PaymentMethod>("transfer");
@@ -1114,6 +1134,12 @@ function IssuedPanel({
               <dt>Total</dt>
               <dd className="tabular-nums">{money(doc.totals.total, doc.currency)}</dd>
             </div>
+            {Number(doc.totals.credited ?? 0) > 0 && (
+              <div className="mt-1 flex justify-between gap-6">
+                <dt className="text-[var(--fg-faint)]">Credit notes</dt>
+                <dd className="tabular-nums">− {money(doc.totals.credited ?? "0", doc.currency)}</dd>
+              </div>
+            )}
             {Number(doc.totals.paid) > 0 && (
               <>
                 <div className="mt-1 flex justify-between gap-6">
@@ -1235,6 +1261,78 @@ function IssuedPanel({
 
           {doc.type === "invoice" && doc.status === "sent" && doc.number && (
             <SendInvoiceOnWhatsApp doc={doc} clientPhone={clientPhone} />
+          )}
+
+          {doc.type === "invoice" && doc.status === "sent" && doc.number && (
+            <div className="flex flex-col gap-2 border border-[var(--hairline)] bg-[var(--panel)] p-4">
+              <p className="font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+                Correct it
+              </p>
+              <ToolButton active={tool === "amend"} onClick={() => setTool(tool === "amend" ? null : "amend")}>
+                Change prices or dates
+              </ToolButton>
+              <ToolButton active={tool === "credit"} onClick={() => setTool(tool === "credit" ? null : "credit")}>
+                Write a credit note
+              </ToolButton>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={async () => {
+                  if (
+                    await ask({
+                      title: `Correct ${doc.number} with a new invoice?`,
+                      body: [
+                        "A credit note cancels this invoice in full, and a fresh draft copy is made for you to fix and issue under a new number.",
+                        "Both start as drafts. Nothing reaches the client until you issue and send them.",
+                      ],
+                      confirmLabel: "Make them",
+                    })
+                  ) {
+                    setBusy(true);
+                    admin.correctDocument(doc.id).then(
+                      (r) => {
+                        onCreated(r.credit_note, r.replacement);
+                        toast.success("Credit note and replacement draft made.");
+                      },
+                      (e) => {
+                        toast.error(e, "Could not correct it.");
+                        setBusy(false);
+                      },
+                    );
+                  }
+                }}
+                className="border border-[var(--hairline)] px-3 py-2 text-left text-xs hover:border-[var(--fg)] disabled:opacity-40"
+              >
+                Cancel it and start a new one
+              </button>
+              <ToolButton active={tool === "history"} onClick={() => setTool(tool === "history" ? null : "history")}>
+                History of changes
+              </ToolButton>
+              {doc.overdue && clientPhone && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={async () => {
+                    if (
+                      await ask({
+                        title: "Remind the client on WhatsApp?",
+                        body: [
+                          `To ${clientPhone}: the invoice with ${money(doc.totals.due, doc.currency)} still to pay and its due date.`,
+                          doc.reminders_sent ? `${doc.reminders_sent} reminder(s) were already sent.` : "No reminder has been sent yet.",
+                        ],
+                        confirmLabel: "Send",
+                      })
+                    ) {
+                      run(() => admin.remindDocument(doc.id), "Reminder sent on WhatsApp.");
+                    }
+                  }}
+                  className="border border-[var(--hairline)] px-3 py-2 text-left text-xs text-[var(--color-signal)] hover:border-[var(--fg)] disabled:opacity-40"
+                >
+                  Remind the client now
+                  {doc.reminders_sent ? ` (${doc.reminders_sent} sent)` : ""}
+                </button>
+              )}
+            </div>
           )}
 
           {canBePaid && (
@@ -1424,6 +1522,41 @@ function IssuedPanel({
 
         </aside>
       </div>
+
+      {tool && (
+        <div className="mt-6">
+          {tool === "amend" && (
+            <AmendForm doc={doc} onSaved={onChanged} onClose={() => setTool("history")} />
+          )}
+          {tool === "credit" && (
+            <CreditNoteForm doc={doc} onCreated={(n) => onCreated(n)} onClose={() => setTool(null)} />
+          )}
+          {tool === "history" && <RevisionHistory doc={doc} />}
+        </div>
+      )}
     </div>
+  );
+}
+
+function ToolButton({
+  active,
+  onClick,
+  children,
+}: {
+  active: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-expanded={active}
+      className={`border px-3 py-2 text-left text-xs hover:border-[var(--fg)] ${
+        active ? "border-[var(--fg)]" : "border-[var(--hairline)]"
+      }`}
+    >
+      {children}
+    </button>
   );
 }

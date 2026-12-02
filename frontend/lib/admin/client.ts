@@ -300,7 +300,8 @@ export type BillingDocument = {
   id: number;
   client_id: number;
   engagement_id: number | null;
-  type: DocumentType;
+  /** A credit note is written from an issued invoice, never from scratch. */
+  type: DocumentType | "credit_note";
   status: DocumentStatus;
   /** Null until it is issued; drafts have no number on purpose. */
   number: string | null;
@@ -308,6 +309,12 @@ export type BillingDocument = {
   due_date: string | null;
   /** For a retainer's invoice: the first day of the month it covers. */
   period: string | null;
+  /** The invoice a credit note corrects. */
+  credit_for_id?: number | null;
+  /** Written by the monthly generator, not by a person. */
+  auto_generated?: boolean;
+  reminders_sent?: number;
+  last_reminded_at?: string | null;
   currency: string;
   tva_rate: string;
   /** Off the untaxed total, before VAT: a share of it, or a fixed sum. */
@@ -329,6 +336,8 @@ export type BillingDocument = {
     tva: string;
     total: string;
     paid: string;
+    /** What issued credit notes took off an invoice. */
+    credited?: string;
     due: string;
   };
   settled: boolean;
@@ -339,6 +348,56 @@ export type BillingDocument = {
   /** The last time it went out on WhatsApp, and how far it got. */
   whatsapp?: { status: string; error: string | null; sent_at: string | null } | null;
   created_at: string;
+};
+
+/** An edit of an issued invoice: prices, dates, and why. */
+export type AmendInput = {
+  issue_date: string | null;
+  due_date: string | null;
+  discount_type: DiscountType | null;
+  discount_value: string | null;
+  discount_label: string | null;
+  reason: string | null;
+  items: LineItemInput[];
+};
+
+/** One recorded change to an issued invoice. */
+export type Revision = {
+  id: number;
+  at: string;
+  by: string | null;
+  reason: string | null;
+  before: RevisionState;
+  after: RevisionState;
+};
+
+export type RevisionState = {
+  issue_date: string | null;
+  due_date: string | null;
+  discount_type: DiscountType | null;
+  discount_value: string | null;
+  items: LineItemInput[];
+  total: string;
+};
+
+export type InvoicingSettings = {
+  auto_drafts: boolean;
+  draft_lookback_months: number;
+  unbilled_lookback_months: number;
+  reminders_enabled: boolean;
+  reminder_first_after_days: number;
+  reminder_every_days: number;
+  reminder_max: number;
+};
+
+export type SchedulerStatus = { running: boolean; last_heartbeat: string | null };
+
+export type RevenueRow = { currency: string; billed: string; collected: string };
+export type RevenueReport = {
+  from: string;
+  to: string;
+  by_month: (RevenueRow & { month: string })[];
+  by_client: (RevenueRow & { client_id: number; client: string })[];
 };
 
 /** What the draft editor sends back. */
@@ -748,6 +807,7 @@ export type Overview = {
     title: string;
     period: string;
     amount: string | null;
+    prorated?: boolean;
     currency: string;
   }[];
   overdue: {
@@ -778,6 +838,8 @@ export type Overview = {
   drafts: {
     id: number;
     type: DocumentType;
+    /** Written by the monthly generator. */
+    auto?: boolean;
     client_id: number;
     client: string;
     subject: string | null;
@@ -1295,6 +1357,70 @@ export const admin = {
     request<{ data: BillingDocument }>(`/api/v1/admin/payments/${id}`, {
       method: "DELETE",
     }).then((r) => r.data),
+
+  amendDocument: (id: number, input: AmendInput) =>
+    request<{ data: BillingDocument }>(`/api/v1/admin/documents/${id}/amend`, {
+      method: "PUT",
+      body: JSON.stringify(input),
+    }).then((r) => r.data),
+
+  documentRevisions: (id: number) =>
+    request<{ data: Revision[] }>(`/api/v1/admin/documents/${id}/revisions`).then((r) => r.data),
+
+  /** A draft credit note for an issued invoice: all of it, or one sum. */
+  createCreditNote: (id: number, input: { amount?: string; reason?: string }) =>
+    request<{ data: BillingDocument }>(`/api/v1/admin/documents/${id}/credit-note`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    }).then((r) => r.data),
+
+  /** A full credit note plus a fresh draft copy to fix and issue. */
+  correctDocument: (id: number) =>
+    request<{ data: { credit_note: BillingDocument; replacement: BillingDocument } }>(
+      `/api/v1/admin/documents/${id}/correct`,
+      { method: "POST" },
+    ).then((r) => r.data),
+
+  /** One overdue reminder to the client on WhatsApp, now. */
+  remindDocument: (id: number) =>
+    request<{ data: BillingDocument }>(`/api/v1/admin/documents/${id}/reminder`, {
+      method: "POST",
+    }).then((r) => r.data),
+
+  invoicingSettings: () =>
+    request<{ data: InvoicingSettings }>("/api/v1/admin/invoicing-settings").then((r) => r.data),
+
+  updateInvoicingSettings: (input: InvoicingSettings) =>
+    request<{ data: InvoicingSettings }>("/api/v1/admin/invoicing-settings", {
+      method: "PUT",
+      body: JSON.stringify(input),
+    }).then((r) => r.data),
+
+  schedulerStatus: () =>
+    request<{ data: SchedulerStatus }>("/api/v1/admin/scheduler-status").then((r) => r.data),
+
+  revenueReport: (from: string, to: string) =>
+    request<{ data: RevenueReport }>(
+      `/api/v1/admin/reports/revenue?from=${from}&to=${to}`,
+    ).then((r) => r.data),
+
+  /**
+   * The CSV is fetched with the session, then handed to the browser as a
+   * file: a plain link would carry no Origin header and be refused.
+   */
+  async downloadInvoicesCsv(from: string, to: string) {
+    const res = await fetch(`${API}/api/v1/admin/reports/invoices.csv?from=${from}&to=${to}`, {
+      credentials: "include",
+      headers: { Accept: "text/csv" },
+    });
+    if (!res.ok) throw new ApiError(res.status, `Export failed (${res.status})`);
+    const url = URL.createObjectURL(await res.blob());
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `invoices-${from}-${to}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  },
 
   billingProfile: () =>
     request<{ data: BillingProfile }>("/api/v1/admin/billing-profile").then((r) => r.data),

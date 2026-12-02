@@ -282,6 +282,25 @@ class InvoicingTest extends TestCase
         $this->assertSame($count, Document::where('engagement_id', $r->id)->count());
     }
 
+    public function test_generated_drafts_are_marked_automatic_and_the_overview_says_so(): void
+    {
+        $r = $this->retainer(['starts_on' => '2026-09-10']);
+        // A draft written by hand is not automatic.
+        RetainerBilling::draftFor($r, Carbon::parse('2026-12-01'));
+
+        Artisan::call('invoices:generate-monthly');
+
+        $manual = Document::where('engagement_id', $r->id)->whereDate('period', '2026-12-01')->sole();
+        $this->assertFalse($manual->auto_generated);
+        $generated = Document::where('engagement_id', $r->id)->whereDate('period', '!=', '2026-12-01')->get();
+        $this->assertNotEmpty($generated);
+        $this->assertSame([true], $generated->pluck('auto_generated')->unique()->all());
+
+        $rows = collect($this->getJson('/api/v1/admin/overview')->assertOk()->json('data.drafts'));
+        $this->assertTrue($rows->firstWhere('id', $generated->first()->id)['auto']);
+        $this->assertFalse($rows->firstWhere('id', $manual->id)['auto']);
+    }
+
     public function test_the_generator_skips_months_that_are_already_invoiced_or_not_yet_begun(): void
     {
         $r = $this->retainer(['starts_on' => '2026-09-10']);

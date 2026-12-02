@@ -28,7 +28,7 @@ class Document extends Model
     public const DISCOUNT_TYPES = ['percent', 'amount'];
 
     protected $fillable = [
-        'client_id', 'engagement_id', 'credit_for_id', 'type', 'status',
+        'client_id', 'engagement_id', 'credit_for_id', 'auto_generated', 'type', 'status',
         'issue_date', 'due_date', 'period', 'currency', 'tva_rate',
         'discount_type', 'discount_value', 'discount_label',
         'subject', 'notes', 'terms',
@@ -40,6 +40,7 @@ class Document extends Model
             'issue_date' => 'date',
             'due_date' => 'date',
             'period' => 'date',
+            'auto_generated' => 'boolean',
             'last_reminded_at' => 'datetime',
             'tva_rate' => 'decimal:2',
             'discount_value' => 'decimal:2',

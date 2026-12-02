@@ -48,6 +48,7 @@ const NAV: { group: string; items: { href: string; label: string; permission?: s
       { href: "/admin/inbox", label: "Inbox", permission: "inbox.view" },
       { href: "/admin/leads", label: "Leads", permission: "leads.view" },
       { href: "/admin/clients", label: "Clients", permission: "clients.view" },
+      { href: "/admin/reports", label: "Reports", permission: "money.view" },
     ],
   },
   {

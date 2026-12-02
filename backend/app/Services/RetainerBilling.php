@@ -123,18 +123,19 @@ class RetainerBilling
      * The draft invoice for one month of a retainer. Always a draft: the
      * numbering, the issue and the sending stay a person's decision.
      */
-    public static function draftFor(Engagement $retainer, Carbon $month): Document
+    public static function draftFor(Engagement $retainer, Carbon $month, bool $auto = false): Document
     {
         $month = $month->copy()->startOfMonth();
         $retainer->loadMissing('client');
         $profile = BillingProfile::current();
         $cycle = $retainer->billingCycle($month);
 
-        return DB::transaction(function () use ($retainer, $month, $profile, $cycle) {
+        return DB::transaction(function () use ($retainer, $month, $profile, $cycle, $auto) {
             $document = $retainer->client->documents()->create([
                 'type' => 'invoice',
                 'engagement_id' => $retainer->id,
                 'status' => 'draft',
+                'auto_generated' => $auto,
                 'period' => $month->toDateString(),
                 'issue_date' => $cycle['start']->toDateString(),
                 'due_date' => $cycle['due']->toDateString(),

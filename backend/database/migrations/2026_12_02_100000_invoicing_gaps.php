@@ -15,6 +15,8 @@ return new class extends Migration
         Schema::table('documents', function (Blueprint $table) {
             // Restricted: the invoice a credit note corrects must stay.
             $table->foreignId('credit_for_id')->nullable()->constrained('documents')->restrictOnDelete();
+            // Written by the monthly generator, so Today can say so.
+            $table->boolean('auto_generated')->default(false);
             $table->unsignedSmallInteger('reminder_count')->default(0);
             $table->timestamp('last_reminded_at')->nullable();
         });
@@ -24,7 +26,7 @@ return new class extends Migration
     {
         Schema::table('documents', function (Blueprint $table) {
             $table->dropConstrainedForeignId('credit_for_id');
-            $table->dropColumn(['reminder_count', 'last_reminded_at']);
+            $table->dropColumn(['auto_generated', 'reminder_count', 'last_reminded_at']);
         });
     }
 };
