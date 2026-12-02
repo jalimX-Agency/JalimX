@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
+import { MoneyDetailModal } from "@/components/admin/money-detail";
 import { STATUS_LABEL } from "@/components/admin/lead-status";
 import { PageSkeleton, RowsSkeleton } from "@/components/admin/skeleton";
 import { useToast } from "@/components/admin/toast";
-import { admin, isSignedOut, type InvoicingSettings, type Overview, type SchedulerStatus } from "@/lib/admin/client";
+import { admin, isSignedOut, type InvoicingSettings, type MoneyKind, type Overview, type SchedulerStatus } from "@/lib/admin/client";
 
 /**
  * The first screen.
@@ -35,6 +36,7 @@ export default function OverviewPage() {
   const [error, setError] = useState<string | null>(null);
   const [scheduler, setScheduler] = useState<SchedulerStatus | null>(null);
   const [automation, setAutomation] = useState<InvoicingSettings | null>(null);
+  const [detail, setDetail] = useState<MoneyKind | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -114,7 +116,7 @@ export default function OverviewPage() {
                   : "Nothing late"
               }
               alarm={Number(m.overdue) > 0}
-              href="/admin/money/owed"
+              onOpen={() => setDetail("owed")}
             />
           ))}
           {data.money.map((m) => (
@@ -122,7 +124,7 @@ export default function OverviewPage() {
               key={`${m.currency}-in`}
               label="Came in this month"
               value={money(m.paid_this_month, m.currency)}
-              href="/admin/money/came-in"
+              onOpen={() => setDetail("came-in")}
             />
           ))}
           {data.money.map((m) => (
@@ -131,7 +133,7 @@ export default function OverviewPage() {
               label="Every month"
               value={money(m.recurring, m.currency)}
               note="From work that runs on"
-              href="/admin/money/monthly"
+              onOpen={() => setDetail("monthly")}
             />
           ))}
           {data.counts && (
@@ -236,6 +238,8 @@ export default function OverviewPage() {
           </Panel>
         )}
       </div>
+
+      {detail && <MoneyDetailModal kind={detail} onClose={() => setDetail(null)} />}
     </div>
   );
 }
@@ -245,14 +249,14 @@ function Figure({
   value,
   note,
   alarm,
-  href,
+  onOpen,
 }: {
   label: string;
   value: string;
   note?: string;
   alarm?: boolean;
-  /** Where the figure comes from, row by row. */
-  href?: string;
+  /** Opens where the figure comes from, row by row. */
+  onOpen?: () => void;
 }) {
   const body = (
     <>
@@ -267,20 +271,21 @@ function Figure({
           {note}
         </dd>
       )}
-      {href && (
+      {onOpen && (
         <dd className="mt-2 font-mono text-[0.6rem] uppercase tracking-[0.12em] text-[var(--link)]">
           Where from →
         </dd>
       )}
     </>
   );
-  return href ? (
-    <Link
-      href={href}
-      className="block bg-[var(--panel)] px-5 py-4 hover:bg-[color-mix(in_oklab,var(--fg)_3%,var(--panel))]"
+  return onOpen ? (
+    <button
+      type="button"
+      onClick={onOpen}
+      className="block w-full bg-[var(--panel)] px-5 py-4 text-left hover:bg-[color-mix(in_oklab,var(--fg)_3%,var(--panel))]"
     >
       {body}
-    </Link>
+    </button>
   ) : (
     <div className="bg-[var(--panel)] px-5 py-4">{body}</div>
   );

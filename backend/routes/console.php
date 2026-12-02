@@ -14,6 +14,9 @@ Artisan::command('inspire', function () {
 // each minute — Railway does not do this on its own; see docs/SETUP.md.
 Schedule::command('tasks:send-reminders')->everyMinute()->withoutOverlapping();
 
+// Work past its end date becomes "done", before the drafts are written.
+Schedule::command('work:end-expired')->dailyAt('05:30')->withoutOverlapping();
+
 // Draft the retainer invoices that are due, early each morning. Drafts only.
 Schedule::command('invoices:generate-monthly')->dailyAt('06:00')->withoutOverlapping();
 

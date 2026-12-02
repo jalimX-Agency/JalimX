@@ -695,4 +695,28 @@ class InvoicingTest extends TestCase
         Sanctum::actingAs($u2);
         $this->getJson('/api/v1/admin/money/owed')->assertForbidden();
     }
+
+    public function test_expired_work_ends_by_itself_and_is_not_counted_as_monthly(): void
+    {
+        $this->retainer(['title' => 'Still running', 'budget' => 1000, 'ends_on' => '2026-12-10']);
+        $gone = $this->retainer(['title' => 'Expired', 'budget' => 2000, 'ends_on' => '2026-12-09']);
+        $paused = $this->retainer(['title' => 'Paused', 'status' => 'paused', 'budget' => 500, 'ends_on' => '2026-01-01']);
+
+        // Before the job has run, the guard alone keeps it out.
+        $card = $this->getJson('/api/v1/admin/overview')->json('data.money.0.recurring');
+        $this->assertSame('1000.00', $card);
+        $rows = $this->getJson('/api/v1/admin/money/monthly')->json('data.rows');
+        $this->assertSame(['Still running'], collect($rows)->pluck('title')->all());
+
+        Artisan::call('work:end-expired', ['--dry-run' => true]);
+        $this->assertSame('active', $gone->fresh()->status);
+
+        Artisan::call('work:end-expired');
+        $this->assertSame('done', $gone->fresh()->status);
+        $this->assertSame('paused', $paused->fresh()->status);
+        $this->assertSame('active', Engagement::where('title', 'Still running')->first()->status);
+
+        // Ending does not lose the months it ran: they are still owed.
+        $this->assertContains('2026-12-01', collect(RetainerBilling::months($gone->fresh(), now(), 24))->map(fn ($m) => $m->toDateString())->all());
+    }
 }

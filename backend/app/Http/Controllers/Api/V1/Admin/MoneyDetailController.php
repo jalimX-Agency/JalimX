@@ -80,7 +80,7 @@ class MoneyDetailController extends Controller
     public function monthly(Request $request): JsonResponse
     {
         $rows = ClientScope::apply(Engagement::query(), $request->user())
-            ->where('billing', 'monthly')->where('status', 'active')
+            ->where('billing', 'monthly')->running()
             ->with('client:id,name,currency')
             ->get()
             ->map(fn (Engagement $e) => [

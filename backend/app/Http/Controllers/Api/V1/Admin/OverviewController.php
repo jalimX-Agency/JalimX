@@ -119,7 +119,7 @@ class OverviewController extends Controller
         // What comes in every month if nothing changes.
         $retainers = $this->scope(Engagement::query())
             ->where('billing', 'monthly')
-            ->where('status', 'active')
+            ->running()
             ->with('client:id,currency')
             ->get();
 
@@ -316,7 +316,7 @@ class OverviewController extends Controller
             // Without an ICE a Moroccan invoice is not compliant, so this
             // is the one missing field worth counting.
             'clients_without_ice' => $this->scope(Client::query(), 'id')->where(fn ($q) => $q->whereNull('ice')->orWhere('ice', ''))->count(),
-            'active_work' => $this->scope(Engagement::query())->where('status', 'active')->count(),
+            'active_work' => $this->scope(Engagement::query())->running()->count(),
             'planned_work' => $this->scope(Engagement::query())->where('status', 'planned')->count(),
         ];
     }
