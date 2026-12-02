@@ -170,9 +170,18 @@ export default function PanelLayout({ children }: { children: React.ReactNode })
               </div>
               );
             })}
+            {/* On mobile the sidebar collapses into one scrollable row; Sign
+                out belongs at its end, not squeezed into the bar. */}
+            <button
+              type="button"
+              onClick={signOut}
+              className="ml-auto shrink-0 self-center whitespace-nowrap px-3 py-2 text-xs text-[var(--fg-faint)] hover:text-[var(--fg)] md:hidden"
+            >
+              Sign out
+            </button>
           </nav>
 
-          <div className="ml-auto px-4 md:mt-auto md:ml-0 md:border-t md:border-[var(--hairline)] md:px-5 md:py-4">
+          <div className="hidden md:mt-auto md:block md:border-t md:border-[var(--hairline)] md:px-5 md:py-4">
             {user ? (
               <p className="hidden truncate font-mono text-[0.66rem] text-[var(--fg-faint)] md:block">
                 {user.email}

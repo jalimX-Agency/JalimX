@@ -119,9 +119,9 @@ export function MoneyDetailModal({ kind, onClose }: { kind: MoneyKind; onClose: 
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="m-auto max-h-[calc(100dvh-2rem)] w-[min(44rem,calc(100vw-1.5rem))] overflow-y-auto border border-[var(--hairline)] bg-[var(--panel)] p-0 text-[var(--fg)] shadow-[0_24px_60px_-20px_rgb(0_0_0/0.45)] backdrop:bg-[color-mix(in_oklab,var(--ground)_30%,transparent)] backdrop:backdrop-blur-[3px]"
+      className="m-auto max-h-[calc(100dvh-2rem)] w-[min(44rem,calc(100vw-1.5rem))] overflow-y-auto rounded-[6px] border border-[var(--hairline)] bg-[var(--panel)] p-0 text-[var(--fg)] shadow-[0_24px_60px_-20px_rgb(0_0_0/0.45)] backdrop:bg-[color-mix(in_oklab,var(--ground)_30%,transparent)] backdrop:backdrop-blur-[3px]"
     >
-      <div className="border-t-2 border-[var(--link)]">
+      <div className="rounded-t-[5px] border-t-2 border-[var(--link)]">
         <header className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-[var(--hairline)] bg-[var(--panel)] px-5 py-4">
           <div>
             <h2 id="money-title" className="font-display text-xl font-semibold tracking-tight">
@@ -147,7 +147,7 @@ export function MoneyDetailModal({ kind, onClose }: { kind: MoneyKind; onClose: 
           <p className="px-5 py-6 text-sm text-[var(--fg-dim)]">Loading…</p>
         ) : (
           <div className="p-5">
-            <dl className="grid grid-cols-3 gap-px border border-[var(--hairline)] bg-[var(--hairline)]">
+            <dl className="grid grid-cols-3 gap-px overflow-hidden rounded-[6px] border border-[var(--hairline)] bg-[var(--hairline)]">
               <div className="col-span-2 bg-[var(--panel)] px-4 py-3">
                 <dt className="font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
                   {client ? "For this client" : "Total"}
