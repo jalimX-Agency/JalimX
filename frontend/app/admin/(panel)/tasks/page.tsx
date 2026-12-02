@@ -9,8 +9,8 @@ import { useToast } from "@/components/admin/toast";
 import {
   daysUntil,
   linkLabel,
+  NewTask,
   Progress,
-  QuickAdd,
   REPEAT_LABEL,
   sortTasks,
   STATUS_LABEL,
@@ -70,6 +70,9 @@ export default function TasksPage() {
   const [q, setQ] = useState("");
   const [showDone, setShowDone] = useState(false);
   const [openId, setOpenId] = useState<number | null>(null);
+  const [addOpen, setAddOpen] = useState(false);
+  const [tplOpen, setTplOpen] = useState(false);
+  const [tplId, setTplId] = useState<number | null>(null);
   /** Rows picked out for one change to all of them. */
   const [picked, setPicked] = useState<Set<number>>(new Set());
   const [picking, setPicking] = useState(false);
@@ -254,21 +257,47 @@ export default function TasksPage() {
     <div className="w-full">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-display text-3xl font-semibold tracking-tight">Tasks</h1>
+          <p className="font-mono text-[0.62rem] uppercase tracking-[0.18em] text-[var(--fg-faint)]">
+            Every client, every job
+          </p>
+          <h1 className="mt-2 font-display text-3xl font-semibold uppercase tracking-tight">Tasks</h1>
           <p className="mt-2 text-sm text-[var(--fg-dim)]">
-            {all.length === 0
-              ? "Nothing open."
-              : [
-                  `${all.length} open`,
+            {all.length === 0 ? (
+              "Nothing open."
+            ) : (
+              <>
+                <strong className="font-semibold text-[var(--fg)]">{all.length} open</strong>
+                {[
                   doing ? `${doing} in progress` : null,
                   waiting ? `${waiting} waiting on someone` : null,
                 ]
                   .filter(Boolean)
-                  .join(" · ")}
-            {late > 0 && <span className="text-[var(--color-signal)]"> · {late} late</span>}
+                  .map((part, i) => (
+                    <span key={i}> · {part}</span>
+                  ))}
+                {late > 0 && (
+                  <span className="font-medium text-[var(--color-signal)]">
+                    {" · "}
+                    {late} late
+                  </span>
+                )}
+              </>
+            )}
           </p>
         </div>
-        <div className="flex border border-[var(--hairline)]" role="group" aria-label="View">
+        <div className="flex items-center gap-2.5">
+        <button
+          type="button"
+          onClick={() => setAddOpen(true)}
+          className="rounded-[4px] bg-[var(--color-jx-deep)] px-4 py-2.5 font-mono text-[0.62rem] uppercase tracking-[0.12em] text-white hover:bg-[var(--color-jx)]"
+        >
+          + Add task
+        </button>
+        <div
+          className="flex overflow-hidden rounded-[4px] border border-[var(--hairline)]"
+          role="group"
+          aria-label="View"
+        >
           {(["list", "board"] as const).map((v) => (
             <button
               key={v}
@@ -285,23 +314,8 @@ export default function TasksPage() {
             </button>
           ))}
         </div>
-      </header>
-
-      <div className="mt-8">
-        <QuickAdd
-          links={links}
-          onAdd={async (input) => {
-            const task = await admin.createTask(null, input);
-            put(task);
-          }}
-        />
-        <div className="mt-3">
-          <UseTemplate
-            links={links}
-            onApplied={(made) => setTasks((list) => [...(list ?? []), ...made])}
-          />
         </div>
-      </div>
+      </header>
 
       <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-[var(--hairline)] pt-5">
         <input
@@ -340,7 +354,7 @@ export default function TasksPage() {
               setPicked(new Set());
               lastPicked.current = null;
             }}
-            className={`border px-3 py-2 font-mono text-[0.62rem] uppercase tracking-[0.12em] ${
+            className={`rounded-[3px] border px-3 py-2 font-mono text-[0.62rem] uppercase tracking-[0.12em] ${
               picking
                 ? "border-[var(--fg)] bg-[var(--fg)] text-[var(--ground)]"
                 : "border-[var(--hairline)] text-[var(--fg-dim)] hover:border-[var(--fg)] hover:text-[var(--fg)]"
@@ -367,7 +381,7 @@ export default function TasksPage() {
       {picking && view === "list" && (
         /* Sticky, because a selection made at the bottom of a long list
            still needs its buttons. */
-        <div className="sticky top-0 z-10 mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 border border-[var(--hairline)] bg-[var(--panel)] px-4 py-3">
+        <div className="sticky top-0 z-10 mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-[6px] border border-[var(--hairline)] bg-[var(--panel)] px-4 py-3">
           <span className="font-mono text-[0.62rem] uppercase tracking-[0.12em]">
             {picked.size} selected
           </span>
@@ -441,6 +455,49 @@ export default function TasksPage() {
         <BoardView tasks={shown} onMove={change} onOpen={(t) => setOpenId(t.id)} />
       )}
 
+      <NewTask
+        open={addOpen}
+        links={links}
+        start={{}}
+        onClose={() => setAddOpen(false)}
+        onUseTemplate={(id) => {
+          setAddOpen(false);
+          setTplId(id);
+          setTplOpen(true);
+        }}
+        onAdd={async (input) => {
+          const task = await admin.createTask(null, input);
+          put(task);
+          setAddOpen(false);
+          const where = task.due_on
+            ? daysUntil(task.due_on) < 0
+              ? "Late"
+              : daysUntil(task.due_on) === 0
+                ? "Today"
+                : daysUntil(task.due_on) === 1
+                  ? "Tomorrow"
+                  : when(task.due_on).label
+            : "Some day";
+          toast.success(`Added - ${where}`, undefined, {
+            label: "Undo",
+            run: () => {
+              setTasks((list) => list?.filter((t) => t.id !== task.id) ?? list);
+              admin.bulkTasks([task.id], "delete").catch((e) => {
+                put(task);
+                toast.error(e, "Could not undo that.");
+              });
+            },
+          });
+        }}
+      />
+      <UseTemplate
+        open={tplOpen}
+        onClose={() => setTplOpen(false)}
+        initialId={tplId}
+        links={links}
+        onApplied={(made) => setTasks((list) => [...(list ?? []), ...made])}
+      />
+
       <TaskDrawer
         task={opened}
         links={links}
@@ -479,7 +536,7 @@ function ListView({
 }) {
   if (open.length === 0 && done.length === 0) {
     return (
-      <p className="mt-8 border border-dashed border-[var(--hairline)] px-5 py-12 text-center text-sm text-[var(--fg-faint)]">
+      <p className="mt-8 rounded-[6px] border border-dashed border-[var(--hairline)] px-5 py-12 text-center text-sm text-[var(--fg-faint)]">
         {filtered ? "No task matches that." : "Nothing to do. Add the first one above."}
       </p>
     );
@@ -504,7 +561,7 @@ function ListView({
               <span className="text-[var(--fg-faint)]">{rows.length}</span>
               {"hint" in g && <span className="normal-case tracking-normal text-[var(--fg-faint)]">{g.hint}</span>}
             </h2>
-            <ul className="mt-3 border border-[var(--hairline)] bg-[var(--panel)]">
+            <ul className="mt-3 overflow-hidden rounded-[6px] border border-[var(--hairline)] bg-[var(--panel)]">
               {rows.map((t) => (
                 <TaskRow
                   key={t.id}
@@ -532,7 +589,7 @@ function ListView({
             {showDone ? "Hide" : "Show"} done in the last 30 days ({done.length})
           </button>
           {showDone && (
-            <ul className="mt-3 border border-[var(--hairline)] bg-[var(--panel)]">
+            <ul className="mt-3 overflow-hidden rounded-[6px] border border-[var(--hairline)] bg-[var(--panel)]">
               {done.map((t) => (
                 <TaskRow
                   key={t.id}
@@ -593,7 +650,7 @@ function BoardView({
               if (task) onMove(task, status);
               setDragging(null);
             }}
-            className={`flex min-h-40 flex-col border bg-[var(--panel)] transition-colors ${
+            className={`flex min-h-40 flex-col rounded-[6px] border bg-[var(--panel)] transition-colors ${
               over === status
                 ? "border-[var(--link)] bg-[color-mix(in_oklab,var(--link)_6%,var(--panel))]"
                 : "border-[var(--hairline)]"
@@ -657,7 +714,7 @@ function Card({
         onDragStart();
       }}
       onDragEnd={onDragEnd}
-      className={`cursor-grab border border-[var(--hairline)] bg-[var(--ground)] active:cursor-grabbing ${
+      className={`cursor-grab rounded-[4px] border border-[var(--hairline)] bg-[var(--ground)] active:cursor-grabbing ${
         dragging ? "opacity-40" : ""
       } ${task.priority === "high" && !isDone ? "border-l-2 border-l-[var(--color-signal)]" : ""}`}
     >

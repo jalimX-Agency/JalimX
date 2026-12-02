@@ -21,11 +21,15 @@ class DocumentResource extends JsonResource
         $subtotal = $this->subtotalCentimes();
         $total = $this->totalCentimes();
         $paid = $this->paidCentimes();
+        $credited = $this->creditedCentimes();
 
         return [
             'id' => $this->id,
             'client_id' => $this->client_id,
             'engagement_id' => $this->engagement_id,
+            'credit_for_id' => $this->credit_for_id,
+            'auto_generated' => (bool) $this->auto_generated,
+            'credit_for_number' => $this->whenLoaded('creditFor', fn () => $this->creditFor?->number),
             'type' => (string) $this->type,
             'status' => (string) $this->status,
             'number' => $this->number,
@@ -54,20 +58,24 @@ class DocumentResource extends JsonResource
                 'tva' => self::amount($this->tvaCentimes()),
                 'total' => self::amount($total),
                 'paid' => self::amount($paid),
-                'due' => self::amount($total - $paid),
+                // What issued credit notes take off this invoice.
+                'credited' => self::amount($credited),
+                'due' => self::amount(max(0, $total - $paid - $credited)),
             ],
 
             /*
              * Worked out here, not stored: "paid" is a fact about the
              * payments, and a column saying otherwise would be believed.
              */
-            'settled' => $total > 0 && $paid >= $total,
+            'settled' => $this->type === 'invoice' && $total > 0 && $paid + $credited >= $total,
             'overdue' => $this->type === 'invoice'
                 && $this->status === 'sent'
-                && $paid < $total
+                && $paid + $credited < $total
                 && $this->due_date !== null
                 && $this->due_date->isPast(),
             'editable' => $this->isEditable(),
+            'reminders_sent' => (int) $this->reminder_count,
+            'last_reminded_at' => $this->last_reminded_at?->toIso8601String(),
             // Issued before the client's details were last changed: the
             // PDF still shows the old ones until they are copied in.
             'client_details_changed' => $this->clientDetailsChanged(),

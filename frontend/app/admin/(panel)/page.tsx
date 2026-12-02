@@ -1,22 +1,31 @@
 "use client";
-
+/*
+ * Today - the working surface (direction "Soft workspace", identity MACHINED).
+ *
+ * A greeting with one summary sentence, four figures that still open the
+ * MoneyDetailModal, then "Needs attention": the money waiting (late invoices,
+ * unbilled months, unsent drafts) with quick actions that hit the real API
+ * behind a short confirm, the tasks due this week, and the new enquiries.
+ * When nothing is waiting the page says so and stops talking.
+ */
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
+import { MoneyDetailModal } from "@/components/admin/money-detail";
+import { ActionButton, Card, Tag } from "@/components/admin/surface";
 import { STATUS_LABEL } from "@/components/admin/lead-status";
 import { PageSkeleton, RowsSkeleton } from "@/components/admin/skeleton";
+import { useConfirm } from "@/components/admin/confirm";
 import { useToast } from "@/components/admin/toast";
-import { admin, isSignedOut, type Overview } from "@/lib/admin/client";
-
-/**
- * The first screen.
- *
- * It answers one question — what needs me today — and it answers it with
- * work you can start from here, not with charts. Everything on it is
- * either a task due this week, money that has not arrived, a month nobody
- * has billed, a draft that was never sent, or someone waiting for a reply.
- * When all of them are empty the page says so and stops talking.
- */
+import { useAdminUser } from "@/app/admin/(panel)/layout";
+import {
+  admin,
+  isSignedOut,
+  type InvoicingSettings,
+  type MoneyKind,
+  type Overview,
+  type SchedulerStatus,
+} from "@/lib/admin/client";
 
 const money = (amount: string, currency: string) =>
   `${Number(amount).toLocaleString("en-GB", {
@@ -30,20 +39,144 @@ const monthName = (iso: string) =>
 const day = (iso: string) =>
   new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 
+/** Same date the payments and the month names use. */
+const TODAY = new Date().toISOString().slice(0, 10);
+
 export default function OverviewPage() {
+  const user = useAdminUser();
+  const toast = useToast();
+  const ask = useConfirm();
   const [data, setData] = useState<Overview | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [scheduler, setScheduler] = useState<SchedulerStatus | null>(null);
+  const [automation, setAutomation] = useState<InvoicingSettings | null>(null);
+  const [detail, setDetail] = useState<MoneyKind | null>(null);
+  /** Key of the quick action currently in flight, so its button shows "…". */
+  const [busy, setBusy] = useState<string | null>(null);
+
+  const load = useCallback(() => {
+    admin.overview().then(
+      (o) => {
+        setData(o);
+        setError(null);
+      },
+      (e) => !isSignedOut(e) && setError(e.message),
+    );
+    // The automation notice is for whoever may change the settings; where
+    // those reads are refused, the page simply stays quiet about it.
+    admin.invoicingSettings().then(setAutomation, () => {});
+    admin.schedulerStatus().then(setScheduler, () => {});
+  }, []);
 
   useEffect(() => {
-    let live = true;
-    admin.overview().then(
-      (o) => live && setData(o),
-      (e) => live && !isSignedOut(e) && setError(e.message),
-    );
-    return () => {
-      live = false;
-    };
-  }, []);
+    load();
+  }, [load]);
+
+  /** Run a quick action: busy marker, error toast, reload on success. */
+  async function run(key: string, work: () => Promise<string | null>) {
+    setBusy(key);
+    try {
+      const done = await work();
+      if (done) toast.success(done);
+      load();
+    } catch (e) {
+      toast.error(e, "That did not go through. Nothing was changed.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function markPaid(row: Overview["overdue"][number]) {
+    if (
+      !(await ask({
+        title: `Mark ${row.number ?? "the invoice"} as paid?`,
+        body: [
+          `${money(row.due, row.currency)} from ${row.client}, received today by transfer.`,
+          "A payment is written on the invoice and it leaves this list.",
+        ],
+        confirmLabel: "Mark paid",
+      }))
+    )
+      return;
+    await run(`paid-${row.id}`, async () => {
+      await admin.addPayment(row.id, {
+        amount: row.due,
+        paid_on: TODAY,
+        method: "transfer",
+        reference: null,
+      });
+      return `${row.number ?? "Invoice"} marked paid.`;
+    });
+  }
+
+  async function remind(row: Overview["overdue"][number]) {
+    if (
+      !(await ask({
+        title: `Remind ${row.client}?`,
+        body: [
+          `One overdue reminder on WhatsApp about ${row.number ?? "the invoice"} (${money(row.due, row.currency)}).`,
+          "Send it only if the client has agreed to get WhatsApp messages from you.",
+        ],
+        confirmLabel: "Send reminder",
+      }))
+    )
+      return;
+    await run(`remind-${row.id}`, async () => {
+      await admin.remindDocument(row.id);
+      return `Reminder sent to ${row.client}.`;
+    });
+  }
+
+  async function issueRetainer(row: Overview["unbilled"][number]) {
+    if (
+      !(await ask({
+        title: `Issue the ${monthName(row.period)} invoice?`,
+        body: [
+          `${row.client} - ${row.title}: ${row.amount === null ? "no price set on the engagement" : money(row.amount, row.currency)}.`,
+          "A draft for the month is written, then issued right away: it gets a number and a due date.",
+        ],
+        confirmLabel: "Issue invoice",
+      }))
+    )
+      return;
+    await run(`issue-${row.engagement_id}-${row.period}`, async () => {
+      const doc = await admin.createDocument(row.client_id, {
+        type: "invoice",
+        engagement_id: row.engagement_id,
+        preset: "month",
+        period: row.period,
+      });
+      const issued = await admin.issueDocument(doc.id);
+      return `Invoice ${issued.number ?? ""} issued for ${row.client}.`;
+    });
+  }
+
+  async function sendDraft(row: Overview["drafts"][number]) {
+    const isInvoice = row.type === "invoice";
+    if (
+      !(await ask({
+        title: `${isInvoice ? "Send the invoice" : "Issue the quote"} to ${row.client}?`,
+        body: [
+          `${money(row.total, row.currency)}${row.subject ? ` - ${row.subject}` : ""}.`,
+          isInvoice
+            ? "It is issued (number + date) and sent on WhatsApp with the PDF. Send it only if the client agreed to WhatsApp messages."
+            : "It is issued (number + date). WhatsApp sending is for invoices only - send the quote from the client page.",
+        ],
+        confirmLabel: isInvoice ? "Send" : "Issue",
+      }))
+    )
+      return;
+    await run(`send-${row.id}`, async () => {
+      const issued = await admin.issueDocument(row.id);
+      if (!isInvoice) return `${issued.number ?? "Quote"} issued.`;
+      try {
+        const sent = await admin.sendInvoiceWhatsApp(row.id);
+        return `${issued.number ?? "Invoice"} sent to ${sent.sent_to} on WhatsApp.`;
+      } catch {
+        return `${issued.number ?? "Invoice"} issued - the WhatsApp message was not sent.`;
+      }
+    });
+  }
 
   if (error) {
     return (
@@ -61,6 +194,16 @@ export default function OverviewPage() {
     );
   }
 
+  const firstName = user?.name.split(" ")[0] ?? "there";
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+  const dateLine = new Date().toLocaleDateString("en-GB", {
+    weekday: "long",
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+
   const quiet =
     data.tasks.length === 0 &&
     data.overdue.length === 0 &&
@@ -68,18 +211,73 @@ export default function OverviewPage() {
     data.drafts.length === 0 &&
     data.leads.unread === 0;
 
+  const nLate = data.overdue.length;
+  const nUnbilled = data.unbilled.length;
+  const nDrafts = data.drafts.length;
+  const summaryTotal = nLate + nUnbilled + nDrafts;
+
+  const automationOn = !!automation && (automation.auto_drafts || automation.reminders_enabled);
+  const schedulerDown = automationOn && !!scheduler && !scheduler.running;
+
+  const moneyWaiting = nLate + nUnbilled + nDrafts > 0;
+
   return (
     <div className="w-full">
-      <h1 className="font-display text-3xl font-semibold tracking-tight">Today</h1>
+      {/* Greeting + one-line summary of what needs attention today. */}
+      <header>
+        <p className="font-mono text-[0.62rem] uppercase tracking-[0.18em] text-[var(--fg-faint)]">
+          {dateLine}
+        </p>
+        <h1 className="mt-2 font-display text-3xl font-semibold uppercase tracking-tight">
+          {greeting}, {firstName}
+        </h1>
+        {!quiet && summaryTotal > 0 && (
+          <p className="mt-2 text-sm text-[var(--fg-dim)]">
+            <strong className="font-semibold text-[var(--fg)]">
+              {summaryTotal} {summaryTotal === 1 ? "thing needs" : "things need"} you
+            </strong>
+            {" - "}
+            {[
+              nLate > 0 && (
+                <span key="late" className="font-medium text-[var(--color-signal)]">
+                  {nLate} late {nLate === 1 ? "invoice" : "invoices"}
+                </span>
+              ),
+              nUnbilled > 0 && `${nUnbilled} unbilled ${nUnbilled === 1 ? "month" : "months"}`,
+              nDrafts > 0 && `${nDrafts} ${nDrafts === 1 ? "draft" : "drafts"} to send`,
+            ]
+              .filter(Boolean)
+              .map((part, i) => (
+                <span key={i}>
+                  {i > 0 && ", "}
+                  {part}
+                </span>
+              ))}
+            .
+          </p>
+        )}
+      </header>
+
+      {schedulerDown && (
+        <p
+          role="alert"
+          className="mt-4 max-w-[70ch] rounded-[6px] border border-[var(--hairline)] bg-[var(--panel)] px-5 py-3.5 text-sm text-[var(--color-signal)]"
+        >
+          Automatic drafts and reminders are switched on, but the scheduler is
+          not running on the server - nothing will be written or sent until it
+          is. It is one line in the server&rsquo;s cron, and the Settings page
+          shows the same warning.
+        </p>
+      )}
 
       {/* The money line first, because it is the reason this exists. One
           row per currency; almost always one row. */}
       {data.money.length > 0 && (
-        <dl className="mt-8 grid gap-px border border-[var(--hairline)] bg-[var(--hairline)] sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-6 grid grid-cols-2 gap-2.5 md:gap-3 lg:grid-cols-4">
           {data.money.map((m) => (
             <Figure
               key={`${m.currency}-owed`}
-              label="Owed to you"
+              label="Money you are waiting for"
               value={money(m.outstanding, m.currency)}
               note={
                 Number(m.overdue) > 0
@@ -87,21 +285,25 @@ export default function OverviewPage() {
                   : "Nothing late"
               }
               alarm={Number(m.overdue) > 0}
+              onOpen={() => setDetail("owed")}
             />
           ))}
           {data.money.map((m) => (
             <Figure
               key={`${m.currency}-in`}
-              label="Came in this month"
+              label="Money that came in"
               value={money(m.paid_this_month, m.currency)}
+              note={monthName(TODAY.slice(0, 7))}
+              onOpen={() => setDetail("came-in")}
             />
           ))}
           {data.money.map((m) => (
             <Figure
               key={`${m.currency}-rec`}
-              label="Every month"
+              label="Money every month"
               value={money(m.recurring, m.currency)}
               note="From work that runs on"
+              onOpen={() => setDetail("monthly")}
             />
           ))}
           {data.counts && (
@@ -116,97 +318,178 @@ export default function OverviewPage() {
               alarm={data.counts.clients_without_ice > 0}
             />
           )}
-        </dl>
+        </div>
       )}
 
       {quiet && (
-        <p className="mt-10 max-w-[60ch] text-sm text-[var(--fg-dim)]">
-          Nothing is waiting: no task is due this week, no invoice is late,
-          every month is billed, there are no drafts sitting unsent, and
-          every enquiry has been read.
-        </p>
+        <div className="mt-8 max-w-[70ch] rounded-[6px] border border-[var(--hairline)] bg-[var(--panel)] px-5 py-6">
+          <p className="font-display text-xl font-semibold tracking-tight">Nothing needs you.</p>
+          <p className="mt-2 text-sm text-[var(--fg-dim)]">
+            No money waiting, nothing due, no new enquiries.{" "}
+            <Link href="/admin/clients/new" className="text-[var(--link)] hover:underline">
+              Bring in a new client &rarr;
+            </Link>
+          </p>
+        </div>
       )}
 
-      <div className="mt-10 grid gap-8 lg:grid-cols-2">
+      {!quiet && moneyWaiting && (
+        <>
+          <div className="mt-9 flex flex-wrap items-end justify-between gap-2">
+            <h2 className="font-mono text-[0.62rem] font-medium uppercase tracking-[0.18em] text-[var(--fg-dim)]">
+              Needs attention
+            </h2>
+            <p className="text-xs text-[var(--fg-faint)]">
+              What you write from here lands straight in the accounts.
+            </p>
+          </div>
+
+          <Card className="mt-4" title="Money waiting" hint={`${nLate + nUnbilled + nDrafts} open`}>
+            {data.overdue.map((row) => (
+              <ActionRow
+                key={`od-${row.id}`}
+                href={`/admin/clients/${row.client_id}`}
+                title={`${row.client} - ${row.number ?? "Invoice"}`}
+                note={`due ${row.due_date ? day(row.due_date) : "-"}, ${row.days_late} ${row.days_late === 1 ? "day" : "days"} late`}
+                right={money(row.due, row.currency)}
+                alarm
+                tag={{ text: "Late", tone: "signal" }}
+                actions={
+                  <>
+                    <ActionButton busy={busy === `paid-${row.id}`} primary onClick={() => markPaid(row)}>
+                      Mark paid
+                    </ActionButton>
+                    <ActionButton busy={busy === `remind-${row.id}`} onClick={() => remind(row)}>
+                      Remind
+                    </ActionButton>
+                  </>
+                }
+              />
+            ))}
+            {data.unbilled.map((row) => (
+              <ActionRow
+                key={`ub-${row.engagement_id}-${row.period}`}
+                href={`/admin/clients/${row.client_id}`}
+                title={`${row.client} - ${monthName(row.period)}`}
+                note={`${row.title}${row.prorated ? " - part of the month" : ""} - not invoiced yet`}
+                right={row.amount ? money(row.amount, row.currency) : "No price set"}
+                tag={{ text: "Unbilled", tone: "dim" }}
+                actions={
+                  <ActionButton
+                    busy={busy === `issue-${row.engagement_id}-${row.period}`}
+                    onClick={() => issueRetainer(row)}
+                  >
+                    Issue invoice
+                  </ActionButton>
+                }
+              />
+            ))}
+            {data.drafts.map((row) => (
+              <ActionRow
+                key={`dr-${row.id}`}
+                href={`/admin/clients/${row.client_id}`}
+                title={`${row.client} - ${row.type === "invoice" ? "Invoice" : "Quote"}`}
+                note={
+                  (row.auto
+                    ? `Written automatically${row.subject ? ` - ${row.subject}` : ""} - never sent on its own`
+                    : `${row.subject ?? "No subject"} - not sent yet`)
+                }
+                right={money(row.total, row.currency)}
+                tag={{ text: row.auto ? "Auto-draft" : "Draft", tone: "blue" }}
+                actions={
+                  <>
+                    <ActionButton busy={busy === `send-${row.id}`} primary onClick={() => sendDraft(row)}>
+                      {row.type === "invoice" ? "Send" : "Issue"}
+                    </ActionButton>
+                    <Link
+                      href={`/admin/clients/${row.client_id}`}
+                      className="inline-flex items-center rounded-[3px] border border-[var(--hairline)] px-2.5 py-1.5 font-mono text-[0.6rem] uppercase tracking-[0.08em] text-[var(--fg-dim)] hover:border-[var(--fg-faint)]"
+                    >
+                      Edit
+                    </Link>
+                  </>
+                }
+              />
+            ))}
+          </Card>
+        </>
+      )}
+
+      <div className="mt-4 grid gap-4 lg:grid-cols-2">
         {data.tasks.length > 0 && <Due tasks={data.tasks} />}
 
-        {data.unbilled.length > 0 && (
-          <Panel
-            title="Months not billed"
-            hint="Work that runs on, for a month nobody has invoiced"
-          >
-            <ul>
-              {data.unbilled.map((row) => (
-                <Row
-                  key={`${row.engagement_id}-${row.period}`}
-                  href={`/admin/clients/${row.client_id}`}
-                  title={`${row.client} — ${monthName(row.period)}`}
-                  note={row.title}
-                  right={row.amount ? money(row.amount, row.currency) : "No price set"}
-                />
-              ))}
-            </ul>
-          </Panel>
-        )}
-
-        {data.overdue.length > 0 && (
-          <Panel title="Late" hint="Issued, past its date, not paid">
-            <ul>
-              {data.overdue.map((row) => (
-                <Row
-                  key={row.id}
-                  href={`/admin/clients/${row.client_id}`}
-                  title={`${row.client} · ${row.number ?? "Invoice"}`}
-                  note={`${row.days_late} ${row.days_late === 1 ? "day" : "days"} late`}
-                  right={money(row.due, row.currency)}
-                  alarm
-                />
-              ))}
-            </ul>
-          </Panel>
-        )}
-
-        {data.drafts.length > 0 && (
-          <Panel title="Written, never sent" hint="Drafts waiting to be issued">
-            <ul>
-              {data.drafts.map((row) => (
-                <Row
-                  key={row.id}
-                  href={`/admin/clients/${row.client_id}`}
-                  title={`${row.client} · ${row.type === "invoice" ? "Invoice" : "Quote"}`}
-                  note={row.subject ?? "No subject"}
-                  right={money(row.total, row.currency)}
-                />
-              ))}
-            </ul>
-          </Panel>
-        )}
-
         {data.leads.recent.length > 0 && (
-          <Panel
+          <Card
             title="Enquiries"
-            hint={
-              data.leads.unread > 0
-                ? `${data.leads.unread} not opened yet`
-                : "All read"
-            }
+            hint={data.leads.unread > 0 ? `${data.leads.unread} not opened yet` : "All read"}
+            action={{ href: "/admin/leads", label: "All enquiries" }}
           >
-            <ul>
-              {data.leads.recent.map((lead) => (
-                <Row
-                  key={lead.id}
+            {data.leads.recent.map((lead) => (
+              <li
+                key={lead.id}
+                className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-[var(--hairline)] px-5 py-3.5 last:border-b-0"
+              >
+                <Link href={`/admin/leads/${lead.id}`} className="group min-w-0 flex-1">
+                  <span className="block text-sm font-medium group-hover:text-[var(--link)]">
+                    {lead.company ? `${lead.name} · ${lead.company}` : lead.name}
+                  </span>
+                  <span className="mt-0.5 block truncate text-xs text-[var(--fg-faint)]">
+                    {STATUS_LABEL[lead.status]} - {day(lead.created_at)}
+                  </span>
+                </Link>
+                {!lead.is_read && <Tag text="New" tone="blue" />}
+                <Link
                   href={`/admin/leads/${lead.id}`}
-                  title={lead.company ? `${lead.name} · ${lead.company}` : lead.name}
-                  note={`${STATUS_LABEL[lead.status]} · ${day(lead.created_at)}`}
-                  right={lead.is_read ? "" : "New"}
-                  alarm={!lead.is_read}
-                />
-              ))}
-            </ul>
-          </Panel>
+                  className="inline-flex items-center rounded-[3px] border border-[var(--hairline)] px-2.5 py-1.5 font-mono text-[0.6rem] uppercase tracking-[0.08em] text-[var(--fg-dim)] hover:border-[var(--fg-faint)]"
+                >
+                  Reply
+                </Link>
+              </li>
+            ))}
+          </Card>
         )}
       </div>
+
+      {detail && <MoneyDetailModal kind={detail} onClose={() => setDetail(null)} />}
     </div>
+  );
+}
+
+/* ---------------------------------------------------------------- pieces */
+
+function ActionRow({
+  href,
+  title,
+  note,
+  right,
+  alarm,
+  tag,
+  actions,
+}: {
+  href: string;
+  title: string;
+  note: string;
+  right: string;
+  alarm?: boolean;
+  tag: { text: string; tone: "signal" | "dim" | "blue" };
+  actions: React.ReactNode;
+}) {
+  return (
+    <li className="border-b border-[var(--hairline)] px-5 py-3.5 last:border-b-0">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        <Link href={href} className="group min-w-0 flex-1">
+          <span className="block text-sm font-medium group-hover:text-[var(--link)]">{title}</span>
+          <span className="mt-0.5 block text-xs text-[var(--fg-faint)]">{note}</span>
+        </Link>
+        <Tag text={tag.text} tone={tag.tone} />
+        <span
+          className={`text-sm tabular-nums ${alarm ? "font-semibold text-[var(--color-signal)]" : "text-[var(--fg)]"}`}
+        >
+          {right}
+        </span>
+      </div>
+      <div className="mt-2.5 flex flex-wrap gap-2">{actions}</div>
+    </li>
   );
 }
 
@@ -215,26 +498,35 @@ function Figure({
   value,
   note,
   alarm,
+  onOpen,
 }: {
   label: string;
   value: string;
   note?: string;
   alarm?: boolean;
+  /** Opens where the figure comes from, row by row. */
+  onOpen?: () => void;
 }) {
-  return (
-    <div className="bg-[var(--panel)] px-5 py-4">
-      <dt className="font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
-        {label}
-      </dt>
-      <dd className="mt-2 font-display text-2xl tabular-nums">{value}</dd>
-      {note && (
-        <dd
-          className={`mt-1 text-xs ${alarm ? "text-[var(--color-signal)]" : "text-[var(--fg-faint)]"}`}
-        >
-          {note}
-        </dd>
-      )}
-    </div>
+  const body = (
+    <>
+      <p className="font-mono text-[0.58rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">{label}</p>
+      <p className={`mt-2 font-display text-2xl tabular-nums md:text-[1.7rem] ${alarm ? "text-[var(--color-signal)]" : ""}`}>
+        {value}
+      </p>
+      <p className="mt-1 text-xs text-[var(--fg-faint)]">
+        {note}
+        {onOpen && <span className="text-[var(--link)]"> &middot; Where from &rarr;</span>}
+      </p>
+    </>
+  );
+  const cls =
+    "rounded-[6px] border border-[var(--hairline)] bg-[var(--panel)] px-4 py-4 text-left transition-colors";
+  return onOpen ? (
+    <button type="button" onClick={onOpen} className={`${cls} hover:border-[var(--fg-faint)]`}>
+      {body}
+    </button>
+  ) : (
+    <div className={cls}>{body}</div>
   );
 }
 
@@ -283,131 +575,63 @@ function Due({ tasks }: { tasks: Overview["tasks"] }) {
           : `In ${days} days`;
 
   return (
-    <Panel
-      title="To do"
-      hint={late > 0 ? `${late} late` : "Due this week"}
+    <Card
+      title="Due this week"
+      hint={late > 0 ? `${late} late` : undefined}
       action={{ href: "/admin/tasks", label: "All tasks" }}
     >
-      <ul>
-        {tasks.map((task) => {
-          const isDone = done.has(task.id);
-          return (
-            <li
-              key={task.id}
-              className="flex items-start gap-3 border-b border-[var(--hairline)] px-5 py-3.5 last:border-b-0"
+      {tasks.map((task) => {
+        const isDone = done.has(task.id);
+        return (
+          <li
+            key={task.id}
+            className="flex items-start gap-3 border-b border-[var(--hairline)] px-5 py-3 last:border-b-0"
+          >
+            <input
+              type="checkbox"
+              className="mt-1 h-4 w-4 shrink-0 accent-[var(--color-jx)]"
+              checked={isDone}
+              onChange={() => toggle(task.id)}
+              aria-label={`Mark "${task.title}" as ${isDone ? "not done" : "done"}`}
+            />
+            {/* A task about a client opens the client; one of its own
+                opens the Tasks page. */}
+            <Link
+              href={task.client_id ? `/admin/clients/${task.client_id}` : "/admin/tasks"}
+              className="group min-w-0 flex-1"
             >
-              <input
-                type="checkbox"
-                className="mt-1 shrink-0"
-                checked={isDone}
-                onChange={() => toggle(task.id)}
-                aria-label={`Mark "${task.title}" as ${isDone ? "not done" : "done"}`}
-              />
-              {/* A task about a client opens the client; one of its own
-                  opens the Tasks page. */}
-              <Link
-                href={task.client_id ? `/admin/clients/${task.client_id}` : "/admin/tasks"}
-                className="min-w-0 flex-1 group"
-              >
-                <span
-                  className={`block truncate text-sm ${
-                    isDone ? "text-[var(--fg-faint)] line-through" : "group-hover:text-[var(--link)]"
-                  }`}
-                >
-                  {task.priority === "high" && !isDone && (
-                    <span className="mr-1.5 font-mono font-bold text-[var(--color-signal)]">!</span>
-                  )}
-                  {task.title}
-                </span>
-                <span className="mt-0.5 block truncate text-xs text-[var(--fg-faint)]">
-                  {[task.client, task.work].filter(Boolean).join(" · ") || "Not linked"}
-                  {!isDone && task.status === "waiting" && " · waiting"}
-                  {!isDone && task.progress > 0 && ` · ${task.progress}%`}
-                </span>
-              </Link>
               <span
-                className={`shrink-0 font-mono text-[0.6rem] uppercase tracking-[0.12em] ${
-                  isDone
-                    ? "text-[var(--fg-faint)]"
-                    : task.days < 0
-                      ? "text-[var(--color-signal)]"
-                      : task.days <= 1
-                        ? "text-[var(--link)]"
-                        : "text-[var(--fg-faint)]"
+                className={`block truncate text-sm ${
+                  isDone ? "text-[var(--fg-faint)] line-through" : "group-hover:text-[var(--link)]"
                 }`}
               >
-                {isDone ? "Done" : label(task.days)}
+                {task.priority === "high" && !isDone && (
+                  <span className="mr-1.5 font-mono font-bold text-[var(--color-signal)]">!</span>
+                )}
+                {task.title}
               </span>
-            </li>
-          );
-        })}
-      </ul>
-    </Panel>
-  );
-}
-
-function Panel({
-  title,
-  hint,
-  action,
-  children,
-}: {
-  title: string;
-  hint: string;
-  action?: { href: string; label: string };
-  children: React.ReactNode;
-}) {
-  return (
-    <section className="border border-[var(--hairline)] bg-[var(--panel)]">
-      <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[var(--hairline)] px-5 py-3.5">
-        <h2 className="font-mono text-[0.66rem] uppercase tracking-[0.14em]">{title}</h2>
-        <p className="text-xs text-[var(--fg-faint)]">
-          {hint}
-          {action && (
-            <>
-              {" · "}
-              <Link href={action.href} className="text-[var(--link)] hover:underline">
-                {action.label}
-              </Link>
-            </>
-          )}
-        </p>
-      </header>
-      {children}
-    </section>
-  );
-}
-
-/** Every line on this page goes somewhere you can act. */
-function Row({
-  href,
-  title,
-  note,
-  right,
-  alarm,
-}: {
-  href: string;
-  title: string;
-  note: string;
-  right: string;
-  alarm?: boolean;
-}) {
-  return (
-    <li className="border-b border-[var(--hairline)] last:border-b-0">
-      <Link
-        href={href}
-        className="flex flex-wrap items-baseline justify-between gap-x-5 gap-y-1 px-5 py-3.5 hover:bg-[color-mix(in_oklab,var(--fg)_3%,transparent)]"
-      >
-        <span className="min-w-0">
-          <span className="block truncate text-sm">{title}</span>
-          <span className="mt-0.5 block truncate text-xs text-[var(--fg-faint)]">{note}</span>
-        </span>
-        <span
-          className={`shrink-0 text-sm tabular-nums ${alarm ? "text-[var(--color-signal)]" : "text-[var(--fg-dim)]"}`}
-        >
-          {right}
-        </span>
-      </Link>
-    </li>
+              <span className="mt-0.5 block truncate text-xs text-[var(--fg-faint)]">
+                {[task.client, task.work].filter(Boolean).join(" · ") || "Not linked"}
+                {!isDone && task.status === "waiting" && " · waiting"}
+                {!isDone && task.progress > 0 && ` · ${task.progress}%`}
+              </span>
+            </Link>
+            <span
+              className={`shrink-0 font-mono text-[0.6rem] uppercase tracking-[0.12em] ${
+                isDone
+                  ? "text-[var(--fg-faint)]"
+                  : task.days < 0
+                    ? "text-[var(--color-signal)]"
+                    : task.days <= 1
+                      ? "text-[var(--link)]"
+                      : "text-[var(--fg-faint)]"
+              }`}
+            >
+              {isDone ? "Done" : label(task.days)}
+            </span>
+          </li>
+        );
+      })}
+    </Card>
   );
 }

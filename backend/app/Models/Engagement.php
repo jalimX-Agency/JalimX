@@ -2,11 +2,12 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Carbon;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
 class Engagement extends Model
 {
@@ -66,6 +67,17 @@ class Engagement extends Model
             'starts_on' => 'date',
             'ends_on' => 'date',
         ];
+    }
+
+    /**
+     * Work that is running today: active, and its end date (the last day,
+     * inclusive) has not passed. The daily job turns expired work into
+     * "done"; until it has run, this keeps the money cards honest.
+     */
+    public function scopeRunning(Builder $query): Builder
+    {
+        return $query->where('status', 'active')
+            ->where(fn (Builder $q) => $q->whereNull('ends_on')->orWhereDate('ends_on', '>=', Carbon::today()->toDateString()));
     }
 
     public function client(): BelongsTo

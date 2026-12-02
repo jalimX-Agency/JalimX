@@ -8,6 +8,7 @@ use App\Models\Document;
 use App\Models\Payment;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -41,7 +42,12 @@ class PaymentController extends Controller
             'reference' => ['nullable', 'string', 'max:120'],
         ], [], ['paid_on' => 'date']);
 
-        $document->payments()->create($data);
+        // Under the same row lock an amend takes, so a payment cannot land
+        // between an amend's floor check and its save.
+        DB::transaction(function () use ($document, $data) {
+            Document::whereKey($document->id)->lockForUpdate()->first();
+            $document->payments()->create($data);
+        });
 
         return response()->json([
             'data' => new DocumentResource($document->fresh()->load('items', 'payments')),

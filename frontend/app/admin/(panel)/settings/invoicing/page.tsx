@@ -2,9 +2,16 @@
 
 import { useEffect, useState } from "react";
 
-import { Field, Heading, SaveBar, useUnsavedWarning } from "@/components/admin/fields";
+import { Field, Heading, SaveBar, Toggle, useUnsavedWarning } from "@/components/admin/fields";
 import { PageSkeleton, PanelsSkeleton } from "@/components/admin/skeleton";
-import { admin, ApiError, isSignedOut, type BillingProfile } from "@/lib/admin/client";
+import {
+  admin,
+  ApiError,
+  isSignedOut,
+  type BillingProfile,
+  type InvoicingSettings,
+  type SchedulerStatus,
+} from "@/lib/admin/client";
 
 /**
  * What appears at the top of every invoice.
@@ -17,6 +24,9 @@ import { admin, ApiError, isSignedOut, type BillingProfile } from "@/lib/admin/c
 export default function BillingSettingsPage() {
   const [profile, setProfile] = useState<BillingProfile | null>(null);
   const [input, setInput] = useState<BillingProfile | null>(null);
+  const [automation, setAutomation] = useState<InvoicingSettings | null>(null);
+  const [automationInput, setAutomationInput] = useState<InvoicingSettings | null>(null);
+  const [scheduler, setScheduler] = useState<SchedulerStatus | null>(null);
   const [errors, setErrors] = useState<Record<string, string[]>>({});
   const [message, setMessage] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -32,12 +42,27 @@ export default function BillingSettingsPage() {
       },
       (e) => live && !isSignedOut(e) && setMessage(e.message),
     );
+    admin.invoicingSettings().then(
+      (s) => {
+        if (!live) return;
+        setAutomation(s);
+        setAutomationInput(s);
+      },
+      () => {}, // Read needs only money.view; silence is fine where it is refused.
+    );
+    admin.schedulerStatus().then(
+      (s) => live && setScheduler(s),
+      () => {},
+    );
     return () => {
       live = false;
     };
   }, []);
 
-  const dirty = !!input && !!profile && JSON.stringify(input) !== JSON.stringify(profile);
+  const profileDirty = !!input && !!profile && JSON.stringify(input) !== JSON.stringify(profile);
+  const automationDirty =
+    !!automationInput && !!automation && JSON.stringify(automationInput) !== JSON.stringify(automation);
+  const dirty = profileDirty || automationDirty;
   useUnsavedWarning(dirty);
 
   if (!input || !profile) {
@@ -52,15 +77,30 @@ export default function BillingSettingsPage() {
   const set = (key: keyof BillingProfile, value: string) =>
     setInput((i) => (i ? { ...i, [key]: value } : i));
   const text = (key: keyof BillingProfile) => input[key] ?? "";
+  const setAuto = <K extends keyof InvoicingSettings>(key: K, value: InvoicingSettings[K]) =>
+    setAutomationInput((s) => (s ? { ...s, [key]: value } : s));
+  const autoNum = (key: keyof InvoicingSettings) =>
+    automationInput ? String(automationInput[key]) : "";
+  const num = (raw: string, fallback: number) => {
+    const n = parseInt(raw, 10);
+    return Number.isFinite(n) && n >= 0 ? n : fallback;
+  };
 
   async function save() {
     if (!input) return;
     setSaving(true);
     setMessage(null);
     try {
-      const next = await admin.updateBillingProfile(input);
-      setProfile(next);
-      setInput(next);
+      if (profileDirty) {
+        const next = await admin.updateBillingProfile(input);
+        setProfile(next);
+        setInput(next);
+      }
+      if (automationDirty && automationInput) {
+        const next = await admin.updateInvoicingSettings(automationInput);
+        setAutomation(next);
+        setAutomationInput(next);
+      }
       setErrors({});
       setSaved(true);
       setTimeout(() => setSaved(false), 2500);
@@ -262,6 +302,117 @@ export default function BillingSettingsPage() {
             </div>
           </div>
         </section>
+
+        {automationInput && (
+          <section className="border border-[var(--hairline)] bg-[var(--panel)]">
+            <Heading
+              title="Automation"
+              hint="The monthly run writes drafts only — nothing is ever sent on its own"
+            />
+            <div className="divide-y divide-[var(--hairline)]">
+              <Toggle
+                label="Monthly invoice drafts"
+                hint="On the first of the month, a draft invoice is written for every engagement that runs on. You read and send each one yourself."
+                checked={automationInput.auto_drafts}
+                onChange={(v) => setAuto("auto_drafts", v)}
+              />
+              <Toggle
+                label="Overdue reminders"
+                hint="A WhatsApp nudge goes to the client when an issued invoice stays unpaid. Nothing is sent while this is off."
+                checked={automationInput.reminders_enabled}
+                onChange={(v) => setAuto("reminders_enabled", v)}
+              />
+            </div>
+            <div className="grid gap-5 border-t border-[var(--hairline)] p-5 sm:grid-cols-3">
+              <Field
+                label="Catch up, months"
+                hint="How far back the monthly run looks for months nobody billed"
+                error={err("draft_lookback_months")}
+              >
+                <input
+                  inputMode="numeric"
+                  className="admin-input tabular-nums"
+                  value={autoNum("draft_lookback_months")}
+                  aria-invalid={!!err("draft_lookback_months")}
+                  onChange={(e) =>
+                    setAuto("draft_lookback_months", num(e.target.value, automationInput.draft_lookback_months))
+                  }
+                />
+              </Field>
+              <Field
+                label="Unbilled list, months"
+                hint="How far back the Today page lists months not billed"
+                error={err("unbilled_lookback_months")}
+              >
+                <input
+                  inputMode="numeric"
+                  className="admin-input tabular-nums"
+                  value={autoNum("unbilled_lookback_months")}
+                  aria-invalid={!!err("unbilled_lookback_months")}
+                  onChange={(e) =>
+                    setAuto("unbilled_lookback_months", num(e.target.value, automationInput.unbilled_lookback_months))
+                  }
+                />
+              </Field>
+              <Field
+                label="First reminder, days late"
+                hint="How many days past the due date before the first nudge"
+                error={err("reminder_first_after_days")}
+              >
+                <input
+                  inputMode="numeric"
+                  className="admin-input tabular-nums"
+                  value={autoNum("reminder_first_after_days")}
+                  aria-invalid={!!err("reminder_first_after_days")}
+                  onChange={(e) =>
+                    setAuto("reminder_first_after_days", num(e.target.value, automationInput.reminder_first_after_days))
+                  }
+                />
+              </Field>
+              <Field
+                label="Then every, days"
+                hint="The gap between one reminder and the next"
+                error={err("reminder_every_days")}
+              >
+                <input
+                  inputMode="numeric"
+                  className="admin-input tabular-nums"
+                  value={autoNum("reminder_every_days")}
+                  aria-invalid={!!err("reminder_every_days")}
+                  onChange={(e) =>
+                    setAuto("reminder_every_days", num(e.target.value, automationInput.reminder_every_days))
+                  }
+                />
+              </Field>
+              <Field
+                label="Reminders, at most"
+                hint="After this many, the invoice is left to you"
+                error={err("reminder_max")}
+              >
+                <input
+                  inputMode="numeric"
+                  className="admin-input tabular-nums"
+                  value={autoNum("reminder_max")}
+                  aria-invalid={!!err("reminder_max")}
+                  onChange={(e) =>
+                    setAuto("reminder_max", num(e.target.value, automationInput.reminder_max))
+                  }
+                />
+              </Field>
+            </div>
+            {scheduler && (
+              <p
+                className={`border-t border-[var(--hairline)] px-5 py-3.5 text-xs ${
+                  scheduler.running ? "text-[var(--fg-faint)]" : "text-[var(--color-signal)]"
+                }`}
+              >
+                {scheduler.running
+                  ? `The scheduler is running — it last checked in ${scheduler.last_heartbeat ?? "recently"}.`
+                  : "The scheduler is not running on the server, so drafts and reminders will not fire until it is."}
+              </p>
+            )}
+          </section>
+        )}
       </div>
 
       <SaveBar
@@ -273,6 +424,7 @@ export default function BillingSettingsPage() {
         onSave={save}
         onDiscard={() => {
           setInput(profile);
+          setAutomationInput(automation);
           setErrors({});
           setMessage(null);
         }}

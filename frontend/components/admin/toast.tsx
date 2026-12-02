@@ -21,10 +21,17 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 
 type Tone = "success" | "error" | "info";
 
-type Item = { id: number; tone: Tone; title: string; detail?: string };
+type Item = {
+  id: number;
+  tone: Tone;
+  title: string;
+  detail?: string;
+  /** One thing the toast can still do, like undoing what it confirms. */
+  action?: { label: string; run: () => void };
+};
 
 type Toast = {
-  success: (title: string, detail?: string) => void;
+  success: (title: string, detail?: string, action?: Item["action"]) => void;
   /** Takes the caught error itself; `fallback` when it carries no message. */
   error: (error: unknown, fallback?: string) => void;
   info: (title: string, detail?: string) => void;
@@ -59,17 +66,17 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
 
   const close = useCallback((id: number) => setItems((all) => all.filter((i) => i.id !== id)), []);
 
-  const push = useCallback((tone: Tone, title: string, detail?: string) => {
+  const push = useCallback((tone: Tone, title: string, detail?: string, action?: Item["action"]) => {
     const id = next.current++;
     setItems((all) => {
       // The same message twice in a row is one card, not a pile.
       const kept = all.filter((i) => !(i.tone === tone && i.title === title && i.detail === detail));
-      return [...kept, { id, tone, title, detail }].slice(-4);
+      return [...kept, { id, tone, title, detail, action }].slice(-4);
     });
   }, []);
 
   const [toast] = useState<Toast>(() => ({
-    success: (title, detail) => push("success", title, detail),
+    success: (title, detail, action) => push("success", title, detail, action),
     info: (title, detail) => push("info", title, detail),
     error: (error, fallback = "Something went wrong.") => push("error", describe(error, fallback)),
   }));
@@ -147,6 +154,18 @@ function Card({ item, onClose }: { item: Item; onClose: () => void }) {
       <div className="min-w-0 flex-1">
         <p className="text-sm leading-snug break-words">{item.title}</p>
         {item.detail && <p className="mt-1 text-xs leading-snug text-[var(--fg-dim)]">{item.detail}</p>}
+        {item.action && (
+          <button
+            type="button"
+            onClick={() => {
+              item.action!.run();
+              onClose();
+            }}
+            className="mt-1.5 text-xs font-medium text-[var(--link)] underline underline-offset-2 hover:no-underline"
+          >
+            {item.action.label}
+          </button>
+        )}
       </div>
       <button
         type="button"

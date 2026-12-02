@@ -37,7 +37,7 @@ class DocumentWhatsAppController extends Controller
         $client = $document->client;
         $to = ClientMessenger::number($data['to'] ?? null, $client->phone);
 
-        $due = $document->totalCentimes() - $document->paidCentimes();
+        $due = $document->balanceCentimes();
         $currency = (string) $document->currency;
 
         try {

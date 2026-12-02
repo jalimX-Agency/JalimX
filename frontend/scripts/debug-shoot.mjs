@@ -1,0 +1,15 @@
+import { chromium } from "playwright";
+const browser = await chromium.launch({ executablePath: "/usr/bin/google-chrome", args: ["--no-sandbox"] });
+const page = await browser.newPage({ viewport: { width: 1440, height: 950 } });
+page.on("console", (m) => m.type() === "error" && console.log("CONSOLE:", m.text().slice(0, 200)));
+page.on("pageerror", (e) => console.log("PAGEERROR:", String(e).slice(0, 300)));
+await page.goto("http://localhost:3200/admin/login", { waitUntil: "networkidle" });
+console.log("login page ok", page.url());
+await page.fill('input[name="email"]', "jalimxagency@gmail.com");
+await page.fill('input[name="password"]', "password");
+await page.click('button[type="submit"]');
+await page.waitForTimeout(4000);
+console.log("after login url:", page.url());
+console.log((await page.textContent("body")).slice(0, 300).replace(/\s+/g, " "));
+await page.screenshot({ path: "/downloads/debug-after-login.png" });
+await browser.close();

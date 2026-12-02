@@ -10,7 +10,13 @@ use App\Models\Engagement;
 use App\Models\Lead;
 use App\Models\Payment;
 use App\Models\Task;
+use App\Models\User;
+use App\Services\RetainerBilling;
+use App\Support\ClientScope;
+use App\Support\InvoicingSettings;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 
 /**
@@ -25,15 +31,15 @@ use Illuminate\Support\Carbon;
  */
 class OverviewController extends Controller
 {
-    private ?\App\Models\User $viewer = null;
+    private ?User $viewer = null;
 
     /** Limits a query to the clients the viewer may reach. */
-    private function scope(\Illuminate\Database\Eloquent\Builder $query, string $column = 'client_id'): \Illuminate\Database\Eloquent\Builder
+    private function scope(Builder $query, string $column = 'client_id'): Builder
     {
-        return \App\Support\ClientScope::apply($query, $this->viewer, $column);
+        return ClientScope::apply($query, $this->viewer, $column);
     }
 
-    public function __invoke(\Illuminate\Http\Request $request): JsonResponse
+    public function __invoke(Request $request): JsonResponse
     {
         $now = Carbon::now();
         $user = $request->user();
@@ -79,7 +85,7 @@ class OverviewController extends Controller
         };
 
         foreach ($invoices as $invoice) {
-            $due = $invoice->totalCentimes() - $invoice->paidCentimes();
+            $due = $invoice->balanceCentimes();
 
             if ($due <= 0) {
                 continue;
@@ -94,7 +100,10 @@ class OverviewController extends Controller
 
         // Paid this month is about when the money arrived, not when the
         // invoice was written: it is the answer to "what came in".
-        $payments = Payment::query()->whereHas('document', fn ($q) => $this->scope($q))
+        $payments = Payment::query()
+            ->whereHas('document', fn ($q) => $this->scope($q)
+                ->where('type', 'invoice')
+                ->where('status', '!=', 'cancelled'))
             ->whereBetween('paid_on', [$now->copy()->startOfMonth(), $now->copy()->endOfMonth()])
             ->with('document:id,currency')
             ->get();
@@ -110,7 +119,7 @@ class OverviewController extends Controller
         // What comes in every month if nothing changes.
         $retainers = $this->scope(Engagement::query())
             ->where('billing', 'monthly')
-            ->where('status', 'active')
+            ->running()
             ->with('client:id,currency')
             ->get();
 
@@ -154,39 +163,22 @@ class OverviewController extends Controller
     {
         $retainers = $this->scope(Engagement::query())
             ->where('billing', 'monthly')
-            ->where('status', 'active')
+            ->whereIn('status', RetainerBilling::BILLABLE_STATUSES)
             ->with('client:id,name,currency')
             ->get();
 
-        $billed = $this->scope(Document::query())
-            ->whereNotNull('period')
-            ->where('status', '!=', 'cancelled')
-            ->get(['engagement_id', 'period'])
-            // A cancelled invoice does not count: that month is owed again.
-            ->map(fn (Document $d) => $d->engagement_id.'|'.$d->period->toDateString())
-            ->flip();
-
+        // A cancelled invoice does not count: that month is owed again.
+        $billed = RetainerBilling::billedKeys($retainers->pluck('id'));
+        $lookback = (int) InvoicingSettings::get('unbilled_lookback_months');
         $out = [];
 
         foreach ($retainers as $retainer) {
-            /*
-             * A month's invoice covers the cycle that closes in that month
-             * (see Engagement::billingCycle): begun on 27 June, the first
-             * cycle closes on 27 July, so July is the first month owed and
-             * June never is. Without a start date, months are calendar
-             * months and only the current one is checked.
-             */
-            $start = $retainer->starts_on?->copy()->startOfMonth()->addMonthNoOverflow()
-                ?? $now->copy()->startOfMonth();
-            $floor = $now->copy()->startOfMonth()->subMonths(5);
-            $from = $start->greaterThan($floor) ? $start : $floor;
-
-            for ($month = $from->copy(); $month->lessThanOrEqualTo($now->copy()->startOfMonth()); $month->addMonth()) {
-                $key = $retainer->id.'|'.$month->toDateString();
-
-                if ($billed->has($key)) {
+            foreach (RetainerBilling::months($retainer, $now, $lookback) as $month) {
+                if ($billed->has($retainer->id.'|'.$month->toDateString())) {
                     continue;
                 }
+
+                $worth = RetainerBilling::amountFor($retainer, $month);
 
                 $out[] = [
                     'engagement_id' => $retainer->id,
@@ -194,7 +186,8 @@ class OverviewController extends Controller
                     'client' => (string) ($retainer->client?->name ?? ''),
                     'title' => (string) $retainer->title,
                     'period' => $month->toDateString(),
-                    'amount' => $retainer->budget !== null ? (string) $retainer->budget : null,
+                    'amount' => $retainer->budget !== null ? DocumentResource::amount($worth['amount']) : null,
+                    'prorated' => $worth['prorated'],
                     'currency' => (string) ($retainer->client?->currency ?? 'MAD'),
                 ];
             }
@@ -216,7 +209,7 @@ class OverviewController extends Controller
             ->whereDate('due_date', '<', $now->toDateString())
             ->with('items', 'payments', 'client:id,name')
             ->get()
-            ->filter(fn (Document $d) => $d->totalCentimes() - $d->paidCentimes() > 0)
+            ->filter(fn (Document $d) => $d->balanceCentimes() > 0)
             ->map(fn (Document $d) => [
                 'id' => $d->id,
                 'number' => $d->number,
@@ -224,7 +217,7 @@ class OverviewController extends Controller
                 'client' => (string) ($d->client?->name ?? ''),
                 'due_date' => $d->due_date?->toDateString(),
                 'days_late' => $d->due_date ? $d->due_date->diffInDays($now->copy()->startOfDay()) : 0,
-                'due' => DocumentResource::amount($d->totalCentimes() - $d->paidCentimes()),
+                'due' => DocumentResource::amount($d->balanceCentimes()),
                 'currency' => (string) $d->currency,
             ])
             ->sortByDesc('days_late')
@@ -283,6 +276,7 @@ class OverviewController extends Controller
             ->map(fn (Document $d) => [
                 'id' => $d->id,
                 'type' => (string) $d->type,
+                'auto' => (bool) $d->auto_generated,
                 'client_id' => $d->client_id,
                 'client' => (string) ($d->client?->name ?? ''),
                 'subject' => $d->subject,
@@ -322,7 +316,7 @@ class OverviewController extends Controller
             // Without an ICE a Moroccan invoice is not compliant, so this
             // is the one missing field worth counting.
             'clients_without_ice' => $this->scope(Client::query(), 'id')->where(fn ($q) => $q->whereNull('ice')->orWhere('ice', ''))->count(),
-            'active_work' => $this->scope(Engagement::query())->where('status', 'active')->count(),
+            'active_work' => $this->scope(Engagement::query())->running()->count(),
             'planned_work' => $this->scope(Engagement::query())->where('status', 'planned')->count(),
         ];
     }

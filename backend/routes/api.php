@@ -11,21 +11,23 @@ use App\Http\Controllers\Api\V1\Admin\DocumentController;
 use App\Http\Controllers\Api\V1\Admin\DocumentWhatsAppController;
 use App\Http\Controllers\Api\V1\Admin\EngagementController as AdminEngagementController;
 use App\Http\Controllers\Api\V1\Admin\InboxController;
+use App\Http\Controllers\Api\V1\Admin\InvoicingController;
 use App\Http\Controllers\Api\V1\Admin\LeadController as AdminLeadController;
 use App\Http\Controllers\Api\V1\Admin\LeadReplyController;
 use App\Http\Controllers\Api\V1\Admin\LeadReplyTemplateController;
-use App\Http\Controllers\Api\V1\Admin\RoleController;
-use App\Http\Controllers\Api\V1\Admin\TeamController;
-use App\Http\Controllers\InviteController;
+use App\Http\Controllers\Api\V1\Admin\MoneyDetailController;
 use App\Http\Controllers\Api\V1\Admin\OverviewController;
 use App\Http\Controllers\Api\V1\Admin\PaymentController;
 use App\Http\Controllers\Api\V1\Admin\PaymentWhatsAppController;
 use App\Http\Controllers\Api\V1\Admin\ProjectContentController;
 use App\Http\Controllers\Api\V1\Admin\ProjectMediaController;
+use App\Http\Controllers\Api\V1\Admin\ReportController;
+use App\Http\Controllers\Api\V1\Admin\RoleController;
 use App\Http\Controllers\Api\V1\Admin\ServiceController as AdminServiceController;
 use App\Http\Controllers\Api\V1\Admin\SettingController as AdminSettingController;
 use App\Http\Controllers\Api\V1\Admin\TaskController;
 use App\Http\Controllers\Api\V1\Admin\TaskTemplateController;
+use App\Http\Controllers\Api\V1\Admin\TeamController;
 use App\Http\Controllers\Api\V1\Admin\TestimonialController as AdminTestimonialController;
 use App\Http\Controllers\Api\V1\Admin\WhatsAppController;
 use App\Http\Controllers\Api\V1\Admin\WorkTypeController;
@@ -35,6 +37,7 @@ use App\Http\Controllers\Api\V1\ServiceController;
 use App\Http\Controllers\Api\V1\SettingController;
 use App\Http\Controllers\Api\V1\TestimonialController;
 use App\Http\Controllers\Api\V1\WhatsAppWebhookController;
+use App\Http\Controllers\InviteController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -116,6 +119,10 @@ Route::prefix('v1')->group(function () {
 
             // The first screen, in one request.
             Route::get('/overview', OverviewController::class);
+            // Where each money figure on Today comes from, row by row.
+            Route::get('/money/owed', [MoneyDetailController::class, 'owed'])->middleware('can:money.view');
+            Route::get('/money/came-in', [MoneyDetailController::class, 'cameIn'])->middleware('can:money.view');
+            Route::get('/money/monthly', [MoneyDetailController::class, 'monthly'])->middleware('can:money.view');
 
             Route::get('/projects', [ProjectMediaController::class, 'index'])
                 ->middleware('can:site.manage');
@@ -329,6 +336,32 @@ Route::prefix('v1')->group(function () {
                 ->middleware('can:money.manage');
             Route::delete('/documents/{document}', [DocumentController::class, 'destroy'])
                 ->middleware('can:money.manage');
+            // Prices and dates of an issued invoice, same number, audited.
+            Route::put('/documents/{document}/amend', [DocumentController::class, 'amend'])
+                ->middleware('can:money.manage');
+            Route::get('/documents/{document}/revisions', [DocumentController::class, 'revisions'])
+                ->middleware('can:money.view');
+            // Correcting an issued invoice: a credit note, or credit + fresh draft.
+            Route::post('/documents/{document}/credit-note', [DocumentController::class, 'creditNote'])
+                ->middleware('can:money.manage');
+            Route::post('/documents/{document}/correct', [DocumentController::class, 'correct'])
+                ->middleware('can:money.manage');
+            // One overdue reminder, by hand, on WhatsApp.
+            Route::post('/documents/{document}/reminder', [InvoicingController::class, 'remind'])
+                ->middleware('throttle:10,1')
+                ->middleware('can:money.manage');
+
+            Route::get('/invoicing-settings', [InvoicingController::class, 'settings'])
+                ->middleware('can:money.view');
+            Route::put('/invoicing-settings', [InvoicingController::class, 'updateSettings'])
+                ->middleware('can:settings.manage');
+            Route::get('/scheduler-status', [InvoicingController::class, 'scheduler'])
+                ->middleware('can:money.view');
+
+            Route::get('/reports/revenue', [ReportController::class, 'revenue'])
+                ->middleware('can:money.view');
+            Route::get('/reports/invoices.csv', [ReportController::class, 'export'])
+                ->middleware('can:money.view');
             // An issued invoice, sent to the client on WhatsApp with its PDF.
             Route::post('/documents/{document}/whatsapp', DocumentWhatsAppController::class)
                 ->middleware('throttle:10,1')

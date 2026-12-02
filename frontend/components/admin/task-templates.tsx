@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { FieldLabel as Label, Modal } from "@/components/admin/modal";
 import { LinkSelect, today } from "@/components/admin/tasks";
@@ -38,12 +38,27 @@ export function UseTemplate({
   engagement,
   links,
   onApplied,
+  open: controlledOpen,
+  onClose: controlledClose,
+  initialId,
 }: {
   engagement?: Engagement;
   links?: TaskLinks;
   onApplied: (tasks: Task[]) => void;
+  /** Controlled mode (the Tasks page opens it from the add-task modal):
+      no trigger button, the parent owns open state. */
+  open?: boolean;
+  onClose?: () => void;
+  /** Pre-chosen template when opened from a name link. */
+  initialId?: number | null;
 }) {
-  const [open, setOpen] = useState(false);
+  const [openInternal, setOpenInternal] = useState(false);
+  const controlled = controlledOpen !== undefined;
+  const open = controlled ? controlledOpen : openInternal;
+  const setOpen = (v: boolean) => {
+    if (!controlled) setOpenInternal(v);
+    if (!v) controlledClose?.();
+  };
   const toast = useToast();
   const [templates, setTemplates] = useState<TaskTemplate[] | null>(null);
   const [chosen, setChosen] = useState<number | null>(null);
@@ -75,12 +90,23 @@ export function UseTemplate({
     try {
       const list = templates ?? (await admin.taskTemplates());
       setTemplates(list);
-      const suggested = list.find((t) => typeIds.has(t.work_type_id ?? -1)) ?? list[0];
+      const suggested =
+        (initialId ? list.find((t) => t.id === initialId) : undefined) ??
+        list.find((t) => typeIds.has(t.work_type_id ?? -1)) ??
+        list[0];
       setChosen(suggested?.id ?? null);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not load the templates.");
     }
   }
+
+  // Controlled: the parent flipping `open` to true runs the same load.
+  const wasOpen = useRef(open);
+  useEffect(() => {
+    if (controlled && open && !wasOpen.current) show();
+    wasOpen.current = open;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
 
   async function apply() {
     if (!template || busy) return;
@@ -104,13 +130,15 @@ export function UseTemplate({
 
   return (
     <>
-      <button
-        type="button"
-        onClick={show}
-        className="border border-[var(--hairline)] px-3 py-2 font-mono text-[0.62rem] uppercase tracking-[0.12em] text-[var(--fg-dim)] hover:border-[var(--fg)] hover:text-[var(--fg)]"
-      >
-        From a template
-      </button>
+      {!controlled && (
+        <button
+          type="button"
+          onClick={show}
+          className="rounded-[3px] border border-[var(--hairline)] px-3 py-2 font-mono text-[0.62rem] uppercase tracking-[0.12em] text-[var(--fg-dim)] hover:border-[var(--fg)] hover:text-[var(--fg)]"
+        >
+          From a template
+        </button>
+      )}
 
       <Modal open={open} onClose={() => setOpen(false)} label="Add tasks from a template" wide>
         <div className="px-6 pt-6 pb-5">

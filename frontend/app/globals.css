@@ -27,6 +27,11 @@
   --color-jx-deep: #1e64a8;
   --color-jx-soft: #5b9bb5;
 
+  /* --- washes for small tags/labels (direction "Soft workspace") --- */
+  --color-jx-wash: #edf4fa;
+  --color-signal-wash: #fdf0e4;
+  --color-ink-wash: #eff1f0;
+
   /* --- action: signal orange. CTAs and one accent only. Never a large fill. --- */
   --color-signal: #e8823a;
   --color-signal-dim: #b8622a;
@@ -254,7 +259,7 @@
     background: var(--ground);
     color: var(--fg);
     border: 1px solid var(--hairline);
-    border-radius: 0;
+    border-radius: 4px;
     padding: 0.5rem 0.7rem;
     font: inherit;
     font-size: 0.9rem;
