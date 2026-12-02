@@ -51,9 +51,9 @@ export function Modal({
       }}
       className={`m-auto max-h-[calc(100dvh-2rem)] ${
         wide ? "w-[min(40rem,calc(100vw-2rem))]" : "w-[min(28rem,calc(100vw-2rem))]"
-      } border border-[var(--hairline)] bg-[var(--panel)] p-0 text-[var(--fg)] shadow-[0_24px_60px_-20px_rgb(0_0_0/0.45)] backdrop:bg-[color-mix(in_oklab,var(--ground)_55%,black_45%)] backdrop:backdrop-blur-[2px]`}
+      } overflow-y-auto rounded-[6px] border border-[var(--hairline)] bg-[var(--panel)] p-0 text-[var(--fg)] shadow-[0_24px_60px_-20px_rgb(0_0_0/0.45)] backdrop:bg-[color-mix(in_oklab,var(--ground)_30%,transparent)] backdrop:backdrop-blur-[3px]`}
     >
-      {open && <div className="border-t-2 border-[var(--link)]">{children}</div>}
+      {open && <div className="rounded-t-[5px] border-t-2 border-[var(--link)]">{children}</div>}
     </dialog>
   );
 }
