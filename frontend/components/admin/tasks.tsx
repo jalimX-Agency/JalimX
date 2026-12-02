@@ -238,7 +238,7 @@ export function TaskRow({
       )}
       <input
         type="checkbox"
-        className="mt-1 shrink-0"
+        className="mt-1 h-4 w-4 shrink-0 accent-[var(--color-jx)]"
         checked={isDone}
         onChange={onToggle}
         aria-label={isDone ? `Mark "${task.title}" as not done` : `Mark "${task.title}" as done`}

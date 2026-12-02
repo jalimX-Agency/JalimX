@@ -254,21 +254,39 @@ export default function TasksPage() {
     <div className="w-full">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-display text-3xl font-semibold tracking-tight">Tasks</h1>
+          <p className="font-mono text-[0.62rem] uppercase tracking-[0.18em] text-[var(--fg-faint)]">
+            Every client, every job
+          </p>
+          <h1 className="mt-2 font-display text-3xl font-semibold uppercase tracking-tight">Tasks</h1>
           <p className="mt-2 text-sm text-[var(--fg-dim)]">
-            {all.length === 0
-              ? "Nothing open."
-              : [
-                  `${all.length} open`,
+            {all.length === 0 ? (
+              "Nothing open."
+            ) : (
+              <>
+                <strong className="font-semibold text-[var(--fg)]">{all.length} open</strong>
+                {[
                   doing ? `${doing} in progress` : null,
                   waiting ? `${waiting} waiting on someone` : null,
                 ]
                   .filter(Boolean)
-                  .join(" · ")}
-            {late > 0 && <span className="text-[var(--color-signal)]"> · {late} late</span>}
+                  .map((part, i) => (
+                    <span key={i}> · {part}</span>
+                  ))}
+                {late > 0 && (
+                  <span className="font-medium text-[var(--color-signal)]">
+                    {" · "}
+                    {late} late
+                  </span>
+                )}
+              </>
+            )}
           </p>
         </div>
-        <div className="flex border border-[var(--hairline)]" role="group" aria-label="View">
+        <div
+          className="flex overflow-hidden rounded-[4px] border border-[var(--hairline)]"
+          role="group"
+          aria-label="View"
+        >
           {(["list", "board"] as const).map((v) => (
             <button
               key={v}
@@ -287,7 +305,7 @@ export default function TasksPage() {
         </div>
       </header>
 
-      <div className="mt-8">
+      <div className="mt-6 rounded-[6px] border border-[var(--hairline)] bg-[var(--panel)] px-4 py-3.5">
         <QuickAdd
           links={links}
           onAdd={async (input) => {
@@ -295,7 +313,7 @@ export default function TasksPage() {
             put(task);
           }}
         />
-        <div className="mt-3">
+        <div className="mt-3 border-t border-[var(--hairline)] pt-3">
           <UseTemplate
             links={links}
             onApplied={(made) => setTasks((list) => [...(list ?? []), ...made])}
@@ -340,7 +358,7 @@ export default function TasksPage() {
               setPicked(new Set());
               lastPicked.current = null;
             }}
-            className={`border px-3 py-2 font-mono text-[0.62rem] uppercase tracking-[0.12em] ${
+            className={`rounded-[3px] border px-3 py-2 font-mono text-[0.62rem] uppercase tracking-[0.12em] ${
               picking
                 ? "border-[var(--fg)] bg-[var(--fg)] text-[var(--ground)]"
                 : "border-[var(--hairline)] text-[var(--fg-dim)] hover:border-[var(--fg)] hover:text-[var(--fg)]"
@@ -367,7 +385,7 @@ export default function TasksPage() {
       {picking && view === "list" && (
         /* Sticky, because a selection made at the bottom of a long list
            still needs its buttons. */
-        <div className="sticky top-0 z-10 mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 border border-[var(--hairline)] bg-[var(--panel)] px-4 py-3">
+        <div className="sticky top-0 z-10 mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-[6px] border border-[var(--hairline)] bg-[var(--panel)] px-4 py-3">
           <span className="font-mono text-[0.62rem] uppercase tracking-[0.12em]">
             {picked.size} selected
           </span>
@@ -479,7 +497,7 @@ function ListView({
 }) {
   if (open.length === 0 && done.length === 0) {
     return (
-      <p className="mt-8 border border-dashed border-[var(--hairline)] px-5 py-12 text-center text-sm text-[var(--fg-faint)]">
+      <p className="mt-8 rounded-[6px] border border-dashed border-[var(--hairline)] px-5 py-12 text-center text-sm text-[var(--fg-faint)]">
         {filtered ? "No task matches that." : "Nothing to do. Add the first one above."}
       </p>
     );
@@ -504,7 +522,7 @@ function ListView({
               <span className="text-[var(--fg-faint)]">{rows.length}</span>
               {"hint" in g && <span className="normal-case tracking-normal text-[var(--fg-faint)]">{g.hint}</span>}
             </h2>
-            <ul className="mt-3 border border-[var(--hairline)] bg-[var(--panel)]">
+            <ul className="mt-3 overflow-hidden rounded-[6px] border border-[var(--hairline)] bg-[var(--panel)]">
               {rows.map((t) => (
                 <TaskRow
                   key={t.id}
@@ -532,7 +550,7 @@ function ListView({
             {showDone ? "Hide" : "Show"} done in the last 30 days ({done.length})
           </button>
           {showDone && (
-            <ul className="mt-3 border border-[var(--hairline)] bg-[var(--panel)]">
+            <ul className="mt-3 overflow-hidden rounded-[6px] border border-[var(--hairline)] bg-[var(--panel)]">
               {done.map((t) => (
                 <TaskRow
                   key={t.id}
@@ -593,7 +611,7 @@ function BoardView({
               if (task) onMove(task, status);
               setDragging(null);
             }}
-            className={`flex min-h-40 flex-col border bg-[var(--panel)] transition-colors ${
+            className={`flex min-h-40 flex-col rounded-[6px] border bg-[var(--panel)] transition-colors ${
               over === status
                 ? "border-[var(--link)] bg-[color-mix(in_oklab,var(--link)_6%,var(--panel))]"
                 : "border-[var(--hairline)]"
@@ -657,7 +675,7 @@ function Card({
         onDragStart();
       }}
       onDragEnd={onDragEnd}
-      className={`cursor-grab border border-[var(--hairline)] bg-[var(--ground)] active:cursor-grabbing ${
+      className={`cursor-grab rounded-[4px] border border-[var(--hairline)] bg-[var(--ground)] active:cursor-grabbing ${
         dragging ? "opacity-40" : ""
       } ${task.priority === "high" && !isDone ? "border-l-2 border-l-[var(--color-signal)]" : ""}`}
     >
