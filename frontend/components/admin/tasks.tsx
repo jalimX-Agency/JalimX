@@ -19,6 +19,7 @@ import {
   type TaskPriority,
   type TaskRepeat,
   type TaskStatus,
+  type TaskTemplate,
 } from "@/lib/admin/client";
 
 /**
@@ -489,24 +490,30 @@ function ReminderPicker({ value, onChange }: { value: number[]; onChange: (next:
  * notes, the status — rather than adding a line and opening it again to
  * say what it actually involves.
  */
-function NewTask({
+export function NewTask({
   open,
   links,
   start,
   onAdd,
   onClose,
+  onUseTemplate,
 }: {
   open: boolean;
   links?: TaskLinks;
   start: TaskInput;
   onAdd: (input: TaskInput & { title: string }) => Promise<void>;
   onClose: () => void;
+  /** Opens the template picker instead (the modal closes first). */
+  onUseTemplate?: (templateId: number | null) => void;
 }) {
   const [draft, setDraft] = useState<TaskInput>(start);
   const [list, setList] = useState<{ text: string; done: boolean }[]>([]);
   const [item, setItem] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** The rare fields stay folded until they are asked for. */
+  const [more, setMore] = useState(false);
+  const [templates, setTemplates] = useState<TaskTemplate[] | null>(null);
 
   // Opening it picks up whatever was already typed on the line.
   const [wasOpen, setWasOpen] = useState(open);
@@ -517,8 +524,16 @@ function NewTask({
       setList([]);
       setItem("");
       setError(null);
+      setMore(false);
     }
   }
+
+  // The template names on the quiet line; loaded once per open.
+  useEffect(() => {
+    if (!open || !onUseTemplate || templates) return;
+    admin.taskTemplates().then(setTemplates, () => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
 
   const set = (change: TaskInput) => setDraft((d) => ({ ...d, ...change }));
 
@@ -569,21 +584,32 @@ function NewTask({
             }}
           />
 
+          {onUseTemplate && (
+            <p className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs">
+              <span className="font-mono text-[0.58rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+                From a template:
+              </span>
+              {(templates ?? []).slice(0, 3).map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => onUseTemplate(t.id)}
+                  className="text-[var(--link)] hover:underline"
+                >
+                  {t.name}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => onUseTemplate(null)}
+                className="text-[var(--fg-faint)] hover:text-[var(--fg)]"
+              >
+                {(templates ?? []).length > 3 ? `All ${(templates ?? []).length} →` : "Pick one →"}
+              </button>
+            </p>
+          )}
+
           <div className="mt-5 grid gap-4 sm:grid-cols-2">
-            {links && (
-              <label className="block sm:col-span-2">
-                <FieldLabel>Linked to</FieldLabel>
-                <LinkSelect
-                  links={links}
-                  className="mt-2"
-                  value={linkValue({
-                    client_id: draft.client_id ?? null,
-                    engagement_id: draft.engagement_id ?? null,
-                  })}
-                  onChange={(l) => set(l)}
-                />
-              </label>
-            )}
             <label className="block">
               <FieldLabel>Due</FieldLabel>
               <div className="mt-2 flex gap-2">
@@ -603,34 +629,45 @@ function NewTask({
                 />
               </div>
             </label>
-            <label className="block">
+            {links && (
+              <label className="block">
+                <FieldLabel>Linked to</FieldLabel>
+                <LinkSelect
+                  links={links}
+                  className="mt-2"
+                  value={linkValue({
+                    client_id: draft.client_id ?? null,
+                    engagement_id: draft.engagement_id ?? null,
+                  })}
+                  onChange={(l) => set(l)}
+                />
+              </label>
+            )}
+            <div>
               <FieldLabel>Priority</FieldLabel>
-              <select
-                className="admin-input mt-2"
-                value={draft.priority ?? "normal"}
-                onChange={(e) => set({ priority: e.target.value as TaskPriority })}
-              >
-                {TASK_PRIORITIES.map((p) => (
-                  <option key={p} value={p}>
-                    {PRIORITY_LABEL[p]}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="block">
-              <FieldLabel>Status</FieldLabel>
-              <select
-                className="admin-input mt-2"
-                value={draft.status ?? "todo"}
-                onChange={(e) => set({ status: e.target.value as TaskStatus })}
-              >
-                {TASK_STATUSES.filter((s) => s !== "done").map((s) => (
-                  <option key={s} value={s}>
-                    {STATUS_LABEL[s]}
-                  </option>
-                ))}
-              </select>
-            </label>
+              <div className="mt-2 flex overflow-hidden rounded-[4px] border border-[var(--hairline)]" role="group" aria-label="Priority">
+                {TASK_PRIORITIES.map((p) => {
+                  const on = (draft.priority ?? "normal") === p;
+                  return (
+                    <button
+                      key={p}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => set({ priority: p })}
+                      className={`flex-1 px-2 py-2 text-xs ${
+                        on
+                          ? "bg-[var(--fg)] text-[var(--ground)]"
+                          : p === "high"
+                            ? "font-semibold text-[var(--color-signal)]"
+                            : "text-[var(--fg-dim)] hover:text-[var(--fg)]"
+                      }`}
+                    >
+                      {PRIORITY_LABEL[p]}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
             <label className="block">
               <FieldLabel>Repeats</FieldLabel>
               <select
@@ -648,67 +685,95 @@ function NewTask({
             </label>
           </div>
 
-          <div className="mt-5">
-            <FieldLabel>Checklist</FieldLabel>
-            {list.length > 0 && (
-              <ul className="mt-2 border border-[var(--hairline)]">
-                {list.map((it, i) => (
-                  <li
-                    key={i}
-                    className="flex items-center gap-3 border-b border-[var(--hairline)] px-3 py-2 last:border-b-0"
-                  >
-                    <span className="min-w-0 flex-1 text-sm">{it.text}</span>
-                    <button
-                      type="button"
-                      aria-label={`Remove "${it.text}"`}
-                      onClick={() => setList(list.filter((_, j) => j !== i))}
-                      className="px-1 text-[var(--fg-faint)] hover:text-[var(--color-signal)]"
-                    >
-                      ×
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <input
-              className="admin-input mt-2"
-              maxLength={190}
-              placeholder="Add a step — then Enter"
-              aria-label="New checklist step"
-              value={item}
-              onChange={(e) => setItem(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.nativeEvent.isComposing) {
-                  // Enter belongs to the checklist while this field has
-                  // the cursor, not to the form.
-                  e.preventDefault();
-                  const text = item.trim();
-                  if (!text) return;
-                  setList([...list, { text, done: false }]);
-                  setItem("");
-                }
-              }}
-            />
-          </div>
-
-          <label className="mt-5 block">
-            <FieldLabel>Notes</FieldLabel>
-            <textarea
-              rows={4}
-              maxLength={5000}
-              className="admin-input mt-2"
-              placeholder="Links, details, what was said…"
-              value={draft.notes ?? ""}
-              onChange={(e) => set({ notes: e.target.value || null })}
-            />
-          </label>
-
           {draft.due_on ? (
             <div className="mt-5">
               <ReminderPicker value={draft.reminders ?? []} onChange={(reminders) => set({ reminders })} />
             </div>
           ) : (
             <p className="mt-5 text-xs text-[var(--fg-faint)]">Add a due date to arm a WhatsApp reminder.</p>
+          )}
+
+          <button
+            type="button"
+            aria-expanded={more}
+            onClick={() => setMore((v) => !v)}
+            className="mt-5 text-xs text-[var(--fg-faint)] hover:text-[var(--fg)]"
+          >
+            {more ? "−" : "+"} Checklist, notes, status
+          </button>
+
+          {more && (
+            <>
+              <label className="mt-4 block sm:max-w-56">
+                <FieldLabel>Status</FieldLabel>
+                <select
+                  className="admin-input mt-2"
+                  value={draft.status ?? "todo"}
+                  onChange={(e) => set({ status: e.target.value as TaskStatus })}
+                >
+                  {TASK_STATUSES.filter((s) => s !== "done").map((s) => (
+                    <option key={s} value={s}>
+                      {STATUS_LABEL[s]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <div className="mt-4">
+                <FieldLabel>Checklist</FieldLabel>
+                {list.length > 0 && (
+                  <ul className="mt-2 rounded-[4px] border border-[var(--hairline)]">
+                    {list.map((it, i) => (
+                      <li
+                        key={i}
+                        className="flex items-center gap-3 border-b border-[var(--hairline)] px-3 py-2 last:border-b-0"
+                      >
+                        <span className="min-w-0 flex-1 text-sm">{it.text}</span>
+                        <button
+                          type="button"
+                          aria-label={`Remove "${it.text}"`}
+                          onClick={() => setList(list.filter((_, j) => j !== i))}
+                          className="px-1 text-[var(--fg-faint)] hover:text-[var(--color-signal)]"
+                        >
+                          ×
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <input
+                  className="admin-input mt-2"
+                  maxLength={190}
+                  placeholder="Add a step — then Enter"
+                  aria-label="New checklist step"
+                  value={item}
+                  onChange={(e) => setItem(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                      // Enter belongs to the checklist while this field has
+                      // the cursor, not to the form.
+                      e.preventDefault();
+                      const text = item.trim();
+                      if (!text) return;
+                      setList([...list, { text, done: false }]);
+                      setItem("");
+                    }
+                  }}
+                />
+              </div>
+
+              <label className="mt-4 block">
+                <FieldLabel>Notes</FieldLabel>
+                <textarea
+                  rows={4}
+                  maxLength={5000}
+                  className="admin-input mt-2"
+                  placeholder="Links, details, what was said…"
+                  value={draft.notes ?? ""}
+                  onChange={(e) => set({ notes: e.target.value || null })}
+                />
+              </label>
+            </>
           )}
 
           {error && (
@@ -718,21 +783,26 @@ function NewTask({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center justify-end gap-3 border-t border-[var(--hairline)] px-6 py-4">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2 text-sm text-[var(--fg-dim)] hover:text-[var(--fg)]"
-          >
-            Cancel
-          </button>
-          <button
-            type="submit"
-            disabled={busy || !draft.title?.trim()}
-            className="bg-[var(--fg)] px-4 py-2 font-mono text-[0.66rem] uppercase tracking-[0.12em] text-[var(--ground)] disabled:opacity-35"
-          >
-            {busy ? "Adding…" : "Add task"}
-          </button>
+        <div className="flex flex-wrap items-center gap-3 border-t border-[var(--hairline)] px-6 py-4">
+          <span className="font-mono text-[0.6rem] tracking-[0.06em] text-[var(--fg-faint)]">
+            Enter adds · Esc closes
+          </span>
+          <span className="ml-auto flex items-center gap-3">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 text-sm text-[var(--fg-dim)] hover:text-[var(--fg)]"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={busy || !draft.title?.trim()}
+              className="rounded-[3px] bg-[var(--color-jx-deep)] px-4 py-2 font-mono text-[0.66rem] uppercase tracking-[0.12em] text-white hover:bg-[var(--color-jx)] disabled:opacity-35"
+            >
+              {busy ? "Adding…" : "Add task"}
+            </button>
+          </span>
         </div>
       </form>
     </Modal>

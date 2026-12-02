@@ -9,8 +9,8 @@ import { useToast } from "@/components/admin/toast";
 import {
   daysUntil,
   linkLabel,
+  NewTask,
   Progress,
-  QuickAdd,
   REPEAT_LABEL,
   sortTasks,
   STATUS_LABEL,
@@ -70,6 +70,9 @@ export default function TasksPage() {
   const [q, setQ] = useState("");
   const [showDone, setShowDone] = useState(false);
   const [openId, setOpenId] = useState<number | null>(null);
+  const [addOpen, setAddOpen] = useState(false);
+  const [tplOpen, setTplOpen] = useState(false);
+  const [tplId, setTplId] = useState<number | null>(null);
   /** Rows picked out for one change to all of them. */
   const [picked, setPicked] = useState<Set<number>>(new Set());
   const [picking, setPicking] = useState(false);
@@ -282,6 +285,14 @@ export default function TasksPage() {
             )}
           </p>
         </div>
+        <div className="flex items-center gap-2.5">
+        <button
+          type="button"
+          onClick={() => setAddOpen(true)}
+          className="rounded-[4px] bg-[var(--color-jx-deep)] px-4 py-2.5 font-mono text-[0.62rem] uppercase tracking-[0.12em] text-white hover:bg-[var(--color-jx)]"
+        >
+          + Add task
+        </button>
         <div
           className="flex overflow-hidden rounded-[4px] border border-[var(--hairline)]"
           role="group"
@@ -303,23 +314,8 @@ export default function TasksPage() {
             </button>
           ))}
         </div>
-      </header>
-
-      <div className="mt-6 rounded-[6px] border border-[var(--hairline)] bg-[var(--panel)] px-4 py-3.5">
-        <QuickAdd
-          links={links}
-          onAdd={async (input) => {
-            const task = await admin.createTask(null, input);
-            put(task);
-          }}
-        />
-        <div className="mt-3 border-t border-[var(--hairline)] pt-3">
-          <UseTemplate
-            links={links}
-            onApplied={(made) => setTasks((list) => [...(list ?? []), ...made])}
-          />
         </div>
-      </div>
+      </header>
 
       <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-[var(--hairline)] pt-5">
         <input
@@ -458,6 +454,49 @@ export default function TasksPage() {
       ) : (
         <BoardView tasks={shown} onMove={change} onOpen={(t) => setOpenId(t.id)} />
       )}
+
+      <NewTask
+        open={addOpen}
+        links={links}
+        start={{}}
+        onClose={() => setAddOpen(false)}
+        onUseTemplate={(id) => {
+          setAddOpen(false);
+          setTplId(id);
+          setTplOpen(true);
+        }}
+        onAdd={async (input) => {
+          const task = await admin.createTask(null, input);
+          put(task);
+          setAddOpen(false);
+          const where = task.due_on
+            ? daysUntil(task.due_on) < 0
+              ? "Late"
+              : daysUntil(task.due_on) === 0
+                ? "Today"
+                : daysUntil(task.due_on) === 1
+                  ? "Tomorrow"
+                  : when(task.due_on).label
+            : "Some day";
+          toast.success(`Added - ${where}`, undefined, {
+            label: "Undo",
+            run: () => {
+              setTasks((list) => list?.filter((t) => t.id !== task.id) ?? list);
+              admin.bulkTasks([task.id], "delete").catch((e) => {
+                put(task);
+                toast.error(e, "Could not undo that.");
+              });
+            },
+          });
+        }}
+      />
+      <UseTemplate
+        open={tplOpen}
+        onClose={() => setTplOpen(false)}
+        initialId={tplId}
+        links={links}
+        onApplied={(made) => setTasks((list) => [...(list ?? []), ...made])}
+      />
 
       <TaskDrawer
         task={opened}
