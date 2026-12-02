@@ -114,7 +114,7 @@ function json(res, status, body, cookies = []) {
   res.end(JSON.stringify(body));
 }
 
-http.createServer((req, res) => {
+http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://localhost:${PORT}`);
   const path = url.pathname;
 
@@ -173,6 +173,25 @@ http.createServer((req, res) => {
   if (path.startsWith("/api/v1/admin/money/")) {
     const kind = path.split("/").pop();
     return money[kind] ? json(res, 200, { data: money[kind] }) : json(res, 404, { message: "Not found" });
+  }
+  if (path === "/api/v1/admin/task-templates" && req.method === "GET") {
+    return json(res, 200, {
+      data: [
+        { id: 1, name: "New client onboarding", work_type_id: null, items: [{ title: "Kickoff call", offset_days: 0 }, { title: "Collect logins", offset_days: 1 }] },
+        { id: 2, name: "Monthly maintenance", work_type_id: null, items: [{ title: "Updates", offset_days: 0 }, { title: "Backup check", offset_days: 0 }] },
+        { id: 3, name: "Quote follow-up", work_type_id: null, items: [{ title: "Send the quote", offset_days: 0 }, { title: "Follow up", offset_days: 3 }] },
+      ],
+    });
+  }
+  if (path === "/api/v1/admin/tasks" && req.method === "POST") {
+    let body = "";
+    for await (const chunk of req) body += chunk;
+    const input = JSON.parse(body || "{}");
+    const task = { ...bareTask, id: 90, status: "todo", priority: "normal", ...input, created_at: new Date().toISOString(), client: input.client_id ? (taskLinks.find((c) => c.id === input.client_id)?.name ?? null) : null, work: null };
+    return json(res, 201, { data: task });
+  }
+  if (path === "/api/v1/admin/tasks/bulk" && req.method === "POST") {
+    return json(res, 200, { data: [], next: [], deleted: [] });
   }
   if (path === "/api/v1/admin/tasks" && req.method === "GET") {
     return json(res, 200, { data: tasks, links: taskLinks });
