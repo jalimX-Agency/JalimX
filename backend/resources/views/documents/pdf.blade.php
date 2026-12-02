@@ -81,6 +81,8 @@
         }
         .items td { padding: 2.5mm 0; border-bottom: 0.5pt solid #e6e6e6; }
         .num { text-align: right; white-space: nowrap; }
+        /* A long description (a prorata note) must not squeeze the figures together. */
+        .items th.num, .items td.num { padding-left: 4mm; }
 
         .totals { margin-top: 5mm; }
         .totals td { padding: 1.2mm 0; }
