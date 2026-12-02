@@ -114,6 +114,7 @@ export default function OverviewPage() {
                   : "Nothing late"
               }
               alarm={Number(m.overdue) > 0}
+              href="/admin/money/owed"
             />
           ))}
           {data.money.map((m) => (
@@ -121,6 +122,7 @@ export default function OverviewPage() {
               key={`${m.currency}-in`}
               label="Came in this month"
               value={money(m.paid_this_month, m.currency)}
+              href="/admin/money/came-in"
             />
           ))}
           {data.money.map((m) => (
@@ -129,6 +131,7 @@ export default function OverviewPage() {
               label="Every month"
               value={money(m.recurring, m.currency)}
               note="From work that runs on"
+              href="/admin/money/monthly"
             />
           ))}
           {data.counts && (
@@ -242,14 +245,17 @@ function Figure({
   value,
   note,
   alarm,
+  href,
 }: {
   label: string;
   value: string;
   note?: string;
   alarm?: boolean;
+  /** Where the figure comes from, row by row. */
+  href?: string;
 }) {
-  return (
-    <div className="bg-[var(--panel)] px-5 py-4">
+  const body = (
+    <>
       <dt className="font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
         {label}
       </dt>
@@ -261,7 +267,22 @@ function Figure({
           {note}
         </dd>
       )}
-    </div>
+      {href && (
+        <dd className="mt-2 font-mono text-[0.6rem] uppercase tracking-[0.12em] text-[var(--link)]">
+          Where from →
+        </dd>
+      )}
+    </>
+  );
+  return href ? (
+    <Link
+      href={href}
+      className="block bg-[var(--panel)] px-5 py-4 hover:bg-[color-mix(in_oklab,var(--fg)_3%,var(--panel))]"
+    >
+      {body}
+    </Link>
+  ) : (
+    <div className="bg-[var(--panel)] px-5 py-4">{body}</div>
   );
 }
 

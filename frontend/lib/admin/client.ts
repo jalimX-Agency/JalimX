@@ -390,6 +390,36 @@ export type InvoicingSettings = {
   reminder_max: number;
 };
 
+
+export type MoneyKind = "owed" | "came-in" | "monthly";
+export type MoneyRow = {
+  client_id: number | null;
+  client: string;
+  currency: string;
+  document_id?: number;
+  number?: string | null;
+  subject?: string | null;
+  due_date?: string | null;
+  days_late?: number;
+  total?: string;
+  paid?: string;
+  credited?: string;
+  balance?: string;
+  payment_id?: number;
+  paid_on?: string;
+  method?: string;
+  reference?: string | null;
+  engagement_id?: number;
+  title?: string;
+  starts_on?: string | null;
+  amount?: string;
+};
+export type MoneyDetail = {
+  kind: string;
+  rows: MoneyRow[];
+  totals: { currency: string; total: string; count: number }[];
+};
+
 export type SchedulerStatus = { running: boolean; last_heartbeat: string | null };
 
 export type RevenueRow = { currency: string; billed: string; collected: string };
@@ -1395,6 +1425,9 @@ export const admin = {
       method: "PUT",
       body: JSON.stringify(input),
     }).then((r) => r.data),
+
+  moneyDetail: (kind: MoneyKind) =>
+    request<{ data: MoneyDetail }>(`/api/v1/admin/money/${kind}`).then((r) => r.data),
 
   schedulerStatus: () =>
     request<{ data: SchedulerStatus }>("/api/v1/admin/scheduler-status").then((r) => r.data),

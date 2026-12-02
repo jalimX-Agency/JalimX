@@ -657,4 +657,42 @@ class InvoicingTest extends TestCase
         $this->putJson("/api/v1/admin/documents/{$doc->id}/amend", ['items' => [['description' => 'a', 'quantity' => 1, 'unit_price' => 5]]])->assertUnprocessable();
         $this->postJson("/api/v1/admin/documents/{$doc->id}/credit-note")->assertUnprocessable();
     }
+
+    public function test_the_money_drill_down_adds_up_to_the_cards_and_respects_scope(): void
+    {
+        $a = $this->invoice(1000);
+        $a->payments()->create(['amount' => 300, 'paid_on' => '2026-12-04', 'method' => 'cash']);
+        $this->invoice(500, ['due_date' => '2026-12-01']);
+        $this->retainer(['budget' => 2500]);
+
+        $card = $this->getJson('/api/v1/admin/overview')->assertOk()->json('data.money.0');
+        $owed = $this->getJson('/api/v1/admin/money/owed')->assertOk();
+        $in = $this->getJson('/api/v1/admin/money/came-in')->assertOk();
+        $mon = $this->getJson('/api/v1/admin/money/monthly')->assertOk();
+        $this->assertSame($card['outstanding'], $owed->json('data.totals.0.total'));
+        $this->assertSame($card['paid_this_month'], $in->json('data.totals.0.total'));
+        $this->assertSame($card['recurring'], $mon->json('data.totals.0.total'));
+        $this->assertCount(2, $owed->json('data.rows'));
+        $this->assertSame('300.00', $in->json('data.rows.0.amount'));
+
+        $other = Client::create(['name' => 'Other Co', 'country' => 'Morocco', 'currency' => 'MAD']);
+        $role = Role::create(['name' => 'Scoped', 'guard_name' => 'web']);
+        $role->forceFill(['client_scope' => 'assigned'])->save();
+        $role->syncPermissions(['money.view', 'clients.view']);
+        $user = User::factory()->create();
+        $user->assignRole($role);
+        $user->clients()->attach($other->id);
+        Sanctum::actingAs($user);
+        foreach (['owed', 'came-in', 'monthly'] as $k) {
+            $this->getJson("/api/v1/admin/money/{$k}")->assertOk()->assertJsonCount(0, 'data.rows');
+        }
+
+        $role2 = Role::create(['name' => 'NoMoney', 'guard_name' => 'web']);
+        $role2->forceFill(['client_scope' => 'all'])->save();
+        $role2->syncPermissions(['clients.view']);
+        $u2 = User::factory()->create();
+        $u2->assignRole($role2);
+        Sanctum::actingAs($u2);
+        $this->getJson('/api/v1/admin/money/owed')->assertForbidden();
+    }
 }

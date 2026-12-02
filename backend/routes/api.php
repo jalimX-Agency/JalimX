@@ -15,6 +15,7 @@ use App\Http\Controllers\Api\V1\Admin\InvoicingController;
 use App\Http\Controllers\Api\V1\Admin\LeadController as AdminLeadController;
 use App\Http\Controllers\Api\V1\Admin\LeadReplyController;
 use App\Http\Controllers\Api\V1\Admin\LeadReplyTemplateController;
+use App\Http\Controllers\Api\V1\Admin\MoneyDetailController;
 use App\Http\Controllers\Api\V1\Admin\OverviewController;
 use App\Http\Controllers\Api\V1\Admin\PaymentController;
 use App\Http\Controllers\Api\V1\Admin\PaymentWhatsAppController;
@@ -118,6 +119,10 @@ Route::prefix('v1')->group(function () {
 
             // The first screen, in one request.
             Route::get('/overview', OverviewController::class);
+            // Where each money figure on Today comes from, row by row.
+            Route::get('/money/owed', [MoneyDetailController::class, 'owed'])->middleware('can:money.view');
+            Route::get('/money/came-in', [MoneyDetailController::class, 'cameIn'])->middleware('can:money.view');
+            Route::get('/money/monthly', [MoneyDetailController::class, 'monthly'])->middleware('can:money.view');
 
             Route::get('/projects', [ProjectMediaController::class, 'index'])
                 ->middleware('can:site.manage');
