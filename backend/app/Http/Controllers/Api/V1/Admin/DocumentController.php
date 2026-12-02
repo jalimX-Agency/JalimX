@@ -215,6 +215,17 @@ class DocumentController extends Controller
          * number is the one state nothing downstream knows how to read.
          */
         DB::transaction(function () use ($document, $client) {
+            if ($document->type === 'credit_note' && $document->credit_for_id) {
+                /*
+                 * The check above ran before anything was locked. With the
+                 * invoice's row held, run it again on fresh figures so two
+                 * notes issued at the same moment cannot both fit under the
+                 * cap.
+                 */
+                Document::whereKey($document->credit_for_id)->lockForUpdate()->first();
+                $this->refuseOverCredit($document->fresh());
+            }
+
             $document->fill([
                 'status' => 'sent',
                 'issue_date' => $document->issue_date ?? now()->toDateString(),
@@ -341,15 +352,27 @@ class DocumentController extends Controller
             'items.*.unit_price' => ['required', 'numeric', 'min:0', 'max:99999999.99'],
         ]);
 
-        $document->load('items', 'payments');
-        $before = $document->snapshot();
-        $paid = $document->paidCentimes();
-        $credited = $document->creditedCentimes();
-
         $discount = (float) ($data['discount_value'] ?? 0);
         $hasDiscount = ! empty($data['discount_type']) && $discount > 0;
 
-        DB::transaction(function () use ($request, $document, $data, $hasDiscount, $discount, $before, $paid, $credited) {
+        DB::transaction(function () use ($request, $document, $data, $hasDiscount, $discount) {
+            /*
+             * Lock the row before reading a single figure. Two amends at
+             * once, or an amend while a credit note is being issued, would
+             * otherwise each check the floor against figures the other has
+             * already changed.
+             */
+            $document = Document::whereKey($document->id)->lockForUpdate()->firstOrFail();
+            if ($document->status !== 'sent') {
+                throw ValidationException::withMessages([
+                    'status' => 'This invoice was changed by someone else a moment ago. Reload it and try again.',
+                ]);
+            }
+            $document->load('items', 'payments');
+            $before = $document->snapshot();
+            $paid = $document->paidCentimes();
+            $credited = $document->creditedCentimes();
+
             $document->fill([
                 'issue_date' => $data['issue_date'] ?? $document->issue_date,
                 'due_date' => $data['due_date'] ?? $document->due_date,
@@ -481,6 +504,14 @@ class DocumentController extends Controller
             ]);
         }
 
+        // Re-read under a lock: a cancel or amend by someone else must not
+        // slip between the check above and the note being written.
+        $invoice = Document::whereKey($invoice->id)->lockForUpdate()->firstOrFail();
+        if ($invoice->status !== 'sent') {
+            throw ValidationException::withMessages([
+                'document' => 'Only an issued invoice can be credited.',
+            ]);
+        }
         $invoice->load('items', 'client');
 
         $note = $invoice->client->documents()->create([

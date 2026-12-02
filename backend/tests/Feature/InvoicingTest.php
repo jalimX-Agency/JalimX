@@ -616,4 +616,45 @@ class InvoicingTest extends TestCase
         $this->putJson("/api/v1/admin/documents/{$doc->id}/amend", $this->amendBody())->assertForbidden();
         $this->getJson("/api/v1/admin/documents/{$doc->id}/revisions")->assertOk();
     }
+
+    public function test_a_user_limited_to_assigned_clients_cannot_reach_other_clients_money(): void
+    {
+        $mine = $this->client;
+        $other = Client::create(['name' => 'Other Co', 'country' => 'Morocco', 'currency' => 'MAD']);
+        $theirs = $this->invoice(900);
+        $theirs->forceFill(['client_id' => $other->id])->save();
+        $ours = $this->invoice(100);
+
+        $role = Role::create(['name' => 'Scoped', 'guard_name' => 'web']);
+        $role->forceFill(['client_scope' => 'assigned'])->save();
+        $role->syncPermissions(['money.view', 'money.manage', 'clients.view']);
+        $user = User::factory()->create();
+        $user->assignRole($role);
+        $user->clients()->attach($mine->id);
+        Sanctum::actingAs($user);
+
+        $this->putJson("/api/v1/admin/documents/{$theirs->id}/amend", ['reason' => 'x', 'items' => [['description' => 'a', 'quantity' => 1, 'unit_price' => 5]]])->assertNotFound();
+        $this->getJson("/api/v1/admin/documents/{$theirs->id}/revisions")->assertNotFound();
+        $this->postJson("/api/v1/admin/documents/{$theirs->id}/credit-note")->assertNotFound();
+        $this->postJson("/api/v1/admin/documents/{$theirs->id}/correct")->assertNotFound();
+        $this->postJson("/api/v1/admin/documents/{$theirs->id}/reminder")->assertNotFound();
+
+        $report = $this->getJson('/api/v1/admin/reports/revenue?from=2026-01-01&to=2026-12-31')->assertOk();
+        $this->assertSame([$mine->id], collect($report->json('data.by_client'))->pluck('client_id')->all());
+        $csv = $this->get('/api/v1/admin/reports/invoices.csv?from=2026-01-01&to=2026-12-31')->streamedContent();
+        $this->assertStringContainsString('Riad Test', $csv);
+        $this->assertStringNotContainsString('Other Co', $csv);
+
+        $this->putJson("/api/v1/admin/documents/{$ours->id}/amend", ['reason' => 'ok', 'items' => [['description' => 'a', 'quantity' => 1, 'unit_price' => 90]]])->assertOk();
+        $this->assertSame($user->id, $ours->revisions()->first()->user_id);
+    }
+
+    public function test_amending_an_invoice_that_was_cancelled_meanwhile_is_refused(): void
+    {
+        $doc = $this->invoice(500);
+        $doc->update(['status' => 'cancelled']);
+
+        $this->putJson("/api/v1/admin/documents/{$doc->id}/amend", ['items' => [['description' => 'a', 'quantity' => 1, 'unit_price' => 5]]])->assertUnprocessable();
+        $this->postJson("/api/v1/admin/documents/{$doc->id}/credit-note")->assertUnprocessable();
+    }
 }
