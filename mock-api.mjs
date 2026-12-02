@@ -1,0 +1,152 @@
+// Mock of the Laravel API, just enough to run the admin UI for screenshots.
+// Serves session-cookie auth like Sanctum: /sanctum/csrf-cookie, /login, /logout.
+import http from "node:http";
+
+const PORT = 8000;
+
+const user = {
+  id: 1,
+  name: "Mohamed Jalim",
+  email: "jalimxagency@gmail.com",
+  roles: ["owner"],
+  permissions: ["*"],
+};
+
+const overview = {
+  money: [
+    { currency: "MAD", outstanding: "4000.00", overdue: "600.00", paid_this_month: "2200.00", recurring: "4300.00" },
+  ],
+  counts: { clients: 6, clients_without_ice: 0, active_work: 4 },
+  unbilled: [
+    { engagement_id: 11, client_id: 2, client: "Atlas Trekking", title: "Site maintenance", period: "2026-11-01", amount: "1500.00", currency: "MAD" },
+  ],
+  overdue: [
+    { id: 41, number: "FAC-2026-041", client_id: 1, client: "Oasis Travel", due_date: "2026-11-20", days_late: 12, due: "600.00", currency: "MAD" },
+  ],
+  drafts: [
+    { id: 55, type: "quote", client_id: 3, client: "Medina Tours", subject: "Website redesign", total: "8500.00", currency: "MAD" },
+    { id: 56, type: "invoice", client_id: 4, client: "Kasbah Events", subject: null, total: "2400.00", currency: "MAD" },
+  ],
+  tasks: [
+    { id: 71, title: "Renew domain riad-berber-towers.com", due_on: "2026-11-30", days: -2, status: "open", priority: "normal", progress: 0, engagement_id: null, work: null, client_id: 5, client: "Riad Berber Towers" },
+    { id: 72, title: "Send November invoice to Atlas Trekking", due_on: "2026-12-02", days: 0, status: "open", priority: "normal", progress: 0, engagement_id: 11, work: "Site maintenance", client_id: 2, client: "Atlas Trekking" },
+    { id: 73, title: "Prepare quote for Villa Serena", due_on: "2026-12-03", days: 1, status: "open", priority: "normal", progress: 0, engagement_id: null, work: null, client_id: 6, client: "Villa Serena" },
+  ],
+  leads: {
+    unread: 1,
+    recent: [
+      { id: 91, name: "Karim B.", company: null, service_interest: "Desert camp website", status: "new", is_read: false, created_at: "2026-12-01T10:00:00Z" },
+      { id: 92, name: "Sofia M.", company: null, service_interest: "Riad photoshoot site", status: "contacted", is_read: true, created_at: "2026-11-29T15:00:00Z" },
+    ],
+  },
+};
+
+const money = {
+  owed: {
+    kind: "owed",
+    rows: [
+      { client_id: 1, client: "Oasis Travel", currency: "MAD", document_id: 41, number: "FAC-2026-041", subject: "Desert camp website", due_date: "2026-11-20", days_late: 12, total: "2600.00", paid: "2000.00", credited: "0.00", balance: "600.00" },
+      { client_id: 3, client: "Medina Tours", currency: "MAD", document_id: 42, number: "FAC-2026-042", subject: "Hosting year 2", due_date: "2026-12-10", days_late: 0, total: "1200.00", paid: "0.00", credited: "0.00", balance: "1200.00" },
+      { client_id: 4, client: "Kasbah Events", currency: "MAD", document_id: 43, number: "FAC-2026-043", subject: "Booking form", due_date: "2026-12-15", days_late: 0, total: "2200.00", paid: "0.00", credited: "0.00", balance: "2200.00" },
+    ],
+    totals: [{ currency: "MAD", total: "4000.00", count: 3 }],
+  },
+  "came-in": {
+    kind: "came-in",
+    rows: [
+      { client_id: 2, client: "Atlas Trekking", currency: "MAD", payment_id: 31, paid_on: "2026-12-05", amount: "1500.00", method: "bank transfer", reference: "TRF-881", number: "FAC-2026-038" },
+      { client_id: 1, client: "Oasis Travel", currency: "MAD", payment_id: 32, paid_on: "2026-12-02", amount: "700.00", method: "cash", reference: null, number: "FAC-2026-039" },
+    ],
+    totals: [{ currency: "MAD", total: "2200.00", count: 2 }],
+  },
+  monthly: {
+    kind: "monthly",
+    rows: [
+      { client_id: 2, client: "Atlas Trekking", currency: "MAD", engagement_id: 11, title: "Site maintenance", starts_on: "2026-06-01", amount: "1500.00" },
+      { client_id: 1, client: "Oasis Travel", currency: "MAD", engagement_id: 12, title: "SEO retainer", starts_on: "2026-09-01", amount: "2800.00" },
+    ],
+    totals: [{ currency: "MAD", total: "4300.00", count: 2 }],
+  },
+};
+
+const leadsPage = {
+  data: [],
+  meta: { current_page: 1, last_page: 1, total: 2, counts: { new: 1, contacted: 1, quoted: 0, won: 0, lost: 0 }, unread: 1 },
+};
+
+function json(res, status, body, cookies = []) {
+  res.writeHead(status, {
+    "Content-Type": "application/json",
+    "Access-Control-Allow-Origin": "http://localhost:3200",
+    "Access-Control-Allow-Credentials": "true",
+    ...(cookies.length ? { "Set-Cookie": cookies } : {}),
+  });
+  res.end(JSON.stringify(body));
+}
+
+http.createServer((req, res) => {
+  const url = new URL(req.url, `http://localhost:${PORT}`);
+  const path = url.pathname;
+
+  if (req.method === "OPTIONS") {
+    res.writeHead(204, {
+      "Access-Control-Allow-Origin": "http://localhost:3200",
+      "Access-Control-Allow-Credentials": "true",
+      "Access-Control-Allow-Methods": "GET,POST,PUT,PATCH,DELETE,OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type,Accept,X-XSRF-TOKEN",
+    });
+    return res.end();
+  }
+
+  if (path === "/sanctum/csrf-cookie") {
+    res.writeHead(204, {
+      "Set-Cookie": "XSRF-TOKEN=mock-token; Path=/; SameSite=Lax",
+      "Access-Control-Allow-Origin": "http://localhost:3200",
+      "Access-Control-Allow-Credentials": "true",
+    });
+    return res.end();
+  }
+  if (path === "/login" && req.method === "POST") {
+    return json(res, 200, { data: user }, ["jalimx_session=mock-session; Path=/; HttpOnly; SameSite=Lax"]);
+  }
+  if (path === "/logout" && req.method === "POST") return json(res, 204, null);
+  if (path === "/api/v1/auth/me") return json(res, 200, { data: user });
+  if (path === "/api/v1/admin/overview") return json(res, 200, { data: overview });
+  if (path === "/api/v1/admin/leads") return json(res, 200, leadsPage);
+  if (path === "/api/v1/admin/inbox") return json(res, 200, { data: [], unread: 1 });
+  if (path === "/api/v1/admin/inbox/pulse") return json(res, 200, { data: { version: "1", unread: 1 } });
+  if (path === "/api/v1/admin/scheduler-status") return json(res, 200, { data: { running: true, last_heartbeat: new Date().toISOString() } });
+  if (path === "/api/v1/admin/invoicing-settings") {
+    return json(res, 200, {
+      data: {
+        auto_drafts: true, draft_lookback_months: 2, unbilled_lookback_months: 2,
+        reminders_enabled: false, reminder_first_after_days: 3, reminder_every_days: 7, reminder_max: 3,
+      },
+    });
+  }
+  // Quick actions on Today.
+  if (path.match(/^\/api\/v1\/admin\/clients\/\d+\/documents$/) && req.method === "POST") {
+    return json(res, 201, { data: { id: 99, type: "invoice", status: "draft", number: null } });
+  }
+  if (path.match(/^\/api\/v1\/admin\/documents\/\d+\/issue$/) && req.method === "POST") {
+    return json(res, 200, { data: { id: 99, type: "invoice", status: "sent", number: "FAC-2026-044" } });
+  }
+  if (path.match(/^\/api\/v1\/admin\/documents\/\d+\/payments$/) && req.method === "POST") {
+    return json(res, 200, { data: { id: 41, status: "paid" } });
+  }
+  if (path.match(/^\/api\/v1\/admin\/documents\/\d+\/reminder$/) && req.method === "POST") {
+    return json(res, 200, { data: { id: 41, reminded_at: new Date().toISOString() } });
+  }
+  if (path.match(/^\/api\/v1\/admin\/documents\/\d+\/whatsapp$/) && req.method === "POST") {
+    return json(res, 200, { data: { sent_to: "+212600000000" } });
+  }
+  if (path.startsWith("/api/v1/admin/money/")) {
+    const kind = path.split("/").pop();
+    return money[kind] ? json(res, 200, { data: money[kind] }) : json(res, 404, { message: "Not found" });
+  }
+  if (path.match(/^\/api\/v1\/admin\/tasks\/\d+$/) && req.method === "PATCH") {
+    return json(res, 200, { data: { id: 1 }, next: null });
+  }
+  // Anything else: an empty but valid answer, so pages degrade quietly.
+  return json(res, 200, { data: [] });
+}).listen(PORT, () => console.log(`mock api on :${PORT}`));
