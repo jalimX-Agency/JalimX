@@ -9,14 +9,14 @@ async function login(p) {
   await p.fill('input[type="password"]', "demo-password");
   await p.click('button[type="submit"]');
   await p.waitForURL("**/admin**", { timeout: 15000 });
-  await p.waitForTimeout(800);
+  await p.waitForTimeout(3500);
 }
 
 {
   const p = await b.newPage({ viewport: { width: 1440, height: 950 }, deviceScaleFactor: 1 });
   await login(p);
   await p.goto("http://localhost:3200/admin/inbox?c=1", { waitUntil: "networkidle" });
-  await p.waitForTimeout(2000);
+  await p.waitForTimeout(2500);
   await p.screenshot({ path: "/downloads/app-inbox-v4-voice-desktop.png" });
   console.log("voice-desktop");
   // Play a moment to show progress in the wave.
