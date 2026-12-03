@@ -23,30 +23,35 @@ type Props = {
   onDirtyChange?: (dirty: boolean) => void;
 };
 
+const fromClient = (client?: Client): ClientInput => ({
+  name: client?.name ?? "",
+  legal_name: client?.legal_name ?? null,
+  ice: client?.ice ?? null,
+  contact_name: client?.contact_name ?? null,
+  email: client?.email ?? null,
+  phone: client?.phone ?? null,
+  website: client?.website ?? null,
+  address: client?.address ?? null,
+  city: client?.city ?? null,
+  country: client?.country ?? "Morocco",
+  currency: client?.currency ?? "MAD",
+  notes: client?.notes ?? null,
+});
+
 export function ClientForm({ client, onSaved, onDirtyChange }: Props) {
   const router = useRouter();
-  const initial: ClientInput = {
-    name: client?.name ?? "",
-    legal_name: client?.legal_name ?? null,
-    ice: client?.ice ?? null,
-    contact_name: client?.contact_name ?? null,
-    email: client?.email ?? null,
-    phone: client?.phone ?? null,
-    website: client?.website ?? null,
-    address: client?.address ?? null,
-    city: client?.city ?? null,
-    country: client?.country ?? "Morocco",
-    currency: client?.currency ?? "MAD",
-    notes: client?.notes ?? null,
-  };
-
-  const [input, setInput] = useState<ClientInput>(initial);
+  const [input, setInput] = useState<ClientInput>(() => fromClient(client));
+  /* The last state known to be in the database. Dirty is measured against
+     this snapshot, never against the live client prop: a save can echo the
+     values back normalized, and comparing with the echo would keep the Save
+     bar up (and the tab dotted) with nothing left to save. */
+  const [snapshot, setSnapshot] = useState<ClientInput>(() => fromClient(client));
   const [errors, setErrors] = useState<Record<string, string[]>>({});
   const [message, setMessage] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
 
-  const dirty = JSON.stringify(input) !== JSON.stringify(initial);
+  const dirty = JSON.stringify(input) !== JSON.stringify(snapshot);
   useUnsavedWarning(dirty);
   useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange]);
 
@@ -66,6 +71,11 @@ export function ClientForm({ client, onSaved, onDirtyChange }: Props) {
 
       setErrors({});
       if (client) {
+        /* Trust the echo: what the database holds now is the new baseline,
+           so the bar drops right away even if the server normalised a value. */
+        const fresh = fromClient(next);
+        setInput(fresh);
+        setSnapshot(fresh);
         setSaved(true);
         setTimeout(() => setSaved(false), 2500);
         onSaved?.(next);
@@ -228,7 +238,7 @@ export function ClientForm({ client, onSaved, onDirtyChange }: Props) {
             router.push("/admin/clients");
             return;
           }
-          setInput(initial);
+          setInput(snapshot);
           setErrors({});
           setMessage(null);
         }}

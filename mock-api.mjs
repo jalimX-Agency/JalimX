@@ -285,6 +285,17 @@ http.createServer(async (req, res) => {
     clients.push(client);
     return json(res, 201, { data: client });
   }
+  if (path.match(/^\/api\/v1\/admin\/clients\/\d+$/) && req.method === "PUT") {
+    let body = "";
+    for await (const chunk of req) body += chunk;
+    const input = JSON.parse(body || "{}");
+    const id = Number(path.split("/").pop());
+    const c = clients.find((x) => x.id === id);
+    if (!c) return json(res, 404, { message: "Not found" });
+    Object.assign(c, input);
+    const extra = clientDetails[c.id] || { engagements: [], documents: [], credentials: [] };
+    return json(res, 200, { data: { ...c, ...extra } });
+  }
   if (path === "/api/v1/admin/inbox") return json(res, 200, { data: [], unread: 1 });
   if (path === "/api/v1/admin/inbox/pulse") return json(res, 200, { data: { version: "1", unread: 1 } });
   if (path === "/api/v1/admin/scheduler-status") return json(res, 200, { data: { running: true, last_heartbeat: new Date().toISOString() } });

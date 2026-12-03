@@ -385,13 +385,23 @@ export default function ClientPage() {
           />
         </div>
 
-        {/* Below the form and quiet: deleting is rare and should never sit
-            next to Save. */}
-        <div className="-mt-20 flex flex-col gap-2 pb-4">
+        <p className="mt-6 max-w-[60ch] text-xs text-[var(--fg-faint)]">
+          Nothing is saved until you say so: the Save bar only appears once
+          something actually changed.
+        </p>
+
+        {/* Below everything, behind a hairline, with its cost spelled out:
+            deleting is rare and should never sit next to Save. */}
+        <div className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-[var(--hairline)] pt-5 pb-4">
+          <p className="max-w-[60ch] text-xs text-[var(--fg-faint)]">
+            Deleting removes the client and everything tied to them. A client
+            who has been quoted or invoiced cannot be deleted — the paperwork
+            has to stay.
+          </p>
           <button
             type="button"
             onClick={remove}
-            className="self-start text-xs text-[var(--fg-dim)] hover:text-[var(--color-signal)]"
+            className="text-xs text-[var(--color-signal-dim)] hover:text-[var(--color-signal)]"
           >
             Delete this client
           </button>

@@ -1,0 +1,27 @@
+import { chromium } from "playwright";
+const APP = "http://localhost:3200";
+const browser = await chromium.launch({ executablePath: "/usr/bin/google-chrome", args: ["--no-sandbox"] });
+const page = await browser.newPage({ viewport: { width: 1440, height: 950 } });
+await page.goto(`${APP}/admin/login`, { waitUntil: "networkidle" });
+await page.fill('input[type="email"]', "jalimxagency@gmail.com");
+await page.fill('input[type="password"]', "password");
+await page.click('button[type="submit"]');
+await page.waitForURL((u) => !u.pathname.endsWith("/login"), { timeout: 15000 });
+await page.goto(`${APP}/admin/clients/1`, { waitUntil: "networkidle" });
+await page.getByRole("tab", { name: /details/i }).click();
+await page.waitForTimeout(900);
+const bar = () => page.evaluate(() => {
+  const el = [...document.querySelectorAll("div.fixed")].find((d) => d.querySelector("button"));
+  return el ? { visible: !el.className.includes("translate-y-full"), text: el.querySelector("p")?.textContent } : null;
+});
+await page.locator("input").nth(2).fill("Yasmine E.");
+await page.waitForTimeout(300);
+console.log("dirty bar:", JSON.stringify(await bar()));
+await page.getByRole("button", { name: "Save", exact: true }).click();
+await page.waitForTimeout(1200);
+console.log("just saved:", JSON.stringify(await bar()));
+await page.waitForTimeout(2500);
+console.log("4s later:", JSON.stringify(await bar()));
+const dot = await page.locator('button[role="tab"]:has-text("Details") span[aria-label="unsaved"]').count();
+console.log("tab dot after save:", dot);
+await browser.close();
