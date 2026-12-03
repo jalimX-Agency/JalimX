@@ -1008,7 +1008,8 @@ function DocumentChip({
 
 /** What a browser can record that is closest to what WhatsApp takes. */
 function recorderType(): string {
-  const options = ["audio/ogg;codecs=opus", "audio/mp4", "audio/webm;codecs=opus", "audio/webm"];
+  // Opus first: the server re-encodes it to ogg/opus. mp4 is last, only for Safari.
+  const options = ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/webm", "audio/mp4"];
   return options.find((t) => typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported(t)) ?? "";
 }
 

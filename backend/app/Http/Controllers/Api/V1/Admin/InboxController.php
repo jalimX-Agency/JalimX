@@ -235,36 +235,38 @@ class InboxController extends Controller
     }
 
     /**
-     * WhatsApp accepts ogg (opus only), aac, mp3, m4a and amr. A browser
-     * recording in Chrome is webm/opus: the same audio in another box, so
-     * it is repacked as ogg without re-encoding, which needs ffmpeg on
-     * the server.
+     * WhatsApp accepts ogg (opus only), aac, mp3, m4a and amr, and it
+     * checks the real bytes, not the label. A browser recording is not
+     * that: Chrome makes webm, and its mp4 is a fragmented stream that
+     * Meta reads as application/octet-stream. So a recording is always
+     * re-encoded to ogg/opus with ffmpeg, which is also what shows as a
+     * voice-note bubble. A plain mp3/aac/amr file passes through as it is.
      *
      * @return array{0: string, 1: string, 2: string}
      */
     private function audioForWhatsApp(string $bytes, string $name, string $ext, string $mime): array
     {
         $base = pathinfo($name, PATHINFO_FILENAME) ?: 'voice-note';
+        $isOgg = in_array($ext, ['ogg', 'oga', 'opus'], true) || str_contains($mime, 'ogg');
+        $needsConversion = $ext === 'webm' || str_contains($mime, 'webm') || in_array($ext, ['m4a', 'mp4'], true) || str_contains($mime, 'mp4');
 
-        if ($ext === 'webm' || str_contains($mime, 'webm')) {
-            $in = tempnam(sys_get_temp_dir(), 'vn').'.webm';
-            $out = tempnam(sys_get_temp_dir(), 'vn').'.ogg';
-            file_put_contents($in, $bytes);
-            $code = 1;
-            @exec('ffmpeg -y -loglevel error -i '.escapeshellarg($in).' -c:a copy '.escapeshellarg($out).' 2>&1', $log, $code);
-            $ok = $code === 0 && is_file($out) && filesize($out) > 0;
-            $converted = $ok ? (string) file_get_contents($out) : '';
-            @unlink($in);
-            @unlink($out);
-            if (! $ok) {
+        if ($needsConversion) {
+            $converted = $this->toOggOpus($bytes);
+            if ($converted !== null) {
+                return [$converted, $base.'.ogg', 'audio/ogg'];
+            }
+            // No ffmpeg here: a clean m4a file may still be accepted as it is,
+            // but a recording never is, so say so rather than let Meta refuse it.
+            if ($ext === 'webm' || str_contains($mime, 'webm') || $ext === 'mp4' || str_contains($mime, 'mp4')) {
                 throw ValidationException::withMessages(['file' => 'This recording could not be converted for WhatsApp. Record again, or attach an mp3, m4a or ogg file.']);
             }
+        }
 
-            return [$converted, $base.'.ogg', 'audio/ogg'];
+        if ($isOgg) {
+            return [$bytes, $base.'.ogg', 'audio/ogg'];
         }
 
         $mime = match ($ext) {
-            'ogg', 'oga', 'opus' => 'audio/ogg',
             'mp3', 'mpga' => 'audio/mpeg',
             'm4a', 'mp4' => 'audio/mp4',
             'aac' => 'audio/aac',
@@ -273,6 +275,22 @@ class InboxController extends Controller
         };
 
         return [$bytes, $name, $mime];
+    }
+
+    /** Re-encode any audio to mono ogg/opus. Null when ffmpeg is missing or fails. */
+    private function toOggOpus(string $bytes): ?string
+    {
+        $in = tempnam(sys_get_temp_dir(), 'vn');
+        $out = tempnam(sys_get_temp_dir(), 'vn');
+        file_put_contents($in, $bytes);
+        $code = 1;
+        @exec('ffmpeg -y -loglevel error -i '.escapeshellarg($in).' -vn -ac 1 -c:a libopus -b:a 32k -f ogg '.escapeshellarg($out).' 2>&1', $log, $code);
+        $ok = $code === 0 && is_file($out) && filesize($out) > 0;
+        $converted = $ok ? (string) file_get_contents($out) : null;
+        @unlink($in);
+        @unlink($out);
+
+        return $converted;
     }
 
     /** Who this number belongs to, when the dashboard knows better than its phone. */

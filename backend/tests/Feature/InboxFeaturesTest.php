@@ -209,4 +209,29 @@ class InboxFeaturesTest extends TestCase
             ->assertUnprocessable();
         $this->assertCount(0, $seen);
     }
+
+    public function test_a_fragmented_mp4_recording_is_re_encoded_to_real_ogg_opus(): void
+    {
+        if (trim((string) shell_exec('command -v ffmpeg')) === '') {
+            $this->markTestSkipped('ffmpeg is not on this machine.');
+        }
+        $mp4 = tempnam(sys_get_temp_dir(), 'fx').'.mp4';
+        // The shape a browser MediaRecorder makes: fragmented mp4.
+        exec('ffmpeg -y -loglevel error -f lavfi -i sine=frequency=440:duration=1 -c:a aac -movflags frag_keyframe+empty_moov+default_base_moof '.escapeshellarg($mp4).' 2>&1', $o, $code);
+        if ($code !== 0) {
+            $this->markTestSkipped('this ffmpeg cannot make the fixture.');
+        }
+
+        $seen = [];
+        $this->fakeWhatsApp($seen);
+        Sanctum::actingAs(User::factory()->owner()->create());
+        $c = $this->contact();
+        $this->post("/api/v1/admin/inbox/{$c->id}/reply", ['file' => new UploadedFile($mp4, 'voice-note.m4a', 'audio/mp4', null, true)], ['Accept' => 'application/json'])
+            ->assertCreated()->assertJsonPath('data.0.type', 'audio');
+
+        $upload = collect($seen)->first(fn ($r) => str_ends_with($r->url(), '/media'))->body();
+        $this->assertStringContainsString('OggS', $upload);
+        $this->assertStringContainsString('audio/ogg', $upload);
+        $this->assertStringNotContainsString('audio/mp4', $upload);
+    }
 }
