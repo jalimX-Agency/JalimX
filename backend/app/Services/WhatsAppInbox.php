@@ -133,6 +133,9 @@ final class WhatsAppInbox
             'last_message_at' => max($contact->last_message_at ?? $at, $at),
             'last_inbound_at' => max($contact->last_inbound_at ?? $at, $at),
             'unread' => $contact->unread + ($type === 'reaction' ? 0 : 1),
+            // They wrote again: the conversation is alive, whatever state it was in.
+            'resolved_at' => null,
+            'later_until' => null,
         ])->save();
 
         if ($type !== 'reaction') {

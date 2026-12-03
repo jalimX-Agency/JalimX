@@ -12,7 +12,7 @@ class WhatsAppContact extends Model
 {
     protected $table = 'whatsapp_contacts';
 
-    protected $fillable = ['wa_id', 'name', 'client_id', 'last_message_at', 'last_inbound_at', 'unread', 'follow_up_at'];
+    protected $fillable = ['wa_id', 'name', 'avatar_path', 'client_id', 'last_message_at', 'last_inbound_at', 'unread', 'follow_up_at', 'resolved_at', 'later_until', 'pinned_at'];
 
     protected function casts(): array
     {
@@ -21,6 +21,9 @@ class WhatsAppContact extends Model
             'last_inbound_at' => 'datetime',
             'unread' => 'integer',
             'follow_up_at' => 'datetime',
+            'resolved_at' => 'datetime',
+            'later_until' => 'datetime',
+            'pinned_at' => 'datetime',
         ];
     }
 

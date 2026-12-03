@@ -212,6 +212,120 @@ class InboxController extends Controller
         return response()->json(['data' => $this->contact($contact->load('client:id,name', 'latestMessage'))]);
     }
 
+    /**
+     * "Done" means answered for now: the conversation leaves the working
+     * list, but nothing is closed or deleted — a new message from them
+     * brings it straight back (see WhatsAppInbox::receive).
+     */
+    public function done(Request $request, WhatsAppContact $contact): JsonResponse
+    {
+        $data = $request->validate(['on' => ['required', 'boolean']]);
+        $contact->forceFill(['resolved_at' => $data['on'] ? now() : null])->save();
+        InboxPulse::bump();
+
+        return response()->json(['data' => $this->contact($contact->load('client:id,name', 'latestMessage'))]);
+    }
+
+    /**
+     * "Later" hides the conversation until a time — tomorrow morning by
+     * default. When the time passes it simply shows again.
+     */
+    public function later(Request $request, WhatsAppContact $contact): JsonResponse
+    {
+        $data = $request->validate(['until' => ['nullable', 'date']]);
+        $contact->forceFill(['later_until' => $data['until'] ?? null])->save();
+        InboxPulse::bump();
+
+        return response()->json(['data' => $this->contact($contact->load('client:id,name', 'latestMessage'))]);
+    }
+
+    /** Pinned conversations stay on top of the list. */
+    public function pin(Request $request, WhatsAppContact $contact): JsonResponse
+    {
+        $data = $request->validate(['on' => ['required', 'boolean']]);
+        $contact->forceFill(['pinned_at' => $data['on'] ? now() : null])->save();
+        InboxPulse::bump();
+
+        return response()->json(['data' => $this->contact($contact->load('client:id,name', 'latestMessage'))]);
+    }
+
+    /**
+     * The conversation's picture, uploaded in the dashboard. WhatsApp's
+     * Cloud API exposes no way to read a contact's profile photo, so this
+     * is a picture the agency chooses itself, stored encrypted like
+     * message media and served through the session-checked web route.
+     */
+    public function avatar(Request $request, WhatsAppContact $contact): JsonResponse
+    {
+        abort_unless(\App\Support\ClientScope::allows($request->user(), $contact->client_id, 'inbox.unlinked'), 404);
+        $request->validate(['photo' => ['required', 'image', 'mimes:jpeg,png,webp', 'max:5120']]);
+
+        $path = 'whatsapp-avatars/'.$contact->id.'-'.Str::random(8);
+        Storage::disk('files')->put($path, Crypt::encryptString($request->file('photo')->get()));
+        if ($contact->avatar_path) {
+            Storage::disk('files')->delete($contact->avatar_path);
+        }
+        $contact->forceFill(['avatar_path' => $path])->save();
+
+        return response()->json(['data' => $this->contact($contact->load('client:id,name', 'latestMessage'))]);
+    }
+
+    /**
+     * The conversation's picture, decrypted and handed over. Followed as
+     * an <img>, so it lives on the web routes and checks the session
+     * itself, like message media.
+     */
+    public function avatarImage(WhatsAppContact $contact): Response
+    {
+        $viewer = Auth::guard('web')->user();
+        abort_unless($viewer && $viewer->is_active && $viewer->can('inbox.view'), 403);
+        abort_unless(\App\Support\ClientScope::allows($viewer, $contact->client_id, 'inbox.unlinked'), 404);
+        abort_unless($contact->avatar_path, 404);
+
+        try {
+            $stored = Storage::disk('files')->get($contact->avatar_path);
+        } catch (Throwable) {
+            $stored = null;
+        }
+        abort_if($stored === null, 404);
+
+        $bytes = Crypt::decryptString($stored);
+        $mime = (new \finfo(FILEINFO_MIME_TYPE))->buffer($bytes) ?: 'image/jpeg';
+
+        return response($bytes, 200, [
+            'Content-Type' => $mime,
+            'Content-Disposition' => 'inline; filename="avatar-'.$contact->id.'"',
+            'X-Content-Type-Options' => 'nosniff',
+            'Content-Security-Policy' => "default-src 'none'; img-src 'self'",
+            'Cache-Control' => 'private, no-store',
+        ]);
+    }
+
+    /**
+     * An internal note: written into the thread for the team, never sent
+     * to WhatsApp. It is a message row like any other, typed "note", so
+     * it keeps its place in the conversation's history.
+     */
+    public function note(Request $request, WhatsAppContact $contact): JsonResponse
+    {
+        $data = $request->validate(['text' => ['required', 'string', 'max:4096']]);
+
+        $now = now();
+        $message = WhatsAppMessage::create([
+            'contact_id' => $contact->id,
+            'direction' => 'out',
+            'type' => 'note',
+            'body' => trim($data['text']),
+            'status' => 'internal',
+            'source' => 'note',
+            'sent_at' => $now,
+        ]);
+        $contact->forceFill(['last_message_at' => max($contact->last_message_at ?? $now, $now)])->save();
+        InboxPulse::bump();
+
+        return response()->json(['data' => [$this->message($message)]], 201);
+    }
+
     public function quickReplies(): JsonResponse
     {
         return response()->json(['data' => WhatsAppQuickReply::orderBy('shortcut')->get(['id', 'shortcut', 'body'])]);
@@ -368,11 +482,15 @@ class InboxController extends Controller
             'id' => $c->id,
             'wa_id' => $c->wa_id,
             'name' => $c->name,
+            'avatar_url' => $c->avatar_path ? url('/whatsapp/avatar/'.$c->id) : null,
             'client' => $c->client ? ['id' => $c->client->id, 'name' => (string) $c->client->name] : null,
             // The agency's own number: where the reminders go.
             'is_self' => $c->wa_id === WhatsAppSettings::recipient(),
             'unread' => (int) $c->unread,
             'follow_up' => $c->follow_up_at?->toIso8601String(),
+            'resolved' => $c->resolved_at?->toIso8601String(),
+            'later_until' => $c->later_until?->toIso8601String(),
+            'pinned' => (bool) $c->pinned_at,
             'last_message_at' => $c->last_message_at?->toIso8601String(),
             'reply_until' => $c->canReply() ? $c->replyWindowEndsAt()->toIso8601String() : null,
             'last' => $last ? [

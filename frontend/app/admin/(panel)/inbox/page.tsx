@@ -5,8 +5,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { useInboxPulse } from "@/components/admin/inbox-pulse";
 import { Modal } from "@/components/admin/modal";
-import { PageSkeleton, RowsSkeleton } from "@/components/admin/skeleton";
+import { Block } from "@/components/admin/skeleton";
 import { useToast } from "@/components/admin/toast";
+import { VoicePlayer } from "@/components/admin/voice-player";
 import {
   admin,
   isSignedOut,
@@ -21,15 +22,47 @@ import {
  * The WhatsApp inbox.
  *
  * The agency's number lives on the Cloud API only — no phone has it open —
- * so this is the one place its messages are read and answered. The list
- * and the open conversation refresh by themselves every few seconds; a
- * reply is allowed for 24 hours after the person last wrote, which is
- * WhatsApp's rule, not ours.
+ * so this is the one place its messages are read and answered. The page is
+ * an app shell, not a document: three columns edge to edge — conversations,
+ * the open thread, and who the person is. The list and the open conversation
+ * refresh by themselves when the pulse says something happened; a reply is
+ * allowed for 24 hours after the person last wrote, which is WhatsApp's
+ * rule, not ours.
  */
-
 
 const who = (c: InboxContact) =>
   c.is_self ? "You — reminders" : (c.client?.name ?? c.name ?? `+${c.wa_id}`);
+
+/** Two letters for the monogram chip: "Riad Dar Zellige" → "RD". */
+const monogram = (name: string) => {
+  const words = name.replace(/^\+/, " ").trim().split(/\s+/).filter(Boolean);
+  const letters = words.slice(0, 2).map((w) => w[0] ?? "");
+  return (letters.join("") || "#").toUpperCase();
+};
+
+/**
+ * The conversation's picture when one was uploaded in the dashboard, the
+ * monogram chip otherwise. WhatsApp's Cloud API shares no profile photos,
+ * so a picture only appears once the agency adds one.
+ */
+function Avatar({ c, size = "h-9 w-9" }: { c: InboxContact; size?: string }) {
+  if (c.avatar_url) {
+    // eslint-disable-next-line @next/next/no-img-element -- dashboard URL, not a static asset
+    return <img src={c.avatar_url} alt="" className={`${size} flex-none rounded-[6px] border border-[var(--hairline)] object-cover`} />;
+  }
+
+  return (
+    <span
+      className={`flex ${size} flex-none items-center justify-center rounded-[6px] font-mono text-[0.62rem] font-medium uppercase ${
+        c.client
+          ? "bg-[color-mix(in_oklab,var(--link)_12%,transparent)] text-[var(--link)]"
+          : "bg-[var(--color-ink-wash)] text-[var(--fg-dim)]"
+      }`}
+    >
+      {monogram(who(c))}
+    </span>
+  );
+}
 
 const TYPE_LABEL: Record<string, string> = {
   image: "📷 Photo",
@@ -40,6 +73,7 @@ const TYPE_LABEL: Record<string, string> = {
   location: "📍 Location",
   contacts: "👤 Contact",
   reaction: "Reaction",
+  note: "📝 Internal note",
   unsupported: "Message",
 };
 
@@ -78,6 +112,17 @@ function left(until: string, now: number): string {
   return h > 0 ? `${h}h ${m}m left` : `${m}m left`;
 }
 
+/** "Later" with no time picked means tomorrow morning, 9:00. */
+function tomorrowNine(): string {
+  const d = new Date();
+  d.setDate(d.getDate() + 1);
+  d.setHours(9, 0, 0, 0);
+  return d.toISOString();
+}
+
+const snoozed = (c: InboxContact) =>
+  !!c.later_until && new Date(c.later_until).getTime() > Date.now();
+
 /** WhatsApp's *bold*, as the person sees it on their phone. */
 function Formatted({ text }: { text: string }) {
   return (
@@ -96,7 +141,7 @@ function Formatted({ text }: { text: string }) {
 const size = (bytes: number | null) =>
   bytes == null ? "" : bytes < 1024 * 1024 ? `${Math.round(bytes / 1024)} KB` : `${(bytes / 1048576).toFixed(1)} MB`;
 
-type Filter = "all" | "unread" | "follow" | "clients" | "unlinked";
+type Filter = "all" | "unread" | "follow" | "clients" | "unlinked" | "later" | "done";
 
 export default function InboxPage() {
   const [contacts, setContacts] = useState<InboxContact[] | null>(null);
@@ -183,10 +228,15 @@ export default function InboxPage() {
   const opened = (c: InboxContact) =>
     setContacts((list) => list?.map((x) => (x.id === c.id ? { ...c, unread: 0 } : x)) ?? list);
 
-  const toggleFollow = async (c: InboxContact) => {
-    const next = await admin.inboxFollowUp(c.id, !c.follow_up);
-    setContacts((list) => list?.map((x) => (x.id === c.id ? { ...x, follow_up: next.follow_up } : x)) ?? list);
-  };
+  /** A state change (done, later, pin, follow) comes back as the contact. */
+  const updated = (c: InboxContact) =>
+    setContacts((list) => list?.map((x) => (x.id === c.id ? c : x)) ?? list);
+
+  const toggleFollow = async (c: InboxContact) => updated(await admin.inboxFollowUp(c.id, !c.follow_up));
+  const toggleDone = async (c: InboxContact) => updated(await admin.inboxDone(c.id, !c.resolved));
+  const togglePin = async (c: InboxContact) => updated(await admin.inboxPin(c.id, !c.pinned));
+  const toggleLater = async (c: InboxContact) =>
+    updated(await admin.inboxLater(c.id, snoozed(c) ? null : tomorrowNine()));
 
   if (error && !contacts) {
     return (
@@ -197,120 +247,158 @@ export default function InboxPage() {
   }
 
   if (!contacts) {
-    return (
-      <PageSkeleton>
-        <RowsSkeleton rows={6} />
-      </PageSkeleton>
-    );
+    return <InboxSkeleton />;
   }
 
   const people = contacts.filter((c) => !c.is_self);
   const system = contacts.filter((c) => c.is_self);
-  const counts = {
-    all: people.length,
-    unread: people.filter((c) => c.unread > 0).length,
-    follow: people.filter((c) => c.follow_up).length,
-    clients: people.filter((c) => c.client).length,
-    unlinked: people.filter((c) => !c.client).length,
+  // The working list: done and snoozed conversations leave it, and come
+  // back on their own — done when they write again, snoozed when the time
+  // passes. The Done and Later filters still find them.
+  const working = people.filter((c) => !c.resolved && !snoozed(c));
+  const counts: Record<Filter, number> = {
+    all: working.length,
+    unread: working.filter((c) => c.unread > 0).length,
+    follow: working.filter((c) => c.follow_up).length,
+    clients: working.filter((c) => c.client).length,
+    unlinked: working.filter((c) => !c.client).length,
+    later: people.filter((c) => snoozed(c)).length,
+    done: people.filter((c) => c.resolved).length,
   };
-  const shown = people.filter(
-    (c) =>
-      filter === "all" ||
-      (filter === "unread" && c.unread > 0) ||
-      (filter === "follow" && c.follow_up) ||
-      (filter === "clients" && c.client) ||
-      (filter === "unlinked" && !c.client),
-  );
+  const shown = (
+    filter === "done"
+      ? people.filter((c) => c.resolved)
+      : filter === "later"
+        ? people.filter((c) => snoozed(c))
+        : working.filter(
+            (c) =>
+              filter === "all" ||
+              (filter === "unread" && c.unread > 0) ||
+              (filter === "follow" && c.follow_up) ||
+              (filter === "clients" && c.client) ||
+              (filter === "unlinked" && !c.client),
+          )
+  ).slice();
+  const pinnedList = shown.filter((c) => c.pinned);
+  const rest = shown.filter((c) => !c.pinned);
   const current = contacts.find((c) => c.id === openId) ?? null;
   const searching = q.trim().length >= 2;
 
-  const TABS: { key: Filter; label: string; hot?: boolean }[] = [
+  const CHIPS: { key: Filter; label: string }[] = [
     { key: "all", label: "All" },
-    { key: "unread", label: "Unread", hot: true },
-    { key: "follow", label: "Follow up", hot: true },
+    { key: "unread", label: "Unread" },
+    { key: "follow", label: "Follow up" },
     { key: "clients", label: "Clients" },
     { key: "unlinked", label: "Not linked" },
+    { key: "later", label: "Later" },
+    { key: "done", label: "Done" },
   ];
 
   return (
-    <div className="flex h-[calc(100dvh-5.5rem)] min-h-[30rem] w-full flex-col">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="font-mono text-[0.62rem] uppercase tracking-[0.16em] text-[var(--fg-faint)]">Inbox · WhatsApp</p>
-          <h1 className="mt-1 font-display text-3xl font-semibold tracking-tight">Inbox</h1>
-        </div>
-        <p className="font-mono text-[0.6rem] uppercase tracking-[0.1em] text-[var(--fg-faint)]">Refreshes by itself</p>
-      </div>
-
-      <div className={`mt-5 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--hairline)] ${openId ? "hidden lg:flex" : ""}`}>
-        <nav aria-label="Filter conversations" className="flex overflow-x-auto">
-          {TABS.map((t) => (
-            <button
-              key={t.key}
-              type="button"
-              onClick={() => {
-                setFilter(t.key);
-                setQ("");
-              }}
-              className={`whitespace-nowrap border-b-2 px-3.5 py-2.5 text-sm ${
-                filter === t.key && !searching
-                  ? "border-[var(--link)] text-[var(--fg)]"
-                  : "border-transparent text-[var(--fg-dim)] hover:text-[var(--fg)]"
-              }`}
-            >
-              {t.label}
-              <span
-                className={`ml-1.5 font-mono text-[0.62rem] ${t.hot && counts[t.key] ? "font-medium text-[var(--link)]" : "text-[var(--fg-faint)]"}`}
-              >
-                {counts[t.key]}
-              </span>
-            </button>
-          ))}
-        </nav>
-        <input
-          type="search"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder="Search every message…"
-          aria-label="Search every message"
-          className="admin-input mb-2 w-full max-w-xs py-1.5 text-sm"
-        />
-      </div>
-
-      <div className="mt-4 grid min-h-0 flex-1 border border-[var(--hairline)] bg-[var(--panel)] lg:grid-cols-[21rem_1fr]">
+    <div className="-mx-4 -my-8 flex h-[calc(100dvh-3.5rem)] min-h-[30rem] flex-col md:-mx-8 md:-my-10 md:h-dvh lg:-mx-12">
+      <div className="grid min-h-0 flex-1 border-b border-[var(--hairline)] bg-[var(--panel)] lg:grid-cols-[20rem_minmax(0,1fr)_17rem]">
         {/* The list. On a phone it gives way to the open conversation. */}
-        <aside className={`min-h-0 overflow-y-auto border-[var(--hairline)] lg:border-r ${openId ? "hidden lg:block" : ""}`}>
-          {searching ? (
-            <SearchResults hits={hits} q={q.trim()} onPick={(h) => choose(h.contact_id, h.message_id)} />
-          ) : contacts.length === 0 ? (
-            <p className="px-5 py-10 text-sm text-[var(--fg-faint)]">
-              No messages yet. When someone writes to the agency&apos;s WhatsApp number, the conversation
-              appears here — and you get an email.
+        <aside className={`flex min-h-0 flex-col border-[var(--hairline)] lg:border-r ${openId ? "hidden lg:flex" : ""}`}>
+          <div className="flex items-baseline justify-between px-4 pt-3.5">
+            <p className="text-sm font-semibold">Inbox</p>
+            <p className="font-mono text-[0.6rem] uppercase tracking-[0.12em] tabular-nums text-[var(--fg-faint)]">
+              {counts.unread} unread
             </p>
-          ) : (
-            <>
-              {shown.length === 0 && (
-                <p className="px-5 py-8 text-sm text-[var(--fg-faint)]">Nothing here. Try another filter.</p>
-              )}
-              <ul>
-                {shown.map((c) => (
-                  <ConversationRow key={c.id} c={c} active={c.id === openId} onOpen={() => choose(c.id)} />
-                ))}
-              </ul>
-              {filter === "all" && system.length > 0 && (
-                <>
-                  <p className="border-b border-[var(--hairline)] px-4 pb-1.5 pt-4 font-mono text-[0.58rem] uppercase tracking-[0.16em] text-[var(--fg-faint)]">
-                    System
-                  </p>
-                  <ul>
-                    {system.map((c) => (
-                      <ConversationRow key={c.id} c={c} active={c.id === openId} onOpen={() => choose(c.id)} system />
-                    ))}
-                  </ul>
-                </>
-              )}
-            </>
-          )}
+          </div>
+          <div className="px-3 pt-2.5">
+            <input
+              type="search"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Search every message…"
+              aria-label="Search every message"
+              className="admin-input py-1.5 text-sm"
+            />
+          </div>
+          <nav aria-label="Filter conversations" className="flex gap-1.5 overflow-x-auto px-3 pb-2.5 pt-2">
+            {CHIPS.map((t) => (
+              <button
+                key={t.key}
+                type="button"
+                onClick={() => {
+                  setFilter(t.key);
+                  setQ("");
+                }}
+                className={`whitespace-nowrap rounded-[6px] border px-2.5 py-1 font-mono text-[0.6rem] uppercase tracking-[0.1em] ${
+                  filter === t.key && !searching
+                    ? "border-[var(--fg)] bg-[var(--fg)] text-[var(--ground)]"
+                    : "border-[var(--hairline)] text-[var(--fg-dim)] hover:border-[var(--fg)] hover:text-[var(--fg)]"
+                }`}
+              >
+                {t.label} <span className="tabular-nums">{counts[t.key]}</span>
+              </button>
+            ))}
+          </nav>
+
+          <div className="min-h-0 flex-1 overflow-y-auto border-t border-[var(--hairline)]">
+            {searching ? (
+              <SearchResults hits={hits} q={q.trim()} onPick={(h) => choose(h.contact_id, h.message_id)} />
+            ) : contacts.length === 0 ? (
+              <p className="px-5 py-10 text-sm text-[var(--fg-faint)]">
+                No messages yet. When someone writes to the agency&apos;s WhatsApp number, the conversation
+                appears here — and you get an email.
+              </p>
+            ) : (
+              <>
+                {shown.length === 0 && (
+                  <p className="px-5 py-8 text-sm text-[var(--fg-faint)]">Nothing here. Try another filter.</p>
+                )}
+                {pinnedList.length > 0 && (
+                  <>
+                    <p className="px-4 pb-1.5 pt-3 font-mono text-[0.58rem] uppercase tracking-[0.16em] text-[var(--fg-faint)]">
+                      📌 Pinned
+                    </p>
+                    <ul>
+                      {pinnedList.map((c) => (
+                        <ConversationRow
+                          key={c.id}
+                          c={c}
+                          active={c.id === openId}
+                          onOpen={() => choose(c.id)}
+                          onFollow={() => toggleFollow(c)}
+                          onDone={() => toggleDone(c)}
+                          onPin={() => togglePin(c)}
+                        />
+                      ))}
+                    </ul>
+                    <p className="px-4 pb-1.5 pt-3 font-mono text-[0.58rem] uppercase tracking-[0.16em] text-[var(--fg-faint)]">
+                      Recent
+                    </p>
+                  </>
+                )}
+                <ul>
+                  {rest.map((c) => (
+                    <ConversationRow
+                      key={c.id}
+                      c={c}
+                      active={c.id === openId}
+                      onOpen={() => choose(c.id)}
+                      onFollow={() => toggleFollow(c)}
+                      onDone={() => toggleDone(c)}
+                      onPin={() => togglePin(c)}
+                    />
+                  ))}
+                </ul>
+                {filter === "all" && system.length > 0 && (
+                  <>
+                    <p className="px-4 pb-1.5 pt-4 font-mono text-[0.58rem] uppercase tracking-[0.16em] text-[var(--fg-faint)]">
+                      System
+                    </p>
+                    <ul>
+                      {system.map((c) => (
+                        <ConversationRow key={c.id} c={c} active={c.id === openId} onOpen={() => choose(c.id)} system />
+                      ))}
+                    </ul>
+                  </>
+                )}
+              </>
+            )}
+          </div>
         </aside>
 
         <section className={`min-h-0 ${openId ? "flex" : "hidden lg:flex"} flex-col`}>
@@ -327,16 +415,20 @@ export default function InboxPage() {
               onOpened={opened}
               onChanged={loadList}
               onFollow={toggleFollow}
+              onDone={toggleDone}
+              onLater={toggleLater}
             />
           ) : (
             <div className="m-auto px-6 text-center">
               <p className="text-sm text-[var(--fg-faint)]">Choose a conversation.</p>
-              <p className="mt-2 font-mono text-[0.58rem] uppercase tracking-[0.12em] text-[var(--fg-faint)]">
+              <p className="mt-2 font-mono text-[0.58rem] uppercase tracking-[0.12em] tabular-nums text-[var(--fg-faint)]">
                 {counts.unread} unread · {counts.follow} to follow up
               </p>
             </div>
           )}
         </section>
+
+        <ClientRail contact={current} onLinked={updated} />
       </div>
     </div>
   );
@@ -346,70 +438,158 @@ function ConversationRow({
   c,
   active,
   onOpen,
+  onFollow,
+  onDone,
+  onPin,
   system,
 }: {
   c: InboxContact;
   active: boolean;
   onOpen: () => void;
+  onFollow?: () => void;
+  onDone?: () => void;
+  onPin?: () => void;
   system?: boolean;
 }) {
   const open = !!c.reply_until && new Date(c.reply_until).getTime() > Date.now();
+  const later = snoozed(c);
   return (
-    <li>
-      <button
-        type="button"
+    <li
+      className={`group border-b border-[var(--hairline)] ${
+        active
+          ? "bg-[color-mix(in_oklab,var(--link)_9%,transparent)]"
+          : system
+            ? "bg-[var(--color-ink-wash)] hover:bg-[color-mix(in_oklab,var(--fg)_4%,var(--color-ink-wash))]"
+            : "hover:bg-[color-mix(in_oklab,var(--fg)_3%,transparent)]"
+      } ${c.resolved || later ? "opacity-60" : ""}`}
+    >
+      <div
+        role="button"
+        tabIndex={0}
         onClick={onOpen}
-        className={`block w-full border-b border-[var(--hairline)] px-4 py-3 text-left ${
-          active
-            ? "bg-[color-mix(in_oklab,var(--link)_9%,transparent)]"
-            : system
-              ? "bg-[var(--color-ink-wash)] hover:bg-[color-mix(in_oklab,var(--fg)_4%,var(--color-ink-wash))]"
-              : "hover:bg-[color-mix(in_oklab,var(--fg)_3%,transparent)]"
-        }`}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            onOpen();
+          }
+        }}
+        className="flex cursor-pointer items-start gap-2.5 px-3.5 py-3 outline-none focus-visible:bg-[color-mix(in_oklab,var(--link)_7%,transparent)]"
       >
-        <span className="flex items-baseline justify-between gap-2">
-          <span className={`truncate text-sm ${c.unread ? "font-semibold" : ""}`}>
-            {who(c)}
-            {c.follow_up && (
-              <span className="ml-1.5 text-[var(--color-signal-dim)]" title="Follow up">
-                ⚑
+        <span className="relative mt-0.5 flex-none">
+          <Avatar c={c} />
+          {open && (
+            <span
+              className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[var(--panel)] bg-[#1a8a5d]"
+              title="Reply window open"
+            />
+          )}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="flex items-baseline justify-between gap-2">
+            <span className={`flex min-w-0 items-center gap-1.5 text-sm ${c.unread ? "font-semibold" : ""}`}>
+              {c.unread > 0 && <span className="h-1.5 w-1.5 flex-none rounded-full bg-[var(--link)]" />}
+              <span className="truncate">{who(c)}</span>
+              {c.follow_up && (
+                <span className="flex-none text-[var(--color-signal-dim)]" title="Follow up">
+                  ⚑
+                </span>
+              )}
+            </span>
+            <span className="shrink-0 font-mono text-[0.62rem] tabular-nums text-[var(--fg-faint)]">
+              {shortTime(c.last_message_at)}
+            </span>
+          </span>
+          <span className="mt-0.5 flex items-center justify-between gap-2">
+            <span className="truncate text-xs text-[var(--fg-dim)]">
+              {c.last?.direction === "out" && "You: "}
+              {c.last?.body || (c.last ? (TYPE_LABEL[c.last.type] ?? "") : "")}
+            </span>
+            {(onFollow || onDone || onPin) && (
+              <span className="flex flex-none items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 max-lg:opacity-100">
+                {onPin && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onPin();
+                    }}
+                    title={c.pinned ? "Unpin" : "Pin to the top"}
+                    aria-label={c.pinned ? "Unpin" : "Pin to the top"}
+                    className={`flex h-6 w-6 items-center justify-center rounded-[5px] border text-[0.6rem] ${
+                      c.pinned
+                        ? "border-[var(--link)] bg-[color-mix(in_oklab,var(--link)_10%,transparent)] text-[var(--link)]"
+                        : "border-[var(--hairline)] bg-[var(--panel)] text-[var(--fg-faint)] hover:border-[var(--fg)] hover:text-[var(--fg)]"
+                    }`}
+                  >
+                    📌
+                  </button>
+                )}
+                {onFollow && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onFollow();
+                    }}
+                    title={c.follow_up ? "Clear follow up" : "Follow up"}
+                    aria-label={c.follow_up ? "Clear follow up" : "Follow up"}
+                    className={`flex h-6 w-6 items-center justify-center rounded-[5px] border text-[0.66rem] ${
+                      c.follow_up
+                        ? "border-[var(--color-signal)] bg-[var(--color-signal-wash)] text-[var(--color-signal-dim)]"
+                        : "border-[var(--hairline)] bg-[var(--panel)] text-[var(--fg-faint)] hover:border-[var(--fg)] hover:text-[var(--fg)]"
+                    }`}
+                  >
+                    ⚑
+                  </button>
+                )}
+                {onDone && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onDone();
+                    }}
+                    title={c.resolved ? "Move back to the list" : "Done"}
+                    aria-label={c.resolved ? "Move back to the list" : "Done"}
+                    className={`flex h-6 w-6 items-center justify-center rounded-[5px] border text-[0.66rem] ${
+                      c.resolved
+                        ? "border-[var(--fg)] bg-[var(--fg)] text-[var(--ground)]"
+                        : "border-[var(--hairline)] bg-[var(--panel)] text-[var(--fg-faint)] hover:border-[var(--fg)] hover:text-[var(--fg)]"
+                    }`}
+                  >
+                    ✓
+                  </button>
+                )}
+              </span>
+            )}
+            {c.unread > 0 && (
+              <span className="min-w-[1.1rem] shrink-0 rounded-full bg-[var(--link)] px-1.5 text-center font-mono text-[0.58rem] leading-[1.05rem] tabular-nums text-white">
+                {c.unread}
               </span>
             )}
           </span>
-          <span className="shrink-0 font-mono text-[0.62rem] tabular-nums text-[var(--fg-faint)]">
-            {shortTime(c.last_message_at)}
-          </span>
-        </span>
-        <span className="mt-0.5 flex items-center justify-between gap-2">
-          <span className="truncate text-xs text-[var(--fg-dim)]">
-            {c.last?.direction === "out" && "You: "}
-            {c.last?.body || (c.last ? (TYPE_LABEL[c.last.type] ?? "") : "")}
-          </span>
-          {c.unread > 0 && (
-            <span className="min-w-[1.1rem] shrink-0 rounded-full bg-[var(--link)] px-1.5 text-center font-mono text-[0.58rem] leading-[1.05rem] tabular-nums text-white">
-              {c.unread}
+          {!system && (
+            <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[0.56rem] uppercase tracking-[0.1em]">
+              {c.resolved ? (
+                <span className="text-[var(--fg-faint)]">Done</span>
+              ) : later ? (
+                <span className="text-[var(--color-signal-dim)]">
+                  Later · back {shortTime(c.later_until)} {new Date(c.later_until!).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}
+                </span>
+              ) : open ? (
+                <span className="text-[#1a8a5d]">Open · {left(c.reply_until!, Date.now()).replace(" left", "")} left</span>
+              ) : (
+                <span className="text-[var(--fg-faint)]">Window closed</span>
+              )}
+              {!c.client && (
+                <span className="rounded-full bg-[var(--color-ink-wash)] px-1.5 py-px text-[var(--fg-dim)]">
+                  Not linked
+                </span>
+              )}
             </span>
           )}
         </span>
-        {!system && (
-          <span className="mt-1.5 flex items-center gap-2">
-            {c.client ? (
-              <span className="truncate rounded-full bg-[color-mix(in_oklab,var(--link)_10%,transparent)] px-2 py-0.5 font-mono text-[0.56rem] uppercase tracking-[0.08em] text-[var(--link)]">
-                {c.client.name}
-              </span>
-            ) : (
-              <span className="rounded-full bg-[var(--color-ink-wash)] px-2 py-0.5 font-mono text-[0.56rem] uppercase tracking-[0.08em] text-[var(--fg-dim)]">
-                Not linked
-              </span>
-            )}
-            <span
-              className={`font-mono text-[0.56rem] uppercase tracking-[0.1em] ${open ? "text-[#1a8a5d]" : "text-[var(--fg-faint)]"}`}
-            >
-              {open ? `Open · ${left(c.reply_until!, Date.now()).replace(" left", "")} left` : "Closed"}
-            </span>
-          </span>
-        )}
-      </button>
+      </div>
     </li>
   );
 }
@@ -478,6 +658,8 @@ function Thread({
   onOpened,
   onChanged,
   onFollow,
+  onDone,
+  onLater,
 }: {
   contactId: number;
   /** The inbox pulse: when it moves, the conversation is read again. */
@@ -491,10 +673,15 @@ function Thread({
   onOpened: (c: InboxContact) => void;
   onChanged: () => void;
   onFollow: (c: InboxContact) => Promise<void>;
+  onDone: (c: InboxContact) => Promise<void>;
+  onLater: (c: InboxContact) => Promise<void>;
 }) {
   const toast = useToast();
   const [viewing, setViewing] = useState<InboxMessage | null>(null);
   const [contact, setContact] = useState<InboxContact | null>(initial);
+  // Changes made in the rail (a new photo, a linked client) land through
+  // the list; take them in without waiting for the next pulse.
+  useEffect(() => setContact(initial), [initial]);
   const [messages, setMessages] = useState<InboxMessage[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const bottom = useRef<HTMLDivElement>(null);
@@ -531,6 +718,9 @@ function Thread({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [contactId, version]);
+
+  /** A header action moved the state; the header shows it at once. */
+  const refresh = () => admin.inboxThread(contactId).then((r) => setContact(r.contact));
 
   // Follow new messages down, unless the person has scrolled up to read.
   const focused = useRef(false);
@@ -603,7 +793,9 @@ function Thread({
         <ThreadHeader
           contact={contact}
           onBack={onBack}
-          onFollow={() => onFollow(contact).then(() => admin.inboxThread(contactId).then((r) => setContact(r.contact)))}
+          onFollow={() => onFollow(contact).then(refresh)}
+          onDone={() => onDone(contact).then(refresh)}
+          onLater={() => onLater(contact).then(refresh)}
           onLinked={(c) => {
             setContact(c);
             onChanged();
@@ -620,7 +812,7 @@ function Thread({
         className="min-h-0 flex-1 overflow-y-auto bg-[color-mix(in_oklab,var(--fg)_2.5%,var(--ground))] px-4 py-4"
       >
         {!messages ? (
-          <p className="text-center text-xs text-[var(--fg-faint)]">Loading…</p>
+          <ThreadSkeleton />
         ) : (
           <div className="mx-auto flex max-w-3xl flex-col gap-1.5">
             {rows.map(({ m, day }) => {
@@ -637,13 +829,13 @@ function Thread({
                     reactions={m.wamid ? (reactions.get(m.wamid) ?? []) : []}
                     onView={setViewing}
                   />
-                  {m.type !== "reaction" && (
+                  {m.type !== "reaction" && m.type !== "note" && (
                     <p className={`mt-1.5 flex gap-3 font-mono text-[0.56rem] uppercase tracking-[0.12em] opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 max-sm:opacity-100 ${m.direction === "out" ? "justify-end" : ""}`}>
                       <button type="button" onClick={() => makeTask(m)} className="text-[var(--link)] hover:underline">
                         Make a task
                       </button>
                       {contact && !contact.follow_up && (
-                        <button type="button" onClick={() => onFollow(contact).then(() => admin.inboxThread(contactId).then((r) => setContact(r.contact)))} className="text-[var(--link)] hover:underline">
+                        <button type="button" onClick={() => onFollow(contact).then(refresh)} className="text-[var(--link)] hover:underline">
                           ⚑ Follow up
                         </button>
                       )}
@@ -727,18 +919,8 @@ function MediaViewer({ message, onClose }: { message: InboxMessage | null; onClo
   );
 }
 
-function ThreadHeader({
-  contact,
-  onBack,
-  onLinked,
-  onFollow,
-}: {
-  contact: InboxContact;
-  onBack: () => void;
-  onLinked: (c: InboxContact) => void;
-  onFollow: () => void;
-}) {
-  const windowOpen = !!contact.reply_until && new Date(contact.reply_until).getTime() > Date.now();
+/** Link the number to a client, or change which one. Shared by the header (phone) and the rail. */
+function LinkClient({ contact, onLinked }: { contact: InboxContact; onLinked: (c: InboxContact) => void }) {
   const [linking, setLinking] = useState(false);
   const [clients, setClients] = useState<Client[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -764,83 +946,160 @@ function ThreadHeader({
     }
   }
 
-  return (
-    <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-[var(--hairline)] px-4 py-3">
-      <button
-        type="button"
-        onClick={onBack}
-        aria-label="Back to the list"
-        className="text-lg text-[var(--fg-dim)] hover:text-[var(--fg)] lg:hidden"
-      >
-        ←
-      </button>
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium">{who(contact)}</p>
-        <p className="truncate text-xs tabular-nums text-[var(--fg-faint)]">
-          +{contact.wa_id}
-          {contact.name && contact.name !== who(contact) ? ` · ${contact.name} on WhatsApp` : ""}
-        </p>
-      </div>
-      {!contact.is_self && (
-        <div className="hidden text-right sm:block">
-          <p className="font-mono text-[0.54rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">Reply window</p>
-          <p className={`mt-0.5 font-mono text-[0.66rem] uppercase ${windowOpen ? "text-[#1a8a5d]" : "text-[var(--fg-faint)]"}`}>
-            {windowOpen ? `Open · ${left(contact.reply_until!, Date.now())}` : "Closed"}
-          </p>
-        </div>
-      )}
-      {!contact.is_self && (
+  if (linking) {
+    return (
+      <div className="flex items-center gap-2">
+        <select
+          className="admin-input w-auto py-1.5 text-xs"
+          aria-label="Client"
+          disabled={busy || !clients}
+          defaultValue={contact.client?.id ?? ""}
+          onChange={(e) => link(e.target.value ? Number(e.target.value) : null)}
+        >
+          <option value="">{clients ? "Not a client" : "Loading…"}</option>
+          {clients?.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </select>
         <button
           type="button"
-          onClick={onFollow}
-          className={`rounded-[6px] border px-3 py-1.5 font-mono text-[0.62rem] uppercase tracking-[0.12em] ${
-            contact.follow_up
-              ? "border-[var(--color-signal)] bg-[var(--color-signal-wash)] text-[var(--color-signal-dim)]"
-              : "border-[var(--hairline)] hover:border-[var(--fg)]"
-          }`}
+          onClick={() => setLinking(false)}
+          className="text-xs text-[var(--fg-dim)] hover:text-[var(--fg)]"
         >
-          ⚑<span className="hidden sm:inline"> {contact.follow_up ? "Following up · clear" : "Follow up"}</span>
+          Cancel
         </button>
-      )}
-      {!contact.is_self &&
-        (linking ? (
-          <div className="flex items-center gap-2">
-            <select
-              className="admin-input w-auto py-1.5 text-xs"
-              aria-label="Client"
-              disabled={busy || !clients}
-              defaultValue={contact.client?.id ?? ""}
-              onChange={(e) => link(e.target.value ? Number(e.target.value) : null)}
-            >
-              <option value="">{clients ? "Not a client" : "Loading…"}</option>
-              {clients?.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
+      </div>
+    );
+  }
+
+  return contact.client ? (
+    <span className="flex items-center gap-3 text-xs">
+      <Link href={`/admin/clients/${contact.client.id}`} className="text-[var(--link)] hover:underline">
+        Open client ↗
+      </Link>
+      <button type="button" onClick={startLinking} className="text-[var(--fg-faint)] hover:text-[var(--fg)]">
+        Change
+      </button>
+    </span>
+  ) : (
+    <button type="button" onClick={startLinking} className="text-xs text-[var(--link)] hover:underline">
+      Link to a client
+    </button>
+  );
+}
+
+function ThreadHeader({
+  contact,
+  onBack,
+  onLinked,
+  onFollow,
+  onDone,
+  onLater,
+}: {
+  contact: InboxContact;
+  onBack: () => void;
+  onLinked: (c: InboxContact) => void;
+  onFollow: () => void;
+  onDone: () => void;
+  onLater: () => void;
+}) {
+  const windowOpen = !!contact.reply_until && new Date(contact.reply_until).getTime() > Date.now();
+  const later = snoozed(contact);
+
+  const action = (active: boolean) =>
+    `flex h-8 w-8 flex-none items-center justify-center rounded-[6px] border text-[0.8rem] ${
+      active
+        ? "border-[var(--color-signal)] bg-[var(--color-signal-wash)] text-[var(--color-signal-dim)]"
+        : "border-[var(--hairline)] text-[var(--fg-dim)] hover:border-[var(--fg)] hover:text-[var(--fg)]"
+    }`;
+
+  return (
+    <header className="border-b border-[var(--hairline)] px-3 py-2.5">
+      <div className="flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          onClick={onBack}
+          aria-label="Back to the list"
+          className="flex h-8 w-8 flex-none items-center justify-center rounded-[6px] border border-[var(--hairline)] text-sm text-[var(--fg-dim)] hover:border-[var(--fg)] hover:text-[var(--fg)] lg:hidden"
+        >
+          ←
+        </button>
+        <Avatar c={contact} />
+        <div className="min-w-0 flex-1">
+          <p className="flex items-center gap-2 text-sm font-medium">
+            <span className="truncate">{who(contact)}</span>
+            {contact.client && (
+              <span className="flex-none rounded-[4px] border border-[color-mix(in_oklab,var(--link)_35%,transparent)] px-1.5 py-px font-mono text-[0.54rem] uppercase tracking-[0.1em] text-[var(--link)]">
+                Client
+              </span>
+            )}
+          </p>
+          <p className="truncate text-xs tabular-nums text-[var(--fg-faint)]">
+            +{contact.wa_id}
+            {contact.name && contact.name !== who(contact) ? ` · ${contact.name} on WhatsApp` : ""}
+          </p>
+        </div>
+        {!contact.is_self && (
+          <span
+            className={`hidden flex-none rounded-full px-2.5 py-1 font-mono text-[0.58rem] uppercase tracking-[0.1em] tabular-nums sm:inline ${
+              contact.resolved
+                ? "bg-[var(--color-ink-wash)] text-[var(--fg-faint)]"
+                : later
+                  ? "bg-[var(--color-signal-wash)] text-[var(--color-signal-dim)]"
+                  : windowOpen
+                    ? "bg-[#1a8a5d]/10 text-[#1a8a5d]"
+                    : "bg-[var(--color-ink-wash)] text-[var(--fg-faint)]"
+            }`}
+          >
+            {contact.resolved
+              ? "Done"
+              : later
+                ? `Later · back ${shortTime(contact.later_until)}`
+                : windowOpen
+                  ? `Open · ${left(contact.reply_until!, Date.now())}`
+                  : "Window closed"}
+          </span>
+        )}
+        {!contact.is_self && (
+          <div className="flex flex-none items-center gap-1.5 max-sm:order-last max-sm:basis-full max-sm:justify-end">
             <button
               type="button"
-              onClick={() => setLinking(false)}
-              className="text-xs text-[var(--fg-dim)] hover:text-[var(--fg)]"
+              onClick={onFollow}
+              title={contact.follow_up ? "Following up · clear" : "Follow up"}
+              aria-label={contact.follow_up ? "Clear follow up" : "Follow up"}
+              className={action(!!contact.follow_up)}
             >
-              Cancel
+              ⚑
+            </button>
+            <button
+              type="button"
+              onClick={onLater}
+              title={later ? "Snoozed · back in the list now" : "Later · back tomorrow 9:00"}
+              aria-label={later ? "Back in the list now" : "Later"}
+              className={action(later)}
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+            </button>
+            <button
+              type="button"
+              onClick={onDone}
+              title={contact.resolved ? "Done · move back to the list" : "Done"}
+              aria-label={contact.resolved ? "Move back to the list" : "Done"}
+              className={action(!!contact.resolved)}
+            >
+              ✓
             </button>
           </div>
-        ) : contact.client ? (
-          <span className="flex items-center gap-3 text-xs">
-            <Link href={`/admin/clients/${contact.client.id}`} className="text-[var(--link)] hover:underline">
-              Open client ↗
-            </Link>
-            <button type="button" onClick={startLinking} className="text-[var(--fg-faint)] hover:text-[var(--fg)]">
-              Change
-            </button>
-          </span>
-        ) : (
-          <button type="button" onClick={startLinking} className="text-xs text-[var(--link)] hover:underline">
-            Link to a client
-          </button>
-        ))}
+        )}
+      </div>
+      {/* Linking lives in the rail on a wide screen; on a phone it is here. */}
+      {!contact.is_self && (
+        <div className="mt-2 lg:hidden">
+          <LinkClient contact={contact} onLinked={onLinked} />
+        </div>
+      )}
     </header>
   );
 }
@@ -865,6 +1124,68 @@ function Bubble({
 }) {
   const mine = m.direction === "out";
   const url = m.media?.available ? admin.inboxMedia(m.id) : null;
+
+  // An internal note is ours, but it never left the building: signal orange,
+  // and it says so, so nobody mistakes it for a sent message.
+  if (m.type === "note") {
+    return (
+      <div className="flex justify-end">
+        <div className="bub max-w-[85%] rounded-[6px] border border-[color-mix(in_oklab,var(--color-signal)_45%,transparent)] bg-[var(--color-signal-wash)] px-3 py-2 text-sm sm:max-w-[70%]">
+          <p className="mb-1 font-mono text-[0.56rem] uppercase tracking-[0.14em] text-[var(--color-signal-dim)]">
+            Internal note · you
+          </p>
+          <p dir="auto" className="whitespace-pre-wrap break-words">
+            <Formatted text={m.body ?? ""} />
+          </p>
+          <p className="mt-1 text-right text-[0.62rem] tabular-nums text-[var(--fg-faint)]">
+            {new Date(m.sent_at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })} · not sent to client
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  // A voice note wears its own pill, so it gets no bubble around it:
+  // the pill sits in the thread with just the time under it.
+  if (m.type === "audio") {
+    return (
+      <div className={`flex ${mine ? "justify-end" : "justify-start"}`}>
+        <div className="flex max-w-[85%] flex-col sm:max-w-[70%]">
+          {quoted && (
+            <p className="mb-1 border-l-2 border-[var(--link)] bg-[color-mix(in_oklab,var(--fg)_5%,transparent)] px-2 py-1 text-xs text-[var(--fg-dim)]">
+              {(quoted.body ?? TYPE_LABEL[quoted.type] ?? "").slice(0, 120)}
+            </p>
+          )}
+          <div className="relative self-start">
+            {url ? (
+              <VoicePlayer src={url} mine={mine} />
+            ) : (
+              <p className="text-xs text-[var(--fg-faint)]">{TYPE_LABEL.audio}</p>
+            )}
+            {reactions.length > 0 && (
+              <span className="absolute -bottom-2.5 left-2 rounded-full border border-[var(--hairline)] bg-[var(--panel)] px-1.5 text-xs">
+                {reactions.join("")}
+              </span>
+            )}
+          </div>
+          {m.body && (
+            <p dir="auto" className="mt-1 whitespace-pre-wrap break-words text-sm">
+              <Formatted text={m.body} />
+            </p>
+          )}
+          {m.error && <p className="mt-1 text-xs text-[var(--color-signal)]">{m.error}</p>}
+          <p
+            className={`mt-1 flex items-center gap-1.5 text-[0.62rem] tabular-nums text-[var(--fg-faint)] ${
+              mine ? "justify-end" : "justify-start"
+            }`}
+          >
+            {new Date(m.sent_at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}
+            {mine && <Ticks status={m.status} />}
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className={`flex ${mine ? "justify-end" : "justify-start"}`}>
@@ -904,7 +1225,7 @@ function Bubble({
           ))}
         {m.type === "audio" &&
           (url ? (
-            <audio controls preload="none" src={url} className="w-64 max-w-full" />
+            <VoicePlayer src={url} mine={mine} />
           ) : (
             <p className="text-xs text-[var(--fg-faint)]">{TYPE_LABEL.audio}</p>
           ))}
@@ -1026,6 +1347,7 @@ function Composer({
   onQuickChanged: () => void;
   onSent: (sent: InboxMessage[]) => void;
 }) {
+  const [mode, setMode] = useState<"reply" | "note">("reply");
   const [text, setText] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
@@ -1057,7 +1379,7 @@ function Composer({
   const open = !!contact.reply_until && new Date(contact.reply_until).getTime() > now;
 
   // Typing "/" shows the saved answers that match what follows it.
-  const slash = /^\/([a-z0-9_-]*)$/i.exec(text);
+  const slash = mode === "reply" ? /^\/([a-z0-9_-]*)$/i.exec(text) : null;
   const matches = slash ? quick.filter((r) => r.shortcut.startsWith(slash[1].toLowerCase())) : [];
 
   const isVoice = !!file && file.type.startsWith("audio/");
@@ -1101,16 +1423,6 @@ function Composer({
     recorder.current?.stop();
   }
 
-  if (!open) {
-    return (
-      <p className="border-t border-[var(--hairline)] px-4 py-3 text-xs text-[var(--fg-faint)]">
-        Free replies are allowed for 24 hours after they write, and they have not written in that time.
-        Until they do, WhatsApp only accepts an approved template — an invoice or logins from their client
-        page.
-      </p>
-    );
-  }
-
   async function send() {
     if (busy || (!text.trim() && !file)) return;
     setBusy(true);
@@ -1127,12 +1439,31 @@ function Composer({
     }
   }
 
+  async function addNote() {
+    if (busy || !text.trim()) return;
+    setBusy(true);
+    try {
+      const sent = await admin.inboxNote(contact.id, text.trim());
+      setText("");
+      onSent(sent);
+    } catch (e) {
+      toast.error(e, "The note was not saved.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const seg = (on: boolean) =>
+    `rounded-[5px] px-2.5 py-1 font-mono text-[0.58rem] uppercase tracking-[0.12em] ${
+      on ? "bg-[var(--fg)] text-[var(--ground)]" : "text-[var(--fg-faint)] hover:text-[var(--fg)]"
+    }`;
+
   return (
-    <div className="relative border-t border-[var(--hairline)] bg-[var(--panel)] px-4 py-3">
+    <div className="relative border-t border-[var(--hairline)] bg-[var(--panel)] px-3 py-2.5">
       {matches.length > 0 && (
-        <div className="absolute bottom-full left-4 mb-1 w-[min(26rem,calc(100%-2rem))] overflow-hidden rounded-[6px] border border-[var(--hairline)] bg-[var(--panel)]">
+        <div className="absolute bottom-full left-3 mb-1 w-[min(26rem,calc(100%-2rem))] overflow-hidden rounded-[6px] border border-[var(--hairline)] bg-[var(--panel)]">
           <p className="bg-[var(--color-ink-wash)] px-3 py-1.5 font-mono text-[0.56rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
-            Quick replies
+            Saved replies · ↑↓ choose · Enter inserts · Esc closes
           </p>
           {matches.map((r) => (
             <button
@@ -1148,113 +1479,157 @@ function Composer({
         </div>
       )}
 
-      {file && (
-        <div className="mb-2 flex flex-wrap items-center gap-3 text-xs">
-          {isVoice && voiceUrl ? (
-            <>
-              <span className="font-mono text-[0.58rem] uppercase tracking-[0.12em] text-[var(--fg-faint)]">Voice note</span>
-              <audio controls src={voiceUrl} className="h-8 w-60 max-w-full" />
-            </>
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <div className="flex gap-0.5 rounded-[6px] border border-[var(--hairline)] p-0.5" role="tablist" aria-label="Reply or note">
+          <button type="button" role="tab" aria-selected={mode === "reply"} onClick={() => setMode("reply")} className={seg(mode === "reply")}>
+            Reply
+          </button>
+          <button type="button" role="tab" aria-selected={mode === "note"} onClick={() => setMode("note")} className={seg(mode === "note")}>
+            Note
+          </button>
+        </div>
+        <span className="font-mono text-[0.56rem] uppercase tracking-[0.1em] tabular-nums text-[var(--fg-faint)]">
+          {mode === "note" ? (
+            <span className="text-[var(--color-signal-dim)]">Not sent to the client</span>
+          ) : open ? (
+            <span className="text-[#1a8a5d]">Reply window open · {left(contact.reply_until!, now)}</span>
           ) : (
-            <span className="truncate">{file.name}</span>
+            "Reply window closed"
           )}
-          <span className="text-[var(--fg-faint)]">{size(file.size)}</span>
-          <button type="button" onClick={() => attach(null)} className="text-[var(--fg-faint)] hover:text-[var(--color-signal)]">
-            {isVoice ? "Discard" : "Remove"}
-          </button>
-        </div>
-      )}
+        </span>
+      </div>
 
-      {rec ? (
-        <div className="flex items-center gap-3">
-          <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-[var(--color-signal)]" />
-          <span className="font-mono text-sm tabular-nums">{clock(rec.seconds)}</span>
-          <span className="text-xs text-[var(--fg-faint)]">Recording…</span>
-          <button
-            type="button"
-            onClick={() => stopRecording(false)}
-            className="ml-auto rounded-[6px] border border-[var(--hairline)] px-3 py-2 font-mono text-[0.66rem] uppercase tracking-[0.12em] hover:border-[var(--fg)]"
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            onClick={() => stopRecording(true)}
-            className="rounded-[6px] bg-[var(--fg)] px-4 py-2 font-mono text-[0.66rem] uppercase tracking-[0.12em] text-[var(--ground)]"
-          >
-            Stop
-          </button>
-        </div>
+      {mode === "reply" && !open ? (
+        <p className="py-1 text-xs text-[var(--fg-faint)]">
+          Free replies are allowed for 24 hours after they write, and they have not written in that time.
+          Until they do, WhatsApp only accepts an approved template — an invoice or logins from their client
+          page. A <button type="button" onClick={() => setMode("note")} className="text-[var(--link)] hover:underline">note</button> still works.
+        </p>
       ) : (
-        <div className="flex items-end gap-2">
-          <button
-            type="button"
-            onClick={() => picker.current?.click()}
-            aria-label="Attach a file"
-            className="shrink-0 rounded-[6px] border border-[var(--hairline)] px-2.5 py-2 text-sm hover:border-[var(--fg)]"
-          >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 11.5l-8.5 8.5a5 5 0 01-7-7L14 4.5a3.3 3.3 0 014.7 4.7L10 18a1.7 1.7 0 01-2.4-2.4l7.6-7.6"/></svg>
-          </button>
-          <button
-            type="button"
-            onClick={startRecording}
-            aria-label="Record a voice note"
-            title="Record a voice note"
-            className="shrink-0 rounded-[6px] border border-[var(--hairline)] px-2.5 py-2 text-sm hover:border-[var(--fg)]"
-          >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg>
-          </button>
-          <button
-            type="button"
-            onClick={() => setManaging(true)}
-            aria-label="Quick replies"
-            title="Quick replies: type / in the box"
-            className="shrink-0 rounded-[6px] border border-[var(--hairline)] px-3 py-2 font-mono text-sm hover:border-[var(--fg)]"
-          >
-            /
-          </button>
-          <input
-            ref={picker}
-            type="file"
-            hidden
-            accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx,.zip,.ogg,.opus,.mp3,.m4a,.aac,.amr,audio/*"
-            onChange={(e) => {
-              attach(e.target.files?.[0] ?? null);
-              e.target.value = "";
-            }}
-          />
-          <textarea
-            dir="auto"
-            rows={1}
-            maxLength={4096}
-            disabled={isVoice}
-            className="admin-input max-h-40 min-h-[2.4rem] flex-1 resize-y disabled:opacity-50"
-            placeholder={isVoice ? "A voice note goes without text" : "Write a reply, or type / for a saved answer"}
-            aria-label="Reply"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-                e.preventDefault();
-                if (matches.length === 1 && slash) setText(matches[0].body);
-                else send();
-              }
-            }}
-          />
-          <button
-            type="button"
-            onClick={send}
-            disabled={busy || (!text.trim() && !file)}
-            className="shrink-0 rounded-[6px] bg-[var(--fg)] px-4 py-2.5 font-mono text-[0.66rem] uppercase tracking-[0.12em] text-[var(--ground)] disabled:opacity-35"
-          >
-            {busy ? "Sending…" : "Send"}
-          </button>
-        </div>
+        <>
+          {file && mode === "reply" && (
+            <div className="mb-2 flex flex-wrap items-center gap-3 text-xs">
+              {isVoice && voiceUrl ? (
+                <>
+                  <span className="font-mono text-[0.58rem] uppercase tracking-[0.12em] text-[var(--fg-faint)]">Voice note</span>
+                  <VoicePlayer src={voiceUrl} mine />
+                </>
+              ) : (
+                <span className="truncate">{file.name}</span>
+              )}
+              <span className="text-[var(--fg-faint)]">{size(file.size)}</span>
+              <button type="button" onClick={() => attach(null)} className="text-[var(--fg-faint)] hover:text-[var(--color-signal)]">
+                {isVoice ? "Discard" : "Remove"}
+              </button>
+            </div>
+          )}
+
+          {rec && mode === "reply" ? (
+            <div className="flex items-center gap-3">
+              <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-[var(--color-signal)]" />
+              <span className="font-mono text-sm tabular-nums">{clock(rec.seconds)}</span>
+              <span className="text-xs text-[var(--fg-faint)]">Recording…</span>
+              <button
+                type="button"
+                onClick={() => stopRecording(false)}
+                className="ml-auto rounded-[6px] border border-[var(--hairline)] px-3 py-2 font-mono text-[0.66rem] uppercase tracking-[0.12em] hover:border-[var(--fg)]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => stopRecording(true)}
+                className="rounded-[6px] bg-[var(--fg)] px-4 py-2 font-mono text-[0.66rem] uppercase tracking-[0.12em] text-[var(--ground)]"
+              >
+                Stop
+              </button>
+            </div>
+          ) : (
+            <div className="flex items-end gap-2">
+              {mode === "reply" && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => picker.current?.click()}
+                    aria-label="Attach a file"
+                    title="Attach a file"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[6px] border border-[var(--hairline)] text-sm hover:border-[var(--fg)]"
+                  >
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setManaging(true)}
+                    aria-label="Saved replies"
+                    title="Saved replies: type / in the box"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[6px] border border-[var(--hairline)] font-mono text-sm hover:border-[var(--fg)]"
+                  >
+                    /
+                  </button>
+                  <input
+                    ref={picker}
+                    type="file"
+                    hidden
+                    accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx,.zip,.ogg,.opus,.mp3,.m4a,.aac,.amr,audio/*"
+                    onChange={(e) => {
+                      attach(e.target.files?.[0] ?? null);
+                      e.target.value = "";
+                    }}
+                  />
+                </>
+              )}
+              <textarea
+                dir="auto"
+                rows={1}
+                maxLength={4096}
+                disabled={isVoice}
+                className="admin-input max-h-40 min-h-[2.5rem] flex-1 resize-y text-base disabled:opacity-50 sm:text-[0.9rem]"
+                placeholder={
+                  mode === "note"
+                    ? "Write an internal note — it is never sent"
+                    : isVoice
+                      ? "A voice note goes without text"
+                      : "Write a reply, or type / for a saved answer"
+                }
+                aria-label={mode === "note" ? "Internal note" : "Reply"}
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                    e.preventDefault();
+                    if (mode === "note") addNote();
+                    else if (matches.length === 1 && slash) setText(matches[0].body);
+                    else send();
+                  }
+                }}
+              />
+              {mode === "reply" && !text.trim() && !file ? (
+                <button
+                  type="button"
+                  onClick={startRecording}
+                  aria-label="Record a voice note"
+                  title="Record a voice note"
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[6px] border border-[var(--hairline)] text-sm hover:border-[var(--fg)]"
+                >
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={mode === "note" ? addNote : send}
+                  disabled={busy || (!text.trim() && !file)}
+                  className="h-10 shrink-0 rounded-[6px] bg-[var(--fg)] px-4 font-mono text-[0.66rem] uppercase tracking-[0.12em] text-[var(--ground)] disabled:opacity-35"
+                >
+                  {busy ? (mode === "note" ? "Saving…" : "Sending…") : mode === "note" ? "Add note" : "Send"}
+                </button>
+              )}
+            </div>
+          )}
+          <p className="mt-1.5 font-mono text-[0.56rem] uppercase tracking-[0.1em] text-[var(--fg-faint)]">
+            {mode === "note" ? "Enter adds · only the team sees it" : "Enter sends · Shift+Enter new line · / saved replies"}
+          </p>
+        </>
       )}
-      <p className="mt-1.5 flex flex-wrap justify-between gap-2 font-mono text-[0.56rem] uppercase tracking-[0.1em] text-[var(--fg-faint)]">
-        <span>Enter sends · Shift+Enter new line</span>
-        <span className="text-[#1a8a5d]">Reply window open · {left(contact.reply_until!, now)}</span>
-      </p>
 
       <QuickReplyManager open={managing} onClose={() => setManaging(false)} items={quick} onChanged={onQuickChanged} />
     </div>
@@ -1344,5 +1719,219 @@ function QuickReplyManager({
         </div>
       </div>
     </Modal>
+  );
+}
+
+/** The right column: who this person is, and what is going on with them. */
+/** Upload the conversation's picture; WhatsApp shares no profile photo. */
+function AvatarUpload({ contact, onChanged }: { contact: InboxContact; onChanged: (c: InboxContact) => void }) {
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function upload(file: File | undefined) {
+    if (!file) return;
+    setBusy(true);
+    try {
+      onChanged(await admin.inboxAvatar(contact.id, file));
+    } finally {
+      setBusy(false);
+      if (inputRef.current) inputRef.current.value = "";
+    }
+  }
+
+  return (
+    <span className="flex items-center gap-2">
+      <Avatar c={contact} size="h-6 w-6" />
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        className="hidden"
+        aria-label="Conversation photo"
+        onChange={(e) => void upload(e.target.files?.[0])}
+      />
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => inputRef.current?.click()}
+        className="text-xs text-[var(--link)] hover:underline disabled:opacity-50"
+      >
+        {busy ? "Uploading…" : contact.avatar_url ? "Change photo" : "Add photo"}
+      </button>
+    </span>
+  );
+}
+
+function ClientRail({ contact, onLinked }: { contact: InboxContact | null; onLinked: (c: InboxContact) => void }) {
+  const [detail, setDetail] = useState<Client | null>(null);
+  const clientId = contact?.client?.id ?? null;
+
+  useEffect(() => {
+    setDetail(null);
+    if (!clientId) return;
+    let live = true;
+    admin.client(clientId).then(
+      (c) => live && setDetail(c),
+      () => {},
+    );
+    return () => {
+      live = false;
+    };
+  }, [clientId]);
+
+  const heading = "px-5 pb-1.5 pt-4 font-mono text-[0.58rem] uppercase tracking-[0.16em] text-[var(--fg-faint)]";
+  const label = "font-mono text-[0.62rem] uppercase tracking-[0.1em] text-[var(--fg-faint)]";
+
+  let openTasks: number | null = null;
+  let lastInvoice: string | null = null;
+  if (detail) {
+    openTasks = (detail.engagements ?? []).reduce(
+      (n, e) => n + (e.tasks ?? []).filter((t) => t.status !== "done").length,
+      0,
+    );
+    const invoices = (detail.documents ?? [])
+      .filter((d) => d.type === "invoice" && d.number)
+      .sort((a, b) => (b.issue_date ?? "").localeCompare(a.issue_date ?? ""));
+    lastInvoice = invoices[0]?.number ?? null;
+  }
+
+  return (
+    <aside className="hidden min-h-0 overflow-y-auto border-l border-[var(--hairline)] lg:block">
+      {!contact ? (
+        <p className="px-5 py-8 text-sm text-[var(--fg-faint)]">Open a conversation to see who it is.</p>
+      ) : contact.is_self ? (
+        <p className="px-5 py-8 text-sm text-[var(--fg-faint)]">The agency&apos;s own number. Reminders land here.</p>
+      ) : (
+        <>
+          <p className={heading}>Client</p>
+          <div className="grid gap-2 px-5 pb-4 text-sm">
+            <div className="flex items-baseline justify-between gap-3">
+              <span className={label}>Linked to</span>
+              {contact.client ? (
+                <Link href={`/admin/clients/${contact.client.id}`} className="text-right font-medium text-[var(--link)] hover:underline">
+                  {contact.client.name}
+                </Link>
+              ) : (
+                <span className="text-[var(--fg-faint)]">Not linked</span>
+              )}
+            </div>
+            <div className="flex items-baseline justify-between gap-3">
+              <span className={label}>Phone</span>
+              <span className="tabular-nums">+{contact.wa_id}</span>
+            </div>
+            {contact.name && (
+              <div className="flex items-baseline justify-between gap-3">
+                <span className={label}>On WhatsApp</span>
+                <span className="truncate text-right">{contact.name}</span>
+              </div>
+            )}
+            <div className="flex items-center justify-between gap-3">
+              <span className={label}>Photo</span>
+              <AvatarUpload contact={contact} onChanged={onLinked} />
+            </div>
+            <div className="pt-1">
+              <LinkClient contact={contact} onLinked={onLinked} />
+            </div>
+          </div>
+
+          {contact.client && (
+            <>
+              <p className={`${heading} border-t border-[var(--hairline)]`}>Context</p>
+              <div className="grid gap-2 px-5 pb-4 text-sm">
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className={label}>Open tasks</span>
+                  <span className="tabular-nums">{openTasks ?? "…"}</span>
+                </div>
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className={label}>Last invoice</span>
+                  <span className="tabular-nums">{lastInvoice ?? "—"}</span>
+                </div>
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className={label}>Site</span>
+                  {detail?.website ? (
+                    <a
+                      href={`https://${detail.website.replace(/^https?:\/\//, "")}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="truncate text-[var(--link)] hover:underline"
+                    >
+                      {detail.website.replace(/^https?:\/\//, "")} ↗
+                    </a>
+                  ) : (
+                    <span className="text-[var(--fg-faint)]">{detail ? "—" : "…"}</span>
+                  )}
+                </div>
+              </div>
+
+              <p className={`${heading} border-t border-[var(--hairline)]`}>Notes</p>
+              <p className="px-5 pb-5 text-sm text-[var(--fg-dim)]">
+                {detail ? detail.notes?.trim() || "No notes yet." : "…"}
+              </p>
+            </>
+          )}
+        </>
+      )}
+    </aside>
+  );
+}
+
+/* Loading: the shape of the page, not a spinner. */
+function InboxSkeleton() {
+  return (
+    <div className="-mx-4 -my-8 flex h-[calc(100dvh-3.5rem)] min-h-[30rem] flex-col md:-mx-8 md:-my-10 md:h-dvh lg:-mx-12" aria-busy="true">
+      <div className="grid min-h-0 flex-1 border-b border-[var(--hairline)] bg-[var(--panel)] lg:grid-cols-[20rem_minmax(0,1fr)_17rem]">
+        <aside className="flex min-h-0 flex-col border-[var(--hairline)] lg:border-r">
+          <div className="px-4 pt-3.5">
+            <Block className="h-4 w-16" />
+          </div>
+          <div className="px-3 pt-2.5">
+            <Block className="h-8 w-full" />
+          </div>
+          <div className="flex gap-1.5 px-3 pb-2.5 pt-2">
+            {["w-12", "w-16", "w-20", "w-14", "w-20", "w-12", "w-12"].map((w, i) => (
+              <Block key={i} className={`h-6 shrink-0 ${w}`} />
+            ))}
+          </div>
+          <div className="min-h-0 flex-1 border-t border-[var(--hairline)]">
+            {[0, 1, 2, 3, 4, 5].map((i) => (
+              <div key={i} className="flex items-start gap-2.5 border-b border-[var(--hairline)] px-3.5 py-3">
+                <Block className="h-9 w-9 flex-none" />
+                <div className="min-w-0 flex-1">
+                  <Block className="h-3 w-2/5" />
+                  <Block className="mt-2 h-2.5 w-4/5" />
+                  <Block className="mt-2 h-2 w-1/4" />
+                </div>
+              </div>
+            ))}
+          </div>
+        </aside>
+        <section className="hidden min-h-0 flex-col lg:flex">
+          <div className="border-b border-[var(--hairline)] px-3 py-2.5">
+            <Block className="h-9 w-64" />
+          </div>
+          <ThreadSkeleton />
+        </section>
+        <aside className="hidden border-l border-[var(--hairline)] lg:block">
+          <div className="px-5 pt-4">
+            <Block className="h-2.5 w-16" />
+            <Block className="mt-4 h-3 w-full" />
+            <Block className="mt-3 h-3 w-full" />
+            <Block className="mt-3 h-3 w-2/3" />
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+function ThreadSkeleton() {
+  return (
+    <div className="mx-auto flex max-w-3xl flex-col gap-3 px-4 py-4" aria-busy="true">
+      <Block className="h-10 w-3/5 rounded-[6px]" />
+      <Block className="h-10 w-2/5 self-end rounded-[6px]" />
+      <Block className="h-16 w-1/2 rounded-[6px]" />
+      <Block className="h-10 w-1/3 self-end rounded-[6px]" />
+      <Block className="h-10 w-2/5 rounded-[6px]" />
+    </div>
   );
 }

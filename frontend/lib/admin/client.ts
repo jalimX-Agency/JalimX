@@ -610,12 +610,20 @@ export type InboxContact = {
   wa_id: string;
   /** The name they set on WhatsApp. */
   name: string | null;
+  /** A picture uploaded in the dashboard; WhatsApp's API shares none. */
+  avatar_url: string | null;
   client: { id: number; name: string } | null;
   /** The agency's own number, where reminders go. */
   is_self: boolean;
   unread: number;
   /** When it was flagged to answer later; null when it is not. */
   follow_up: string | null;
+  /** Marked done; a new message from them clears it again. */
+  resolved: string | null;
+  /** Hidden until this time; null when it shows normally. */
+  later_until: string | null;
+  /** Pinned conversations stay on top of the list. */
+  pinned: boolean;
   last_message_at: string | null;
   /** Until when a free reply is allowed; null when the 24 hours are over. */
   reply_until: string | null;
@@ -1327,6 +1335,40 @@ export const admin = {
 
   inboxSearch: (q: string) =>
     request<{ data: InboxHit[] }>(`/api/v1/admin/inbox/search?q=${encodeURIComponent(q)}`).then((r) => r.data),
+
+  inboxDone: (contactId: number, on: boolean) =>
+    request<{ data: InboxContact }>(`/api/v1/admin/inbox/${contactId}/done`, {
+      method: "PUT",
+      body: JSON.stringify({ on }),
+    }).then((r) => r.data),
+
+  inboxLater: (contactId: number, until: string | null) =>
+    request<{ data: InboxContact }>(`/api/v1/admin/inbox/${contactId}/later`, {
+      method: "PUT",
+      body: JSON.stringify({ until }),
+    }).then((r) => r.data),
+
+  inboxPin: (contactId: number, on: boolean) =>
+    request<{ data: InboxContact }>(`/api/v1/admin/inbox/${contactId}/pin`, {
+      method: "PUT",
+      body: JSON.stringify({ on }),
+    }).then((r) => r.data),
+
+  inboxNote: (contactId: number, text: string) =>
+    request<{ data: InboxMessage[] }>(`/api/v1/admin/inbox/${contactId}/note`, {
+      method: "POST",
+      body: JSON.stringify({ text }),
+    }).then((r) => r.data),
+
+  /** The conversation's picture: WhatsApp's API shares none, so we upload. */
+  inboxAvatar: (contactId: number, photo: File) => {
+    const body = new FormData();
+    body.append("photo", photo);
+    return request<{ data: InboxContact }>(`/api/v1/admin/inbox/${contactId}/avatar`, {
+      method: "POST",
+      body,
+    }).then((r) => r.data);
+  },
 
   inboxFollowUp: (contactId: number, on: boolean) =>
     request<{ data: InboxContact }>(`/api/v1/admin/inbox/${contactId}/follow-up`, {

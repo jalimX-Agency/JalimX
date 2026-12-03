@@ -1,8 +1,13 @@
 // Mock of the Laravel API, just enough to run the admin UI for screenshots.
 // Serves session-cookie auth like Sanctum: /sanctum/csrf-cookie, /login, /logout.
 import http from "node:http";
+import { readFileSync } from "node:fs";
 
 const PORT = 8000;
+// A short synthetic voice note, so the demo player draws a real wave.
+const demoVoice = readFileSync(new URL("./mock-voice.ogg", import.meta.url));
+// Conversation photos uploaded through the demo UI, kept in memory.
+const demoAvatars = new Map();
 const today0 = () => new Date().toISOString().slice(0, 10);
 
 const user = {
@@ -10,7 +15,7 @@ const user = {
   name: "Mohamed Jalim",
   email: "jalimxagency@gmail.com",
   roles: ["owner"],
-  permissions: ["money.view", "logins.view", "logins.manage", "logins.reveal", "leads.view", "inbox.view", "ai.use"],
+  permissions: ["money.view", "logins.view", "logins.manage", "logins.reveal", "leads.view", "inbox.view", "inbox.reply", "clients.view", "clients.manage", "tasks.view", "tasks.manage", "ai.use"],
 };
 
 const overview = {
@@ -135,16 +140,19 @@ const leadsPage = {
 // Demo data: the WhatsApp inbox. Today is 2026-12-03 in the shots.
 const demoInboxContacts = [
   { id: 1, wa_id: "212661234567", name: "Yasmine El Fassi", client: { id: 1, name: "Riad Dar Zellige" }, is_self: false,
-    unread: 2, follow_up: null, last_message_at: "2026-12-03T16:51:00Z", reply_until: "2026-12-04T16:50:00Z",
-    last: { direction: "in", type: "audio", body: null, status: "received" } },
+    unread: 2, follow_up: null, resolved: null, later_until: null, pinned: true, last_message_at: "2026-12-03T16:51:00Z", reply_until: "2026-12-04T16:50:00Z",
+    avatar_url: "http://localhost:8000/whatsapp/avatar/1", last: { direction: "in", type: "audio", body: null, status: "received" } },
   { id: 2, wa_id: "212655987654", name: "Omar Bennis", client: { id: 2, name: "Atlas Trek Co." }, is_self: false,
-    unread: 0, follow_up: "2026-12-03T13:10:00Z", last_message_at: "2026-12-03T13:05:00Z", reply_until: "2026-12-04T11:40:00Z",
-    last: { direction: "out", type: "text", body: "Perfect, I will send the first draft on Monday.", status: "read" } },
+    unread: 0, follow_up: "2026-12-03T13:10:00Z", resolved: null, later_until: null, pinned: false, last_message_at: "2026-12-03T13:05:00Z", reply_until: "2026-12-04T11:40:00Z",
+    avatar_url: "http://localhost:8000/whatsapp/avatar/2", last: { direction: "out", type: "text", body: "Perfect, I will send the first draft on Monday.", status: "read" } },
+  { id: 5, wa_id: "212699112233", name: "Rachid", client: { id: 4, name: "Studio Kif" }, is_self: false,
+    unread: 0, follow_up: null, resolved: "2026-12-02T18:00:00Z", later_until: null, pinned: false, last_message_at: "2026-12-02T17:40:00Z", reply_until: null,
+    last: { direction: "out", type: "text", body: "Glad it works. Write me anytime.", status: "read" } },
   { id: 3, wa_id: "212670889900", name: "Nadia", client: null, is_self: false,
-    unread: 0, follow_up: null, last_message_at: "2026-11-30T10:20:00Z", reply_until: null,
+    unread: 0, follow_up: null, resolved: null, later_until: null, pinned: false, last_message_at: "2026-11-30T10:20:00Z", reply_until: null,
     last: { direction: "in", type: "text", body: "Salam, how much for a small site for my bakery?", status: "received" } },
   { id: 4, wa_id: "212600000000", name: null, client: null, is_self: true,
-    unread: 0, follow_up: null, last_message_at: "2026-12-03T07:00:00Z", reply_until: null,
+    unread: 0, follow_up: null, resolved: null, later_until: null, pinned: false, last_message_at: "2026-12-03T07:00:00Z", reply_until: null,
     last: { direction: "out", type: "text", body: "Reminder: Send the FAC-2026-041 reminder to Oasis Travel", status: "read" } },
 ];
 const demoQuick = [
@@ -157,6 +165,7 @@ const demoThreads = {
     { id: 101, wamid: "wam1", direction: "in", type: "text", body: "Salam Mohamed, did the contact page go live? The riad season starts soon.", media: null, extra: null, status: "received", error: null, context_wamid: null, source: null, document_id: null, sent_at: "2026-12-03T15:20:00Z" },
     { id: 102, wamid: "wam2", direction: "out", type: "text", body: "Salam Yasmine, yes it is live since this morning. I am sending you the link in a moment.", media: null, extra: null, status: "read", error: null, context_wamid: null, source: "reply", document_id: null, sent_at: "2026-12-03T15:35:00Z" },
     { id: 103, wamid: "wam3", direction: "in", type: "audio", body: null, media: { available: true, mime: "audio/ogg", name: null, size: 184320 }, extra: null, status: "received", error: null, context_wamid: null, source: null, document_id: null, sent_at: "2026-12-03T16:50:00Z" },
+    { id: 105, wamid: null, direction: "out", type: "note", body: "She prefers the patio photos on the first page.", media: null, extra: null, status: "internal", error: null, context_wamid: null, source: "note", document_id: null, sent_at: "2026-12-03T16:35:00Z" },
     { id: 104, wamid: "wam4", direction: "in", type: "text", body: "Also the booking form still shows the old prices, can you check?", media: null, extra: null, status: "received", error: null, context_wamid: "wam2", source: null, document_id: null, sent_at: "2026-12-03T16:51:00Z" },
   ],
   2: [
@@ -168,13 +177,17 @@ const demoThreads = {
   3: [
     { id: 301, wamid: "wam9", direction: "in", type: "text", body: "Salam, how much for a small site for my bakery?", media: null, extra: null, status: "received", error: null, context_wamid: null, source: null, document_id: null, sent_at: "2026-11-30T10:20:00Z" },
   ],
+  5: [
+    { id: 501, wamid: "wam20", direction: "in", type: "text", body: "The login works now, thank you!", media: null, extra: null, status: "received", error: null, context_wamid: null, source: null, document_id: null, sent_at: "2026-12-02T17:35:00Z" },
+    { id: 502, wamid: "wam21", direction: "out", type: "text", body: "Glad it works. Write me anytime.", media: null, extra: null, status: "read", error: null, context_wamid: null, source: "reply", document_id: null, sent_at: "2026-12-02T17:40:00Z" },
+  ],
   4: [
     { id: 401, wamid: "wam10", direction: "out", type: "text", body: "Reminder: Send the FAC-2026-041 reminder to Oasis Travel", media: null, extra: null, status: "read", error: null, context_wamid: null, source: "reminder", document_id: null, sent_at: "2026-12-03T07:00:00Z" },
   ],
 };
 
 const clients = [
-  { id: 1, name: "Riad Dar Zellige", legal_name: "Dar Zellige SARL", ice: "002345678000091", contact_name: "Yasmine El Fassi", email: "yasmine@darzellige.ma", phone: "+212 6 61 23 45 67", website: "darzellige.ma", address: "14 Derb Jdid, Medina", city: "Marrakech", country: "MA", currency: "MAD", notes: null, lead_id: null, engagements_count: 3, created_at: "2026-01-12T09:00:00Z" },
+  { id: 1, name: "Riad Dar Zellige", legal_name: "Dar Zellige SARL", ice: "002345678000091", contact_name: "Yasmine El Fassi", email: "yasmine@darzellige.ma", phone: "+212 6 61 23 45 67", website: "darzellige.ma", address: "14 Derb Jdid, Medina", city: "Marrakech", country: "MA", currency: "MAD", notes: "Prefers WhatsApp over calls. Answers fast in the evening.", lead_id: null, engagements_count: 3, created_at: "2026-01-12T09:00:00Z" },
   { id: 2, name: "Atlas Trek Co.", legal_name: null, ice: null, contact_name: "Omar Bennis", email: "omar@atlastrek.co", phone: "+212 6 55 98 76 54", website: null, address: null, city: "Imlil", country: "MA", currency: "MAD", notes: null, lead_id: null, engagements_count: 1, created_at: "2026-03-04T10:00:00Z" },
   { id: 3, name: "Cafe Noman", legal_name: "Noman SARL AU", ice: "003120987000045", contact_name: null, email: "hello@cafenoman.com", phone: null, website: "cafenoman.com", address: "7 Rue de la Liberte", city: "Casablanca", country: "MA", currency: "MAD", notes: null, lead_id: null, engagements_count: 2, created_at: "2026-04-18T14:00:00Z" },
   { id: 4, name: "Studio Kif", legal_name: null, ice: "000987123000067", contact_name: "Sara Kabbaj", email: "sara@studiokif.ma", phone: "+212 6 62 11 22 33", website: null, address: null, city: "Rabat", country: "MA", currency: "MAD", notes: null, lead_id: null, engagements_count: 0, created_at: "2026-06-30T11:00:00Z" },
@@ -350,6 +363,27 @@ http.createServer(async (req, res) => {
     return res.end();
   }
 
+  if (path.match(/^\/whatsapp\/media\/\d+$/)) {
+    res.writeHead(200, {
+      "Content-Type": "audio/ogg",
+      "Access-Control-Allow-Origin": "http://localhost:3200",
+      "Access-Control-Allow-Credentials": "true",
+    });
+    return res.end(demoVoice);
+  }
+  const avatarGet = path.match(/^\/whatsapp\/avatar\/(\d+)$/);
+  if (avatarGet) {
+    const id = avatarGet[1];
+    const uploaded = demoAvatars.get(id);
+    const file = id === "1" ? "mock-avatar-riad.png" : id === "2" ? "mock-avatar-atlas.png" : null;
+    if (!uploaded && !file) return json(res, 404, { message: "Not found" });
+    res.writeHead(200, {
+      "Content-Type": uploaded ? uploaded.mime : "image/png",
+      "Access-Control-Allow-Origin": "http://localhost:3200",
+      "Access-Control-Allow-Credentials": "true",
+    });
+    return res.end(uploaded ? uploaded.bytes : readFileSync(new URL(file, import.meta.url)));
+  }
   if (path === "/sanctum/csrf-cookie") {
     res.writeHead(204, {
       "Set-Cookie": "XSRF-TOKEN=mock-token; Path=/; SameSite=Lax",
@@ -473,6 +507,29 @@ http.createServer(async (req, res) => {
     c.follow_up = JSON.parse(body || "{}").on ? new Date().toISOString() : null;
     return json(res, 200, { data: c });
   }
+  const inboxDone = path.match(/^\/api\/v1\/admin\/inbox\/(\d+)\/(done|later|pin)$/);
+  if (inboxDone && req.method === "PUT") {
+    let body = ""; for await (const chunk of req) body += chunk;
+    const c = demoInboxContacts.find((x) => x.id === Number(inboxDone[1]));
+    if (!c) return json(res, 404, { message: "Not found" });
+    const input = JSON.parse(body || "{}");
+    if (inboxDone[2] === "done") c.resolved = input.on ? new Date().toISOString() : null;
+    if (inboxDone[2] === "later") c.later_until = input.until ?? null;
+    if (inboxDone[2] === "pin") c.pinned = !!input.on;
+    return json(res, 200, { data: c });
+  }
+  const inboxNote = path.match(/^\/api\/v1\/admin\/inbox\/(\d+)\/note$/);
+  if (inboxNote && req.method === "POST") {
+    let body = ""; for await (const chunk of req) body += chunk;
+    const input = JSON.parse(body || "{}");
+    const msg = { id: Date.now(), wamid: null, direction: "out", type: "note", body: String(input.text ?? ""), media: null, extra: null,
+      status: "internal", error: null, context_wamid: null, source: "note", document_id: null, sent_at: new Date().toISOString() };
+    const id = Number(inboxNote[1]);
+    demoThreads[id] = [...(demoThreads[id] ?? []), msg];
+    const cc = demoInboxContacts.find((x) => x.id === id);
+    if (cc) { cc.last = { direction: "out", type: "note", body: msg.body, status: "internal" }; cc.last_message_at = msg.sent_at; }
+    return json(res, 201, { data: [msg] });
+  }
   const inboxOne = path.match(/^\/api\/v1\/admin\/inbox\/(\d+)$/);
   if (inboxOne && req.method === "GET") {
     const c = demoInboxContacts.find((x) => x.id === Number(inboxOne[1]));
@@ -494,6 +551,25 @@ http.createServer(async (req, res) => {
     const id = Number(inboxReply[1]);
     demoThreads[id] = [...(demoThreads[id] ?? []), msg];
     return json(res, 200, { data: [msg] });
+  }
+  const inboxAvatar = path.match(/^\/api\/v1\/admin\/inbox\/(\d+)\/avatar$/);
+  if (inboxAvatar && req.method === "POST") {
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    const body = Buffer.concat(chunks);
+    const c = demoInboxContacts.find((x) => x.id === Number(inboxAvatar[1]));
+    if (!c) return json(res, 404, { message: "Not found" });
+    const mimeMatch = body.toString("latin1", 0, 800).match(/name="photo"[^\r\n]*\r\nContent-Type: ([^\r\n]*)/);
+    const mime = mimeMatch ? mimeMatch[1].trim() : "image/png";
+    // Slice the file bytes out of the multipart envelope: the photo part
+    // starts after its headers and ends right before the closing boundary.
+    const photoAt = body.indexOf('name="photo"');
+    const headEnd = body.indexOf("\r\n\r\n", photoAt);
+    const closeAt = body.lastIndexOf("\r\n--");
+    const bytes = body.subarray(headEnd + 4, closeAt);
+    demoAvatars.set(String(c.id), { bytes, mime });
+    c.avatar_url = `http://localhost:8000/whatsapp/avatar/${c.id}?v=${Date.now()}`;
+    return json(res, 200, { data: c });
   }
   const inboxLink = path.match(/^\/api\/v1\/admin\/inbox\/(\d+)\/client$/);
   if (inboxLink && req.method === "POST") {
