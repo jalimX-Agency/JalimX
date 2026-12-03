@@ -1,10 +1,11 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 
 import { useAdminUser } from "@/app/admin/(panel)/layout";
 import { useConfirm } from "@/components/admin/confirm";
 import { Field } from "@/components/admin/fields";
+import { Modal } from "@/components/admin/modal";
 import { useToast } from "@/components/admin/toast";
 import {
   admin,
@@ -27,10 +28,17 @@ import {
  * the row says that one exists, and asks for it only when you press Show.
  * That keeps every password on the page out of the response, the browser
  * cache and anything watching the network, to draw a row of dots.
+ *
+ * A login opens as a dialog, never as an expanding row: the list stays the
+ * list. Handing logins over is its own dialog too, started from "Send to
+ * client" — there is nothing to tick in the everyday view.
  */
-type WorkFilter = "all" | "none" | number;
-type SecretFilter = "all" | "with" | "without";
-type SortOrder = "name" | "recent" | "oldest";
+const ACT =
+  "rounded-md border border-[var(--hairline)] bg-[var(--panel)] px-3.5 py-2 font-mono text-[0.66rem] uppercase tracking-[0.12em] transition-colors hover:border-[var(--fg)] disabled:opacity-40";
+const ACT_PRIMARY =
+  "rounded-md border border-[var(--fg)] bg-[var(--fg)] px-3.5 py-2 font-mono text-[0.66rem] uppercase tracking-[0.12em] text-[var(--ground)] transition-colors disabled:opacity-40";
+
+type Channel = "pdf" | "email" | "whatsapp";
 
 export function Logins({ client, signalNew }: { client: Client; signalNew?: number }) {
   const user = useAdminUser();
@@ -38,7 +46,8 @@ export function Logins({ client, signalNew }: { client: Client; signalNew?: numb
   const mayManage = can(user, "logins.manage");
   const [rows, setRows] = useState<Credential[]>(client.credentials ?? []);
   const [open, setOpen] = useState<number | "new" | null>(null);
-  const [selected, setSelected] = useState<Set<number>>(new Set());
+  const [sendOpen, setSendOpen] = useState(false);
+  const toast = useToast();
 
   /* The page's "+ Login" quick action bumps this after switching tabs. */
   const [seenSignal, setSeenSignal] = useState(0);
@@ -46,230 +55,88 @@ export function Logins({ client, signalNew }: { client: Client; signalNew?: numb
     setSeenSignal(signalNew);
     setOpen("new");
   }
-  const [protect, setProtect] = useState(true);
-  const [emailing, setEmailing] = useState(false);
-  const [to, setTo] = useState(client.email ?? "");
-  const [whatsapping, setWhatsapping] = useState(false);
-  const [phone, setPhone] = useState(client.phone ?? "");
-  const [note, setNote] = useState("");
-  const [busy, setBusy] = useState(false);
-  const toast = useToast();
-  const [handed, setHanded] = useState<{
-    password: string | null;
-    sentTo?: string;
-    via?: "email" | "whatsapp";
-  } | null>(null);
-  const ask = useConfirm();
 
   const works = useMemo(() => client.engagements ?? [], [client.engagements]);
-  const ids = rows.filter((r) => selected.has(r.id)).map((r) => r.id);
+  const workTitle = (id: number | null) => works.find((w) => w.id === id)?.title ?? null;
 
   /*
-   * Filters, for the client with thirty logins across four jobs. Applied in
-   * the browser: the list is already here (without secrets), so a search is
-   * instant and costs no request.
+   * Search, behind the ⌕ in the header: for the client with thirty logins.
+   * Applied in the browser — the list is already here (without secrets), so
+   * a search is instant and costs no request.
    */
+  const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState("");
-  const [workFilter, setWorkFilter] = useState<WorkFilter>("all");
-  const [secretFilter, setSecretFilter] = useState<SecretFilter>("all");
-  const [sort, setSort] = useState<SortOrder>("name");
-  const filtering = query.trim() !== "" || workFilter !== "all" || secretFilter !== "all";
+  const [workFilter, setWorkFilter] = useState<"all" | number>("all");
+  const searchRef = useRef<HTMLInputElement>(null);
 
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    const titleOf = (id: number | null) => works.find((w) => w.id === id)?.title ?? "";
-    const time = (r: Credential) => (r.updated_at ? Date.parse(r.updated_at) : 0);
-
     return rows
       .filter((r) => {
-        if (workFilter === "none" && r.engagement_id !== null) return false;
-        if (typeof workFilter === "number" && r.engagement_id !== workFilter) return false;
-        if (secretFilter === "with" && !r.has_secret) return false;
-        if (secretFilter === "without" && r.has_secret) return false;
+        if (workFilter !== "all" && r.engagement_id !== workFilter) return false;
         if (!needle) return true;
-        return [r.label, r.url ?? "", r.username ?? "", titleOf(r.engagement_id)].some((field) =>
-          field.toLowerCase().includes(needle),
+        return [r.label, r.url ?? "", r.username ?? "", workTitle(r.engagement_id) ?? ""].some(
+          (field) => field.toLowerCase().includes(needle),
         );
       })
-      .sort((a, b) =>
-        sort === "recent"
-          ? time(b) - time(a)
-          : sort === "oldest"
-            ? time(a) - time(b)
-            : a.label.localeCompare(b.label),
-      );
-  }, [rows, works, query, workFilter, secretFilter, sort]);
+      .sort((a, b) => a.label.localeCompare(b.label));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows, works, query, workFilter]);
 
-  const clearFilters = () => {
+  const clearSearch = () => {
     setQuery("");
     setWorkFilter("all");
-    setSecretFilter("all");
   };
 
-  // "Select all" means the rows on screen. A selection a filter now hides is
-  // still sent, so the header says how many of those there are.
-  const all = visible.length > 0 && visible.every((r) => selected.has(r.id));
-  const hiddenSelected = ids.filter((id) => !visible.some((r) => r.id === id)).length;
-
-  const toggle = (id: number) =>
-    setSelected((s) => {
-      const next = new Set(s);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-
-  /** Decoded in the browser and saved; the PDF never sits behind a URL. */
-  async function downloadSheet() {
-    setBusy(true);
-    setHanded(null);
-    try {
-      const sheet = await admin.credentialSheet(client.id, ids, protect);
-      const bytes = Uint8Array.from(atob(sheet.pdf), (c) => c.charCodeAt(0));
-      const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = sheet.filename;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 10_000);
-      if (sheet.password) setHanded({ password: sheet.password });
-      toast.success(
-        "The PDF is downloading.",
-        sheet.password ? "Its password is shown below, once." : "It has no password.",
-      );
-    } catch (e) {
-      toast.error(e, "Could not make the PDF.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function emailSheet() {
-    const recipient = to.trim() || client.email || "";
-    const count = `${ids.length} ${ids.length === 1 ? "login" : "logins"}`;
-    if (
-      !(await ask({
-        title: `Email ${count} to ${recipient}?`,
-        body: protect
-          ? [
-              "They go as a password-protected PDF.",
-              "The password is not in the email. You will see it here, to send by phone or WhatsApp.",
-            ]
-          : [
-              "They go as a PDF with no password: anyone who gets the email can read them.",
-              "Tick “Protect with a password” first if that is not what you want.",
-            ],
-        confirmLabel: "Send",
-      }))
-    ) {
-      return;
-    }
-    setBusy(true);
-    setHanded(null);
-    try {
-      const sent = await admin.sendCredentials(
-        client.id,
-        ids,
-        to.trim() || null,
-        note.trim() || null,
-        protect,
-      );
-      if (sent.password) setHanded({ password: sent.password, sentTo: sent.sent_to, via: "email" });
-      toast.success(
-        `Emailed to ${sent.sent_to}.`,
-        sent.password ? "Now give them the password shown below, by phone or WhatsApp." : "Sent without a password.",
-      );
-      setEmailing(false);
-      setNote("");
-    } catch (e) {
-      toast.error(e, "Could not send it.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function whatsappSheet() {
-    const number = phone.trim();
-    const count = `${ids.length} ${ids.length === 1 ? "login" : "logins"}`;
-    if (
-      !number ||
-      !(await ask({
-        title: `Send ${count} on WhatsApp to ${number}?`,
-        body: protect
-          ? [
-              "They go as a password-protected PDF.",
-              "The password is not in the message. You will see it here — give it by phone or SMS, not in the same WhatsApp chat.",
-            ]
-          : [
-              "They go as a PDF with no password: anyone who sees the chat can read them.",
-              "Tick “Protect with a password” first if that is not what you want.",
-            ],
-        confirmLabel: "Send",
-      }))
-    ) {
-      return;
-    }
-    setBusy(true);
-    setHanded(null);
-    try {
-      const sent = await admin.sendCredentialsWhatsApp(client.id, ids, protect, number);
-      if (sent.password) setHanded({ password: sent.password, sentTo: `+${sent.sent_to}`, via: "whatsapp" });
-      toast.success(
-        `Sent on WhatsApp to +${sent.sent_to}.`,
-        sent.password ? "Now give them the password shown below, by phone or SMS." : "Sent without a password.",
-      );
-      setWhatsapping(false);
-    } catch (e) {
-      toast.error(e, "Could not send it.");
-    } finally {
-      setBusy(false);
-    }
-  }
+  const openedRow = typeof open === "number" ? (rows.find((r) => r.id === open) ?? null) : null;
 
   return (
     // Passwords and usernames: the writing assistant stays out of here.
     <section data-ai="off" className="border border-[var(--hairline)] bg-[var(--panel)]">
       <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[var(--hairline)] px-5 py-3.5">
-        <div className="flex items-center gap-3">
-          {rows.length > 0 && mayReveal && (
-            <input
-              type="checkbox"
-              aria-label={filtering ? "Select every login shown" : "Select every login"}
-              checked={all}
-              onChange={() =>
-                setSelected((s) => {
-                  const next = new Set(s);
-                  for (const r of visible) {
-                    if (all) next.delete(r.id);
-                    else next.add(r.id);
-                  }
-                  return next;
-                })
-              }
-            />
+        <h2 className="font-mono text-[0.66rem] uppercase tracking-[0.14em] text-[var(--fg-dim)]">
+          {rows.length === 0 ? "Logins" : `${rows.length} ${rows.length === 1 ? "login" : "logins"}`}
+        </h2>
+        <div className="flex items-center gap-4">
+          {rows.length > 1 && (
+            <button
+              type="button"
+              aria-expanded={searching}
+              onClick={() => {
+                if (searching) clearSearch();
+                setSearching(!searching);
+                if (!searching) setTimeout(() => searchRef.current?.focus(), 0);
+              }}
+              className="font-mono text-[0.66rem] uppercase tracking-[0.12em] text-[var(--link)]"
+            >
+              {searching ? "Close search" : "Search ⌕"}
+            </button>
           )}
-          <h2 className="font-mono text-[0.66rem] uppercase tracking-[0.14em] text-[var(--fg-dim)]">
-            {rows.length === 0
-              ? "Logins"
-              : ids.length > 0
-                ? `${ids.length} of ${rows.length} selected${hiddenSelected > 0 ? ` · ${hiddenSelected} hidden by filters` : ""}`
-                : filtering
-                  ? `${visible.length} of ${rows.length} logins`
-                  : `${rows.length} ${rows.length === 1 ? "login" : "logins"}`}
-          </h2>
+          {mayManage && (
+            <button
+              type="button"
+              onClick={() => setOpen("new")}
+              className="font-mono text-[0.66rem] uppercase tracking-[0.12em] text-[var(--link)]"
+            >
+              + Add login
+            </button>
+          )}
+          {mayReveal && rows.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setSendOpen(true)}
+              className="font-mono text-[0.66rem] uppercase tracking-[0.12em] text-[var(--fg)]"
+            >
+              Send to client
+            </button>
+          )}
         </div>
-        {mayManage && <button
-          type="button"
-          onClick={() => setOpen(open === "new" ? null : "new")}
-          className="font-mono text-[0.66rem] uppercase tracking-[0.12em] text-[var(--link)]"
-        >
-          {open === "new" ? "Cancel" : "+ Add login"}
-        </button>}
       </header>
 
-      {rows.length > 1 && (
+      {searching && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-[var(--hairline)] px-5 py-3 text-xs">
           <input
+            ref={searchRef}
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -282,7 +149,7 @@ export function Logins({ client, signalNew }: { client: Client; signalNew?: numb
               value={String(workFilter)}
               onChange={(e) => {
                 const v = e.target.value;
-                setWorkFilter(v === "all" || v === "none" ? v : Number(v));
+                setWorkFilter(v === "all" ? "all" : Number(v));
               }}
               aria-label="Filter by work"
               className="border border-[var(--hairline)] bg-transparent px-2 py-2"
@@ -293,179 +160,21 @@ export function Logins({ client, signalNew }: { client: Client; signalNew?: numb
                   {w.title}
                 </option>
               ))}
-              <option value="none">Not tied to a work</option>
             </select>
           )}
-          <select
-            value={secretFilter}
-            onChange={(e) => setSecretFilter(e.target.value as SecretFilter)}
-            aria-label="Filter by password"
-            className="border border-[var(--hairline)] bg-transparent px-2 py-2"
-          >
-            <option value="all">Any password</option>
-            <option value="with">With a password</option>
-            <option value="without">Missing a password</option>
-          </select>
-          <select
-            value={sort}
-            onChange={(e) => setSort(e.target.value as SortOrder)}
-            aria-label="Sort logins"
-            className="border border-[var(--hairline)] bg-transparent px-2 py-2"
-          >
-            <option value="name">Name A–Z</option>
-            <option value="recent">Recently changed</option>
-            <option value="oldest">Not changed longest</option>
-          </select>
-          {filtering && (
+          {(query.trim() !== "" || workFilter !== "all") && (
             <button
               type="button"
-              onClick={clearFilters}
+              onClick={clearSearch}
               className="text-[var(--fg-faint)] hover:text-[var(--fg)]"
             >
-              Clear filters
+              Clear
             </button>
           )}
         </div>
       )}
 
-      {/* Handing logins over. Only shown once something is chosen, so the
-          everyday view stays a plain list. */}
-      {ids.length > 0 && (
-        <div className="border-b border-[var(--hairline)] bg-[color-mix(in_oklab,var(--fg)_3%,transparent)] px-5 py-4">
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-            <button
-              type="button"
-              onClick={downloadSheet}
-              disabled={busy}
-              className="bg-[var(--fg)] px-4 py-2 font-mono text-[0.66rem] uppercase tracking-[0.12em] text-[var(--ground)] disabled:opacity-35"
-            >
-              {busy && !emailing && !whatsapping ? "Making it…" : "Download PDF"}
-            </button>
-            <label className="flex cursor-pointer items-center gap-2 text-xs text-[var(--fg-dim)]">
-              <input
-                type="checkbox"
-                checked={protect}
-                onChange={(e) => setProtect(e.target.checked)}
-              />
-              Protect with a password
-              <span className="text-[var(--fg-faint)]">(download, email and WhatsApp)</span>
-            </label>
-            <button
-              type="button"
-              onClick={() => {
-                setEmailing((v) => !v);
-                setWhatsapping(false);
-              }}
-              disabled={busy}
-              className="border border-[var(--hairline)] px-4 py-2 font-mono text-[0.66rem] uppercase tracking-[0.12em] disabled:opacity-35"
-            >
-              {emailing ? "Close" : "Email to client"}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setWhatsapping((v) => !v);
-                setEmailing(false);
-              }}
-              disabled={busy}
-              className="border border-[var(--hairline)] px-4 py-2 font-mono text-[0.66rem] uppercase tracking-[0.12em] disabled:opacity-35"
-            >
-              {whatsapping ? "Close" : "WhatsApp to client"}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setSelected(new Set());
-                setEmailing(false);
-                setWhatsapping(false);
-              }}
-              className="text-xs text-[var(--fg-faint)] hover:text-[var(--fg)]"
-            >
-              Clear selection
-            </button>
-          </div>
-
-          {emailing && (
-            <div className="mt-4 grid gap-4 sm:grid-cols-2">
-              <Field label="Send to" hint="Their address, or whoever you deal with">
-                <input
-                  type="email"
-                  className="admin-input"
-                  value={to}
-                  placeholder={client.email ?? "name@company.ma"}
-                  onChange={(e) => setTo(e.target.value)}
-                />
-              </Field>
-              <Field label="A line of your own" hint="Optional, added to the email">
-                <input
-                  className="admin-input"
-                  maxLength={1000}
-                  value={note}
-                  onChange={(e) => setNote(e.target.value)}
-                />
-              </Field>
-              <div className="flex flex-wrap items-center gap-4 sm:col-span-2">
-                <button
-                  type="button"
-                  onClick={emailSheet}
-                  disabled={busy || !(to.trim() || client.email)}
-                  className="bg-[var(--fg)] px-4 py-2 font-mono text-[0.66rem] uppercase tracking-[0.12em] text-[var(--ground)] disabled:opacity-35"
-                >
-                  {busy ? "Sending…" : "Send"}
-                </button>
-                <Protection protect={protect} where="email" />
-              </div>
-            </div>
-          )}
-
-          {whatsapping && (
-            <div className="mt-4 grid gap-4 sm:grid-cols-2">
-              <Field
-                label="Send to"
-                hint={client.phone ? "Their number, or whoever you deal with" : "This client has no number on file."}
-              >
-                <input
-                  className="admin-input tabular-nums"
-                  inputMode="tel"
-                  maxLength={30}
-                  value={phone}
-                  placeholder="0612345678"
-                  onChange={(e) => setPhone(e.target.value)}
-                />
-              </Field>
-              <div className="flex flex-wrap items-center gap-4 sm:col-span-2">
-                <button
-                  type="button"
-                  onClick={whatsappSheet}
-                  disabled={busy || !phone.trim()}
-                  className="bg-[var(--fg)] px-4 py-2 font-mono text-[0.66rem] uppercase tracking-[0.12em] text-[var(--ground)] disabled:opacity-35"
-                >
-                  {busy ? "Sending…" : "Send"}
-                </button>
-                <Protection protect={protect} where="chat" />
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-
-      {handed && <Handed result={handed} onDone={() => setHanded(null)} />}
-
-      {open === "new" && (
-        <LoginEditor
-          client={client}
-          value={{ label: "", engagement_id: null, url: null, username: null, secret: "", notes: "" }}
-          onCancel={() => setOpen(null)}
-          onSave={async (input) => {
-            const created = await admin.createCredential(client.id, input);
-            setRows((r) => [...r, created].sort((a, b) => a.label.localeCompare(b.label)));
-            setOpen(null);
-            toast.success(`“${created.label}” added.`);
-          }}
-        />
-      )}
-
-      {rows.length === 0 && open !== "new" ? (
+      {rows.length === 0 ? (
         <div className="px-5 py-8">
           <p className="max-w-[60ch] text-sm text-[var(--fg-faint)]">
             Hosting, the CMS, the booking platform, the social accounts —
@@ -481,71 +190,687 @@ export function Logins({ client, signalNew }: { client: Client; signalNew?: numb
         <ul>
           {visible.length === 0 && (
             <li className="px-5 py-8 text-sm text-[var(--fg-faint)]">
-              No login matches these filters.{" "}
-              <button type="button" onClick={clearFilters} className="text-[var(--link)] hover:underline">
-                Clear filters
+              No login matches this search.{" "}
+              <button type="button" onClick={clearSearch} className="text-[var(--link)] hover:underline">
+                Clear
               </button>
             </li>
           )}
           {visible.map((row) => (
-            <li key={row.id} className="border-t border-[var(--hairline)]">
-              {open === row.id ? (
-                <LoginEditor
-                  client={client}
-                  credential={row}
-                  value={{
-                    label: row.label,
-                    engagement_id: row.engagement_id,
-                    url: row.url,
-                    username: row.username,
-                  }}
-                  onCancel={() => setOpen(null)}
-                  onSave={async (input) => {
-                    const next = await admin.updateCredential(row.id, input);
-                    setRows((r) => r.map((x) => (x.id === row.id ? next : x)));
-                    setOpen(null);
-                    toast.success(`“${next.label}” saved.`);
-                  }}
-                  onDeleted={async () => {
-                    await admin.removeCredential(row.id);
-                    setRows((r) => r.filter((x) => x.id !== row.id));
-                    setSelected((s) => {
-                      const left = new Set(s);
-                      left.delete(row.id);
-                      return left;
-                    });
-                    setOpen(null);
-                    toast.success(`“${row.label}” deleted.`);
-                  }}
-                />
-              ) : (
-                <div className="flex items-start">
-                  {mayReveal && (
-                    <input
-                      type="checkbox"
-                      aria-label={`Select ${row.label}`}
-                      className="mt-[1.15rem] ml-5 shrink-0"
-                      checked={selected.has(row.id)}
-                      onChange={() => toggle(row.id)}
-                    />
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <LoginRow
-                      credential={row}
-                      mayReveal={mayReveal}
-                      mayManage={mayManage}
-                      showUpdated={sort !== "name"}
-                      work={works.find((w) => w.id === row.engagement_id)?.title ?? null}
-                      onEdit={() => setOpen(row.id)}
-                    />
-                  </div>
-                </div>
-              )}
+            <li key={row.id} className="border-t border-[var(--hairline)] first:border-t-0">
+              <LoginRow
+                credential={row}
+                mayReveal={mayReveal}
+                work={workTitle(row.engagement_id)}
+                onOpen={() => setOpen(row.id)}
+              />
             </li>
           ))}
         </ul>
       )}
+
+      {rows.length > 0 && (
+        <p className="border-t border-[var(--hairline)] px-5 py-3 text-xs text-[var(--fg-faint)]">
+          Passwords are encrypted, and shown one at a time. Tick nothing: handing logins over
+          starts from “Send to client”.
+        </p>
+      )}
+
+      {/* One login at a time. */}
+      <Modal
+        open={openedRow !== null}
+        onClose={() => setOpen(null)}
+        label={openedRow?.label ?? "Login"}
+      >
+        {openedRow && (
+          <LoginDialog
+            client={client}
+            credential={openedRow}
+            work={workTitle(openedRow.engagement_id)}
+            mayReveal={mayReveal}
+            mayManage={mayManage}
+            onChanged={(next) => {
+              setRows((r) => r.map((x) => (x.id === next.id ? next : x)));
+            }}
+            onDeleted={async () => {
+              await admin.removeCredential(openedRow.id);
+              setRows((r) => r.filter((x) => x.id !== openedRow.id));
+              setOpen(null);
+              toast.success(`“${openedRow.label}” deleted.`);
+            }}
+          />
+        )}
+      </Modal>
+
+      {/* Adding one: the form alone, the row and the rest come after saving. */}
+      <Modal open={open === "new"} onClose={() => setOpen(null)} label="New login">
+        <div>
+          <div className="max-h-[calc(100dvh-10rem)] overflow-y-auto px-6 pt-6 pb-4">
+            <p className="mb-4 font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+              New login
+            </p>
+            <LoginEditor
+              bare
+              client={client}
+              value={{ label: "", engagement_id: null, url: null, username: null, secret: "", notes: "" }}
+              onCancel={() => setOpen(null)}
+              onSave={async (input) => {
+                const created = await admin.createCredential(client.id, input);
+                setRows((r) => [...r, created].sort((a, b) => a.label.localeCompare(b.label)));
+                setOpen(null);
+                toast.success(`“${created.label}” added.`);
+              }}
+            />
+          </div>
+          <EscHint />
+        </div>
+      </Modal>
+
+      {/* Handing over. */}
+      <Modal
+        open={sendOpen}
+        onClose={() => setSendOpen(false)}
+        label="Send logins to the client"
+      >
+        {sendOpen && (
+          <SendDialog
+            client={client}
+            rows={rows}
+            onClose={() => setSendOpen(false)}
+          />
+        )}
+      </Modal>
     </section>
+  );
+}
+
+/** The one line every dialog ends on. */
+function EscHint() {
+  return (
+    <p className="border-t border-[var(--hairline)] px-6 py-3 font-mono text-[0.6rem] uppercase tracking-[0.12em] text-[var(--fg-faint)]">
+      Esc closes
+    </p>
+  );
+}
+
+/**
+ * A login in the list: what it is, where, and the two copies that cover
+ * nearly every visit. Everything else is one click away, in the dialog.
+ */
+function LoginRow({
+  credential,
+  work,
+  mayReveal,
+  onOpen,
+}: {
+  credential: Credential;
+  work: string | null;
+  mayReveal: boolean;
+  onOpen: () => void;
+}) {
+  const [copied, setCopied] = useState<"user" | "secret" | null>(null);
+  const toast = useToast();
+
+  /** Copies without showing: most of the time you want to paste, not read. */
+  async function copy(what: "user" | "secret") {
+    try {
+      const value =
+        what === "user"
+          ? (credential.username ?? "")
+          : (await admin.revealCredential(credential.id)).secret;
+      await navigator.clipboard.writeText(value);
+      setCopied(what);
+      setTimeout(() => setCopied(null), 1500);
+    } catch {
+      toast.error("The browser would not let me copy. Open the login and copy by hand.");
+    }
+  }
+
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={onOpen}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onOpen();
+        }
+      }}
+      className="flex cursor-pointer items-start justify-between gap-4 px-5 py-4 transition-colors hover:bg-[color-mix(in_oklab,var(--fg)_2.5%,transparent)]"
+    >
+      <div className="min-w-0">
+        <p className="text-sm font-medium">
+          {credential.label}
+          {work && <span className="font-normal text-[var(--fg-faint)]"> · {work}</span>}
+        </p>
+        <p className="mt-1 flex flex-wrap items-baseline gap-x-3 text-xs text-[var(--fg-faint)]">
+          {credential.url && (
+            <a
+              href={credential.url}
+              target="_blank"
+              rel="noreferrer noopener"
+              onClick={(e) => e.stopPropagation()}
+              className="text-[var(--link)] underline-offset-4 hover:underline"
+            >
+              {credential.url.replace(/^https?:\/\//, "")} ↗
+            </a>
+          )}
+          {credential.username && <span>{credential.username}</span>}
+          {!credential.has_secret && <span className="text-[var(--color-signal)]">No password</span>}
+        </p>
+      </div>
+
+      <div
+        className="flex shrink-0 items-center gap-4 pt-0.5 text-xs"
+        onClick={(e) => e.stopPropagation()}
+        onKeyDown={(e) => e.stopPropagation()}
+      >
+        {credential.username && (
+          <button
+            type="button"
+            onClick={() => copy("user")}
+            className="text-[var(--fg-dim)] hover:text-[var(--fg)]"
+          >
+            {copied === "user" ? "Copied" : "Copy user"}
+          </button>
+        )}
+        {credential.has_secret && mayReveal && (
+          <button
+            type="button"
+            onClick={() => copy("secret")}
+            className="text-[var(--fg-dim)] hover:text-[var(--fg)]"
+          >
+            {copied === "secret" ? "Copied" : "Copy password"}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * One login, in a dialog: user and password on their own lines, revealed
+ * one at a time; Edit swaps the view for the form in place.
+ */
+function LoginDialog({
+  client,
+  credential,
+  work,
+  mayReveal,
+  mayManage,
+  onChanged,
+  onDeleted,
+}: {
+  client: Client;
+  credential: Credential;
+  work: string | null;
+  mayReveal: boolean;
+  mayManage: boolean;
+  onChanged: (next: Credential) => void;
+  onDeleted: () => Promise<void>;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [secret, setSecret] = useState<string | null>(null);
+  const [notes, setNotes] = useState<string | null>(null);
+  const [revealing, setRevealing] = useState(false);
+  const [copied, setCopied] = useState<"user" | "secret" | null>(null);
+  const [busy, setBusy] = useState(false);
+  const ask = useConfirm();
+  const toast = useToast();
+
+  async function reveal() {
+    if (secret !== null) {
+      setSecret(null);
+      setNotes(null);
+      return;
+    }
+    setRevealing(true);
+    try {
+      const got = await admin.revealCredential(credential.id);
+      setSecret(got.secret);
+      setNotes(got.notes);
+    } catch (e) {
+      toast.error(e, "Could not fetch it.");
+    } finally {
+      setRevealing(false);
+    }
+  }
+
+  async function copy(what: "user" | "secret") {
+    try {
+      const value =
+        what === "user"
+          ? (credential.username ?? "")
+          : (secret ?? (await admin.revealCredential(credential.id)).secret);
+      await navigator.clipboard.writeText(value);
+      setCopied(what);
+      setTimeout(() => setCopied(null), 1500);
+    } catch {
+      toast.error("The browser would not let me copy. Press Show and copy by hand.");
+    }
+  }
+
+  async function remove() {
+    if (
+      !(await ask({
+        title: `Delete "${credential.label}"?`,
+        body: "The stored password goes with it, and cannot be recovered from here.",
+        confirmLabel: "Delete",
+        tone: "danger",
+      }))
+    ) {
+      return;
+    }
+    setBusy(true);
+    try {
+      await onDeleted();
+    } catch (e) {
+      toast.error(e, "Could not delete it.");
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div>
+      <div className="max-h-[calc(100dvh-10rem)] overflow-y-auto px-6 pt-6 pb-4">
+        <p className="font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+          Login{work ? ` · ${work}` : ""}
+        </p>
+
+        {editing ? (
+          <div className="mt-4">
+            <LoginEditor
+              bare
+              client={client}
+              credential={credential}
+              value={{
+                label: credential.label,
+                engagement_id: credential.engagement_id,
+                url: credential.url,
+                username: credential.username,
+              }}
+              onCancel={() => setEditing(false)}
+              onSave={async (input) => {
+                const next = await admin.updateCredential(credential.id, input);
+                onChanged(next);
+                setEditing(false);
+                setSecret(null);
+                setNotes(null);
+                toast.success(`“${next.label}” saved.`);
+              }}
+            />
+          </div>
+        ) : (
+          <>
+            <h3 className="mt-1 font-display text-xl font-semibold tracking-[-0.01em]">
+              {credential.label}
+            </h3>
+            {credential.url && (
+              <p className="mt-1 text-sm">
+                <a
+                  href={credential.url}
+                  target="_blank"
+                  rel="noreferrer noopener"
+                  className="text-[var(--link)] underline-offset-4 hover:underline"
+                >
+                  {credential.url.replace(/^https?:\/\//, "")} ↗
+                </a>
+              </p>
+            )}
+
+            <ul className="mt-5 border-t border-[var(--hairline)]">
+              <li className="flex items-baseline gap-3 border-b border-[var(--hairline)] py-3">
+                <span className="w-20 shrink-0 font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+                  User
+                </span>
+                <span className="min-w-0 flex-1 break-all text-sm">
+                  {credential.username ?? <span className="text-[var(--fg-faint)]">—</span>}
+                </span>
+                {credential.username && (
+                  <button
+                    type="button"
+                    onClick={() => copy("user")}
+                    className="shrink-0 text-xs text-[var(--fg-dim)] hover:text-[var(--fg)]"
+                  >
+                    {copied === "user" ? "Copied" : "Copy"}
+                  </button>
+                )}
+              </li>
+              <li className="flex items-baseline gap-3 border-b border-[var(--hairline)] py-3">
+                <span className="w-20 shrink-0 font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+                  Password
+                </span>
+                <span className="min-w-0 flex-1 break-all font-mono text-sm select-all">
+                  {!credential.has_secret ? (
+                    <span className="font-sans text-[var(--color-signal)]">No password stored</span>
+                  ) : secret !== null ? (
+                    secret || "— none stored —"
+                  ) : (
+                    "••••••••••"
+                  )}
+                </span>
+                {credential.has_secret && mayReveal && (
+                  <span className="flex shrink-0 gap-3">
+                    <button
+                      type="button"
+                      onClick={reveal}
+                      disabled={revealing}
+                      className="text-xs text-[var(--fg-dim)] hover:text-[var(--fg)] disabled:opacity-40"
+                    >
+                      {revealing ? "…" : secret !== null ? "Hide" : "Show"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => copy("secret")}
+                      className="text-xs text-[var(--fg-dim)] hover:text-[var(--fg)]"
+                    >
+                      {copied === "secret" ? "Copied" : "Copy"}
+                    </button>
+                  </span>
+                )}
+              </li>
+              <li className="flex items-baseline gap-3 py-3">
+                <span className="w-20 shrink-0 font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+                  Notes
+                </span>
+                <span className="min-w-0 flex-1 text-sm whitespace-pre-wrap">
+                  {notes !== null ? (
+                    notes || <span className="text-[var(--fg-faint)]">—</span>
+                  ) : (
+                    <span className="text-xs text-[var(--fg-faint)]">
+                      {credential.has_notes ? "Encrypted — shown with the password." : "—"}
+                    </span>
+                  )}
+                </span>
+              </li>
+            </ul>
+
+            {mayManage && (
+              <div className="mt-4 flex flex-wrap items-center gap-2">
+                <button type="button" className={ACT_PRIMARY} onClick={() => setEditing(true)}>
+                  Edit
+                </button>
+              </div>
+            )}
+
+            {mayManage && (
+              <div className="mt-5 flex items-center justify-between gap-3">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={remove}
+                  className="text-xs text-[var(--fg-faint)] hover:text-[var(--color-signal)]"
+                >
+                  Delete this login
+                </button>
+                <span />
+              </div>
+            )}
+          </>
+        )}
+      </div>
+      <EscHint />
+    </div>
+  );
+}
+
+/**
+ * Handing logins over: which ones, which way, protected or not. The sheet
+ * never sits behind a URL — it downloads, or goes straight to their inbox
+ * or chat. When it is protected, its password shows here, once, after it
+ * leaves: never in the same message as the file.
+ */
+function SendDialog({
+  client,
+  rows,
+  onClose,
+}: {
+  client: Client;
+  rows: Credential[];
+  onClose: () => void;
+}) {
+  const sorted = useMemo(() => [...rows].sort((a, b) => a.label.localeCompare(b.label)), [rows]);
+  const [checked, setChecked] = useState<Set<number>>(() => new Set(sorted.map((r) => r.id)));
+  const [channel, setChannel] = useState<Channel>(
+    client.phone ? "whatsapp" : client.email ? "email" : "pdf",
+  );
+  const [protect, setProtect] = useState(true);
+  const [to, setTo] = useState(client.email ?? "");
+  const [phone, setPhone] = useState(client.phone ?? "");
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [handed, setHanded] = useState<{
+    password: string | null;
+    sentTo?: string;
+    via?: "email" | "whatsapp";
+  } | null>(null);
+  const toast = useToast();
+
+  const ids = sorted.filter((r) => checked.has(r.id)).map((r) => r.id);
+  const count = `${ids.length} ${ids.length === 1 ? "login" : "logins"}`;
+
+  const toggle = (id: number) =>
+    setChecked((s) => {
+      const next = new Set(s);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  /** Decoded in the browser and saved; the PDF never sits behind a URL. */
+  async function downloadSheet() {
+    setBusy(true);
+    try {
+      const sheet = await admin.credentialSheet(client.id, ids, protect);
+      const bytes = Uint8Array.from(atob(sheet.pdf), (c) => c.charCodeAt(0));
+      const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = sheet.filename;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      if (sheet.password) {
+        setHanded({ password: sheet.password });
+      } else {
+        toast.success("The PDF is downloading.", "It has no password.");
+        onClose();
+      }
+    } catch (e) {
+      toast.error(e, "Could not make the PDF.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function emailSheet() {
+    setBusy(true);
+    try {
+      const sent = await admin.sendCredentials(
+        client.id,
+        ids,
+        to.trim() || null,
+        note.trim() || null,
+        protect,
+      );
+      if (sent.password) {
+        setHanded({ password: sent.password, sentTo: sent.sent_to, via: "email" });
+      } else {
+        toast.success(`Emailed to ${sent.sent_to}.`, "Sent without a password.");
+        onClose();
+      }
+    } catch (e) {
+      toast.error(e, "Could not send it.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function whatsappSheet() {
+    setBusy(true);
+    try {
+      const sent = await admin.sendCredentialsWhatsApp(client.id, ids, protect, phone.trim());
+      if (sent.password) {
+        setHanded({ password: sent.password, sentTo: `+${sent.sent_to}`, via: "whatsapp" });
+      } else {
+        toast.success(`Sent on WhatsApp to +${sent.sent_to}.`, "Sent without a password.");
+        onClose();
+      }
+    } catch (e) {
+      toast.error(e, "Could not send it.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const send = channel === "pdf" ? downloadSheet : channel === "email" ? emailSheet : whatsappSheet;
+  const sendLabel =
+    channel === "pdf" ? "Download PDF" : channel === "email" ? "Send by email" : "Send on WhatsApp";
+  const sendDisabled =
+    busy ||
+    ids.length === 0 ||
+    (channel === "email" && !(to.trim() || client.email)) ||
+    (channel === "whatsapp" && !phone.trim());
+
+  if (handed) {
+    return (
+      <div>
+        <div className="max-h-[calc(100dvh-10rem)] overflow-y-auto px-6 pt-6 pb-4">
+          <Handed bare result={handed} onDone={onClose} />
+        </div>
+        <EscHint />
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <div className="max-h-[calc(100dvh-10rem)] overflow-y-auto px-6 pt-6 pb-4">
+        <p className="font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+          Send to client
+        </p>
+        <h3 className="mt-1 font-display text-xl font-semibold tracking-[-0.01em]">{count}</h3>
+        <p className="mt-1 text-sm text-[var(--fg-dim)]">
+          {protect
+            ? "The sheet is protected; the password shows here after it is sent, to give by phone or SMS."
+            : "The sheet has no password: anyone who gets it can read it."}
+        </p>
+
+        <p className="mt-5 font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+          Which
+        </p>
+        <ul className="mt-2 border-t border-[var(--hairline)]">
+          {sorted.map((r) => (
+            <li key={r.id} className="border-b border-[var(--hairline)]">
+              <label className="flex cursor-pointer items-center gap-3 py-2.5 text-sm">
+                <input
+                  type="checkbox"
+                  checked={checked.has(r.id)}
+                  onChange={() => toggle(r.id)}
+                />
+                <span className="min-w-0 flex-1 truncate">{r.label}</span>
+              </label>
+            </li>
+          ))}
+        </ul>
+
+        <p className="mt-5 font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+          How
+        </p>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setChannel("pdf")}
+            aria-pressed={channel === "pdf"}
+            className={channel === "pdf" ? ACT_PRIMARY : ACT}
+          >
+            Download PDF
+          </button>
+          <button
+            type="button"
+            onClick={() => setChannel("email")}
+            aria-pressed={channel === "email"}
+            className={channel === "email" ? ACT_PRIMARY : ACT}
+          >
+            Email
+          </button>
+          <button
+            type="button"
+            onClick={() => setChannel("whatsapp")}
+            aria-pressed={channel === "whatsapp"}
+            className={channel === "whatsapp" ? ACT_PRIMARY : ACT}
+          >
+            WhatsApp
+          </button>
+        </div>
+
+        <div className="mt-5 grid gap-4 sm:grid-cols-2">
+          {channel === "email" && (
+            <Field label="Send to" hint="Their address, or whoever you deal with">
+              <input
+                type="email"
+                className="admin-input"
+                value={to}
+                placeholder={client.email ?? "name@company.ma"}
+                onChange={(e) => setTo(e.target.value)}
+              />
+            </Field>
+          )}
+          {channel === "whatsapp" && (
+            <Field
+              label="Send to"
+              hint={client.phone ? "Their number, or whoever you deal with" : "This client has no number on file."}
+            >
+              <input
+                className="admin-input tabular-nums"
+                inputMode="tel"
+                maxLength={30}
+                value={phone}
+                placeholder="0612345678"
+                onChange={(e) => setPhone(e.target.value)}
+              />
+            </Field>
+          )}
+          {channel === "email" && (
+            <Field label="A line of your own" hint="Optional, added to the email">
+              <input
+                className="admin-input"
+                maxLength={1000}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+              />
+            </Field>
+          )}
+        </div>
+
+        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <label className="flex cursor-pointer items-center gap-2 text-xs text-[var(--fg-dim)]">
+            <input
+              type="checkbox"
+              checked={protect}
+              onChange={(e) => setProtect(e.target.checked)}
+            />
+            Protect with a password
+          </label>
+          <Protection protect={protect} where={channel === "whatsapp" ? "chat" : "email"} />
+        </div>
+
+        <div className="mt-5 flex flex-wrap items-center justify-end gap-3">
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={busy}
+            className="px-3 py-2 text-sm text-[var(--fg-dim)] hover:text-[var(--fg)]"
+          >
+            Cancel
+          </button>
+          <button type="button" onClick={send} disabled={sendDisabled} className={ACT_PRIMARY}>
+            {busy ? "Working…" : sendLabel}
+          </button>
+        </div>
+      </div>
+      <EscHint />
+    </div>
   );
 }
 
@@ -572,14 +897,16 @@ function Protection({ protect, where }: { protect: boolean; where: "email" | "ch
 function Handed({
   result,
   onDone,
+  bare,
 }: {
   result: { password: string | null; sentTo?: string; via?: "email" | "whatsapp" };
   onDone: () => void;
+  bare?: boolean;
 }) {
   const [copied, setCopied] = useState(false);
 
   return (
-    <div className="border-b border-[var(--hairline)] px-5 py-4" role="status">
+    <div className={bare ? "" : "border-b border-[var(--hairline)] px-5 py-4"} role="status">
       <p className="text-sm">
         {result.sentTo ? (
           <>
@@ -634,151 +961,6 @@ function Handed({
   );
 }
 
-function LoginRow({
-  credential,
-  work,
-  showUpdated,
-  mayReveal = true,
-  mayManage = true,
-  onEdit,
-}: {
-  credential: Credential;
-  work: string | null;
-  mayReveal?: boolean;
-  mayManage?: boolean;
-  /** When sorted by date, the date is what the order means. */
-  showUpdated?: boolean;
-  onEdit: () => void;
-}) {
-  const [secret, setSecret] = useState<string | null>(null);
-  const [notes, setNotes] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [copied, setCopied] = useState<"user" | "secret" | null>(null);
-  const toast = useToast();
-
-  async function reveal() {
-    if (secret !== null) {
-      setSecret(null);
-      setNotes(null);
-      return;
-    }
-    setBusy(true);
-    try {
-      const got = await admin.revealCredential(credential.id);
-      setSecret(got.secret);
-      setNotes(got.notes);
-    } catch (e) {
-      toast.error(e, "Could not fetch it.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  /** Copies without showing: most of the time you want to paste, not read. */
-  async function copy(what: "user" | "secret") {
-    try {
-      const value =
-        what === "user"
-          ? (credential.username ?? "")
-          : (secret ?? (await admin.revealCredential(credential.id)).secret);
-      await navigator.clipboard.writeText(value);
-      setCopied(what);
-      setTimeout(() => setCopied(null), 1500);
-    } catch {
-      toast.error("The browser would not let me copy. Press Show and copy by hand.");
-    }
-  }
-
-  return (
-    <div className="px-5 py-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
-        <div className="min-w-0">
-          <p className="text-sm font-medium">
-            {credential.label}
-            {work && <span className="font-normal text-[var(--fg-faint)]"> · {work}</span>}
-          </p>
-          <p className="mt-1 flex flex-wrap items-baseline gap-x-3 text-xs text-[var(--fg-faint)]">
-            {credential.url && (
-              <a
-                href={credential.url}
-                target="_blank"
-                rel="noreferrer noopener"
-                className="text-[var(--link)] underline-offset-4 hover:underline"
-              >
-                {credential.url.replace(/^https?:\/\//, "")} ↗
-              </a>
-            )}
-            {credential.username && <span>{credential.username}</span>}
-            {!credential.has_secret && (
-              <span className="text-[var(--color-signal)]">No password</span>
-            )}
-            {showUpdated && credential.updated_at && (
-              <span>
-                Changed{" "}
-                {new Date(credential.updated_at).toLocaleDateString("en-GB", {
-                  day: "numeric",
-                  month: "short",
-                  year: "numeric",
-                })}
-              </span>
-            )}
-          </p>
-        </div>
-
-        <div className="flex shrink-0 flex-wrap items-center gap-4 text-xs">
-          {credential.username && (
-            <button
-              type="button"
-              onClick={() => copy("user")}
-              className="text-[var(--fg-dim)] hover:text-[var(--fg)]"
-            >
-              {copied === "user" ? "Copied" : "Copy user"}
-            </button>
-          )}
-          {credential.has_secret && mayReveal && (
-            <>
-              <button
-                type="button"
-                onClick={() => copy("secret")}
-                className="text-[var(--fg-dim)] hover:text-[var(--fg)]"
-              >
-                {copied === "secret" ? "Copied" : "Copy password"}
-              </button>
-              <button
-                type="button"
-                onClick={reveal}
-                disabled={busy}
-                className="text-[var(--fg-dim)] hover:text-[var(--fg)] disabled:opacity-40"
-              >
-                {busy ? "…" : secret !== null ? "Hide" : "Show"}
-              </button>
-            </>
-          )}
-          {mayManage && (
-            <button
-              type="button"
-              onClick={onEdit}
-              className="text-[var(--fg-dim)] hover:text-[var(--fg)]"
-            >
-              Edit
-            </button>
-          )}
-        </div>
-      </div>
-
-      {secret !== null && (
-        <div className="mt-3 border border-[var(--hairline)] bg-[color-mix(in_oklab,var(--fg)_3%,transparent)] px-4 py-3">
-          <p className="font-mono text-sm break-all select-all">{secret || "— none stored —"}</p>
-          {notes && (
-            <p className="mt-2 text-xs whitespace-pre-wrap text-[var(--fg-dim)]">{notes}</p>
-          )}
-        </div>
-      )}
-
-    </div>
-  );
-}
-
 function LoginEditor({
   client,
   credential,
@@ -786,6 +968,7 @@ function LoginEditor({
   onSave,
   onCancel,
   onDeleted,
+  bare,
 }: {
   client: Client;
   credential?: Credential;
@@ -793,6 +976,8 @@ function LoginEditor({
   onSave: (input: CredentialInput) => Promise<void>;
   onCancel: () => void;
   onDeleted?: () => Promise<void>;
+  /** Inside a dialog: no wash, no box of its own. */
+  bare?: boolean;
 }) {
   const [input, setInput] = useState<CredentialInput>(value);
   const [secret, setSecret] = useState("");
@@ -853,7 +1038,7 @@ function LoginEditor({
   }
 
   return (
-    <div className="bg-[color-mix(in_oklab,var(--fg)_3%,transparent)] px-5 py-5">
+    <div className={bare ? "" : "bg-[color-mix(in_oklab,var(--fg)_3%,transparent)] px-5 py-5"}>
       <div className="grid gap-5 sm:grid-cols-2">
         <Field label="What is it" hint="Hosting, WordPress, Instagram…" error={err("label")}>
           <input

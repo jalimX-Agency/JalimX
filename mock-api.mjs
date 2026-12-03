@@ -385,6 +385,66 @@ http.createServer(async (req, res) => {
     const t = tasks.find((x) => x.id === id) ?? { ...bareTask, id, title: "Task", status: "todo", priority: "normal", due_on: null };
     return json(res, 200, { data: t, next: null });
   }
+  // Logins: revealed one at a time; writes keep the demo list in step.
+  if (path.match(/^\/api\/v1\/admin\/credentials\/\d+\/reveal$/) && req.method === "GET") {
+    const id = Number(path.split("/")[5]);
+    return json(res, 200, { data: { id, secret: "Riad!Zellige-2026 (demo)", notes: id === 22 ? "Recovery email is Yasmine's Gmail. Demo note." : "" } });
+  }
+  if (path.match(/^\/api\/v1\/admin\/clients\/\d+\/credentials$/) && req.method === "POST") {
+    let body = "";
+    for await (const chunk of req) body += chunk;
+    const input = JSON.parse(body || "{}");
+    const cred = {
+      id: 900 + Math.floor(Math.random() * 90), client_id: Number(path.split("/")[5]),
+      engagement_id: input.engagement_id ?? null, label: input.label ?? "Login",
+      url: input.url ?? null, username: input.username ?? null,
+      has_secret: !!input.secret, has_notes: !!input.notes, updated_at: new Date().toISOString(),
+    };
+    clientDetails[cred.client_id]?.credentials.push(cred);
+    return json(res, 201, { data: cred });
+  }
+  if (path.match(/^\/api\/v1\/admin\/credentials\/\d+$/) && req.method === "PUT") {
+    let body = "";
+    for await (const chunk of req) body += chunk;
+    const input = JSON.parse(body || "{}");
+    const id = Number(path.split("/").pop());
+    const creds = clientDetails[1].credentials;
+    const i = creds.findIndex((c) => c.id === id);
+    if (i < 0) return json(res, 404, { message: "Not found" });
+    creds[i] = {
+      ...creds[i], label: input.label ?? creds[i].label, url: input.url ?? null,
+      username: input.username ?? null, engagement_id: input.engagement_id ?? null,
+      has_secret: input.secret ? true : creds[i].has_secret,
+      has_notes: input.notes ? true : creds[i].has_notes, updated_at: new Date().toISOString(),
+    };
+    return json(res, 200, { data: creds[i] });
+  }
+  if (path.match(/^\/api\/v1\/admin\/credentials\/\d+$/) && req.method === "DELETE") {
+    const id = Number(path.split("/").pop());
+    const creds = clientDetails[1].credentials;
+    const i = creds.findIndex((c) => c.id === id);
+    if (i >= 0) creds.splice(i, 1);
+    return json(res, 200, { data: null });
+  }
+  if (path.match(/^\/api\/v1\/admin\/clients\/\d+\/credentials\/sheet$/) && req.method === "POST") {
+    let body = "";
+    for await (const chunk of req) body += chunk;
+    const input = JSON.parse(body || "{}");
+    const pdf = "%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 144]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj\n4 0 obj<</Length 70>>stream\nBT /F1 14 Tf 20 100 Td (Demo logins sheet - not real data) Tj ET\nendstream\nendobj\n5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\ntrailer<</Root 1 0 R>>\n";
+    return json(res, 200, { data: { filename: "logins-riad-dar-zellige.pdf", pdf: Buffer.from(pdf).toString("base64"), password: input.protect ? "DEMO-4821" : null } });
+  }
+  if (path.match(/^\/api\/v1\/admin\/clients\/\d+\/credentials\/send$/) && req.method === "POST") {
+    let body = "";
+    for await (const chunk of req) body += chunk;
+    const input = JSON.parse(body || "{}");
+    return json(res, 200, { data: { sent_to: input.to || "yasmine@darzellige.ma", count: (input.ids ?? []).length, password: input.protect ? "DEMO-4821" : null } });
+  }
+  if (path.match(/^\/api\/v1\/admin\/clients\/\d+\/credentials\/whatsapp$/) && req.method === "POST") {
+    let body = "";
+    for await (const chunk of req) body += chunk;
+    const input = JSON.parse(body || "{}");
+    return json(res, 200, { data: { sent_to: (input.to || "212661234567").replace(/^\+/, ""), count: (input.ids ?? []).length, password: input.protect ? "DEMO-4821" : null } });
+  }
   // Anything else: an empty but valid answer, so pages degrade quietly.
   return json(res, 200, { data: [] });
 }).listen(PORT, () => console.log(`mock api on :${PORT}`));
