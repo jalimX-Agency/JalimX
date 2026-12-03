@@ -3,6 +3,7 @@
 import http from "node:http";
 
 const PORT = 8000;
+const today0 = () => new Date().toISOString().slice(0, 10);
 
 const user = {
   id: 1,
@@ -170,17 +171,30 @@ const clientDetails = {
         created_at: "2026-11-01T09:00:00Z",
       },
       {
-        id: 52, client_id: 1, engagement_id: 13, type: "quote", status: "draft",
-        number: null, issue_date: null, due_date: null, period: null,
+        id: 52, client_id: 1, engagement_id: 13, type: "quote", status: "sent",
+        number: "DEV-2026-018", issue_date: "2026-11-26", due_date: null, period: null,
         credit_for_id: null, auto_generated: false, reminders_sent: 0, last_reminded_at: null,
         currency: "MAD", tva_rate: "20", discount_type: null, discount_value: null, discount_label: null,
         subject: "Website redesign - phase 2", notes: null, terms: null,
         items: [{ id: 2, position: 1, description: "Booking engine integration", quantity: "1", unit_price: "18000.00", total: "18000.00" }],
         payments: [],
         totals: { gross: "18000.00", discount: "0.00", subtotal: "18000.00", tva: "3600.00", total: "21600.00", paid: "0.00", credited: "0.00", due: "0.00" },
+        settled: false, overdue: false, editable: false, client_details_changed: false,
+        whatsapp: { status: "read", error: null, sent_at: "2026-11-26T15:00:00Z" },
+        created_at: "2026-11-26T14:00:00Z",
+      },
+      {
+        id: 54, client_id: 1, engagement_id: null, type: "invoice", status: "draft",
+        number: null, issue_date: null, due_date: null, period: null,
+        credit_for_id: null, auto_generated: false, reminders_sent: 0, last_reminded_at: null,
+        currency: "MAD", tva_rate: "20", discount_type: null, discount_value: null, discount_label: null,
+        subject: "Extra photography", notes: null, terms: null,
+        items: [{ id: 4, position: 1, description: "Photo session - common areas", quantity: "1", unit_price: "1200.00", total: "1200.00" }],
+        payments: [],
+        totals: { gross: "1200.00", discount: "0.00", subtotal: "1200.00", tva: "240.00", total: "1440.00", paid: "0.00", credited: "0.00", due: "0.00" },
         settled: false, overdue: false, editable: true, client_details_changed: false,
         whatsapp: null,
-        created_at: "2026-11-26T14:00:00Z",
+        created_at: "2026-12-02T10:00:00Z",
       },
       {
         id: 53, client_id: 1, engagement_id: 13, type: "invoice", status: "sent",
@@ -284,19 +298,61 @@ http.createServer(async (req, res) => {
   }
   // Quick actions on Today.
   if (path.match(/^\/api\/v1\/admin\/clients\/\d+\/documents$/) && req.method === "POST") {
-    return json(res, 201, { data: { id: 99, type: "invoice", status: "draft", number: null } });
+    let body = "";
+    for await (const chunk of req) body += chunk;
+    const input = JSON.parse(body || "{}");
+    const type = input.type === "quote" ? "quote" : "invoice";
+    const draft = {
+      id: 99, client_id: Number(path.split("/")[5]), engagement_id: input.engagement_id ?? null,
+      type, status: "draft", number: null, issue_date: null, due_date: null,
+      period: input.period ?? null, credit_for_id: null, auto_generated: false,
+      reminders_sent: 0, last_reminded_at: null, currency: "MAD", tva_rate: "20",
+      discount_type: null, discount_value: null, discount_label: null,
+      subject: null, notes: null, terms: null, items: [], payments: [],
+      totals: { gross: "0.00", discount: "0.00", subtotal: "0.00", tva: "0.00", total: "0.00", paid: "0.00", credited: "0.00", due: "0.00" },
+      settled: false, overdue: false, editable: true, client_details_changed: false,
+      whatsapp: null, created_at: new Date().toISOString(),
+    };
+    const c = clientDetails[draft.client_id];
+    if (c) c.documents.unshift(draft);
+    return json(res, 201, { data: draft });
   }
   if (path.match(/^\/api\/v1\/admin\/documents\/\d+\/issue$/) && req.method === "POST") {
     return json(res, 200, { data: { id: 99, type: "invoice", status: "sent", number: "FAC-2026-044" } });
   }
-  if (path.match(/^\/api\/v1\/admin\/documents\/\d+\/payments$/) && req.method === "POST") {
-    return json(res, 200, { data: { id: 41, status: "paid" } });
+  if (path.match(/^\/api\/v1\/admin\/documents\/(\d+)\/payments$/) && req.method === "POST") {
+    // Record it against FAC-2026-036: the balance settles the invoice.
+    const doc = clientDetails[1].documents.find((d) => d.id === 51);
+    let body = "";
+    for await (const chunk of req) body += chunk;
+    const input = JSON.parse(body || "{}");
+    doc.payments.push({
+      id: 33, amount: input.amount ?? "0.00", paid_on: input.paid_on ?? today0(),
+      method: input.method ?? "transfer", reference: input.reference ?? null, whatsapp_sent_at: null,
+    });
+    doc.totals.paid = "3360.00";
+    doc.totals.due = "0.00";
+    doc.settled = true;
+    doc.overdue = false;
+    return json(res, 200, { data: doc });
   }
   if (path.match(/^\/api\/v1\/admin\/documents\/\d+\/reminder$/) && req.method === "POST") {
     return json(res, 200, { data: { id: 41, reminded_at: new Date().toISOString() } });
   }
   if (path.match(/^\/api\/v1\/admin\/documents\/\d+\/whatsapp$/) && req.method === "POST") {
     return json(res, 200, { data: { sent_to: "+212600000000" } });
+  }
+  if (path.match(/^\/api\/v1\/admin\/payments\/(\d+)\/whatsapp$/) && req.method === "POST") {
+    // Payment confirmation: return the document the payment belongs to.
+    const pid = Number(path.match(/^\/api\/v1\/admin\/payments\/(\d+)\/whatsapp$/)[1]);
+    const doc = Object.values(clientDetails)
+      .flatMap((c) => c.documents ?? [])
+      .find((d) => (d.payments ?? []).some((p) => p.id === pid));
+    if (doc) {
+      const pay = doc.payments.find((p) => p.id === pid);
+      pay.whatsapp_sent_at = new Date().toISOString();
+    }
+    return json(res, 200, { data: { sent_to: "+212600000000", document: doc ?? null } });
   }
   if (path.startsWith("/api/v1/admin/money/")) {
     const kind = path.split("/").pop();
