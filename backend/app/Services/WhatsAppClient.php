@@ -232,12 +232,6 @@ class WhatsAppClient
         if ($type === 'document') {
             $payload['filename'] = $filename;
         }
-        // An ogg/opus file with "voice": true shows as a real voice note
-        // (mic icon, profile picture, play button). Without it, Meta shows
-        // a plain audio file. Meta requires ogg encoded with opus for it.
-        if ($type === 'audio' && str_starts_with($mime, 'audio/ogg')) {
-            $payload['voice'] = true;
-        }
         // WhatsApp takes no caption on a voice note.
         if ($type !== 'audio' && filled($caption)) {
             $payload['caption'] = $caption;

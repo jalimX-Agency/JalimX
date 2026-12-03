@@ -144,7 +144,6 @@ class InboxFeaturesTest extends TestCase
         $send = collect($seen)->first(fn ($r) => str_ends_with($r->url(), '/messages'));
         $this->assertSame('audio', $send['type']);
         $this->assertSame('media-1', $send['audio']['id']);
-        $this->assertTrue($send['audio']['voice'], 'ogg/opus goes as a real voice note');
         $this->assertArrayNotHasKey('caption', $send['audio']);
         $this->assertStringContainsString('audio/ogg; codecs=opus', collect($seen)->first(fn ($r) => str_ends_with($r->url(), '/media'))->body());
     }
@@ -160,8 +159,6 @@ class InboxFeaturesTest extends TestCase
             ->assertCreated()->assertJsonPath('data.0.type', 'audio');
         $this->post("/api/v1/admin/inbox/{$c->id}/reply", ['file' => UploadedFile::fake()->createWithContent('d.pdf', "%PDF-1.4\n%%EOF"), 'text' => 'here'], ['Accept' => 'application/json'])
             ->assertCreated()->assertJsonPath('data.0.type', 'document');
-        $mp3 = collect($seen)->first(fn ($r) => str_ends_with($r->url(), '/messages') && $r['type'] === 'audio');
-        $this->assertArrayNotHasKey('voice', $mp3['audio'], 'an mp3 stays a plain audio file');
         $docs = collect($seen)->filter(fn ($r) => str_ends_with($r->url(), '/messages') && $r['type'] === 'document');
         $this->assertSame('here', $docs->first()['document']['caption']);
     }
