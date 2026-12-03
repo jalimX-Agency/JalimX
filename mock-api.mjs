@@ -130,7 +130,11 @@ const clientDetails = {
         payment_timing: "end", budget: "18000.00", starts_on: "2026-09-15", ends_on: null,
         description: "New site, booking-first, French and English.", case_study_id: null, case_study: null,
         work_types: [{ id: 1, name: "Site web", needs_logins: true }],
-        attachments: [{ id: 5, engagement_id: 13, kind: "contract", name: "contract-redesign.pdf", size: 182344, viewable: true, created_at: "2026-09-15T10:00:00Z" }],
+        attachments: [
+          { id: 5, engagement_id: 13, kind: "contract", name: "contract-redesign.pdf", size: 182344, viewable: true, created_at: "2026-09-15T10:00:00Z" },
+          { id: 6, engagement_id: 13, kind: "brief", name: "hero-mockup-v2.png", size: 1338, viewable: true, created_at: "2026-09-18T10:00:00Z" },
+          { id: 7, engagement_id: 13, kind: "brief", name: "content-brief.docx", size: 98304, viewable: false, created_at: "2026-09-20T10:00:00Z" },
+        ],
         tasks: [
           { id: 90, engagement_id: 13, client_id: 1, work: "Website redesign", client: "Riad Dar Zellige", title: "Build the rooms pages", status: "doing", priority: "high", progress: 40, notes: null, checklist: [{ text: "Suite page", done: true }, { text: "Room pages", done: false }, { text: "Photos", done: false }], due_on: "2026-12-05", due_time: null, repeat: null, reminders: [], done_at: null, created_at: "2026-11-10T09:00:00Z" },
           { id: 91, engagement_id: 13, client_id: 1, work: "Website redesign", client: "Riad Dar Zellige", title: "Collect the new photos from Yasmine", status: "waiting", priority: "normal", progress: 0, notes: null, checklist: [], due_on: "2026-12-08", due_time: null, repeat: null, reminders: [], done_at: null, created_at: "2026-11-20T09:00:00Z" },
@@ -226,6 +230,43 @@ function json(res, status, body, cookies = []) {
   });
   res.end(JSON.stringify(body));
 }
+
+
+// A small but real PDF for the demo contract: proper xref, so the
+// browser's own viewer renders it inside the preview modal.
+function demoContractPdf() {
+  const lines = [
+    ["BT /F1 18 Tf 56 770 Td (Contrat de prestation - Refonte du site) Tj ET"],
+    ["BT /F1 11 Tf 56 730 Td (Entre JalimX Agency et le client.) Tj ET"],
+    ["BT /F1 11 Tf 56 712 Td (Objet : refonte complete du site, reservation d'abord,) Tj ET"],
+    ["BT /F1 11 Tf 56 696 Td (en francais et en anglais.) Tj ET"],
+    ["BT /F1 11 Tf 56 660 Td (Montant : 18 000 MAD HT, payable a la livraison.) Tj ET"],
+    ["BT /F1 11 Tf 56 642 Td (Debut : 15 septembre 2026.) Tj ET"],
+    ["BT /F1 11 Tf 56 590 Td (Le client : ______________    JalimX : ______________) Tj ET"],
+    ["BT /F1 9 Tf 56 60 Td (Demo file - not a real contract) Tj ET"],
+  ];
+  const stream = lines.join("\n");
+  const objects = [
+    "<</Type/Catalog/Pages 2 0 R>>",
+    "<</Type/Pages/Kids[3 0 R]/Count 1>>",
+    "<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>",
+    `<</Length ${stream.length}>>\nstream\n${stream}\nendstream`,
+    "<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>",
+  ];
+  let pdf = "%PDF-1.4\n";
+  const offsets = [];
+  objects.forEach((body, i) => {
+    offsets.push(pdf.length);
+    pdf += `${i + 1} 0 obj\n${body}\nendobj\n`;
+  });
+  const xrefAt = pdf.length;
+  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  for (const off of offsets) pdf += `${String(off).padStart(10, "0")} 00000 n \n`;
+  pdf += `trailer\n<</Size ${objects.length + 1}/Root 1 0 R>>\nstartxref\n${xrefAt}\n%%EOF`;
+  return Buffer.from(pdf, "latin1");
+}
+
+const DEMO_PNG_B64 = "iVBORw0KGgoAAAANSUhEUgAAAeAAAAEsCAIAAACUnPcNAAAFAElEQVR4nO3YsWoUUQCG0VmZ1sKUYSE2PorPYGcngrWPYS2InZ3P4KPYGHaTMhYyW9uGsIgTs95PPKe/w19cPi6z2V3tJgB65mmatufb0TMAuOvR6AEAHCfQAFECDRAl0ABRAg0QJdAAUQINECXQAFECDRAl0ABRAg0QJdAAUfPaAxevPp9iR8flxxejJwBMkxc0QJZAA0QJNECUQANECTRAlEADRAk0QJRAA0QJNECUQANECTRAlEADRG12V7vt+Xb0DADu8oIGiBJogCiBBogSaIAogQaIEmiAKIEGiBJogCiBBogSaIAogQaIEmiAqHmapv31fvQMAO7aLIdl9AYAjvCLAyBKoAGiBBogSqABogQaIEqgAaIEGiBKoAGiBBogSqABogQaIEqgAaIEGiBKoAGiBBogSqABogQaIEqgAaLmtQcunj47xQ74n11++zp6AkVe0ABRAg0QJdAAUQINECXQAFECDRAl0ABRAg0QJdAAUQINECXQAFECDRAl0ABRAg0QJdAAUQINECXQAFECDRAl0ABRAg0QJdAAUQINECXQAFECDRAl0ABRAg0QJdAAUQINECXQAFECDRAl0ABRAg0QJdAAUQINECXQAFECDRC1WQ7L6A0AHOEFDRAl0ABRAg0QJdAAUQINECXQAFECDRAl0ABRAg0QJdAAUQINECXQAFHz2gPvP3w6xQ647c3rl6MnwHhe0ABRAg0QJdAAUQINECXQAFECDRAl0ABRAg0QJdAAUQINECXQAFECDRAl0ABRAg0QtVkOy+gNABzhBQ0QJdAAUQINECXQAFECDRAl0ABRAg0QJdAAUQINECXQAFECDRAl0ABRAg0QJdAAUQINECXQAFECDRAl0ABRAg0QJdAAUQINECXQAFECDRAl0ABR89oDP949P8UOfu3x2y+jJwB/mxc0QJRAA0QJNECUQANECTRAlEADRAk0QJRAA0QJNECUQANECTRAlEADRAk0QJRAA0QJNECUQANECTRAlEADRAk0QJRAA0QJNECUQANECTRAlEADRAk0QJRAA0QJNECUQANECTRAlEADRG2WwzJ6AwBHeEEDRAk0QJRAA0QJNECUQANECTRAlEADRAk0QJRAA0QJNECUQANECTRAlEADRAk0QJRAA0QJNECUQANECTRAlEADRAk0QJRAA0QJNECUQANECTRAlEADRAk0QJRAA0QJNEDUvPbAzfebU+yA286enP35R9xVglbd7dWBnqZpe769xyn4Tfvr/UN9yl0lZe3d9osDIEqgAaIEGiBKoAGiBBogSqABogQaIEqgAaIEGiBKoAGiBBogSqABogQaIEqgAaIEGiBKoAGiBBogSqABogQaIEqgAaIEGiBKoAGiBBogSqABogQaIEqgAaIEGiBKoAGiBBogSqABogQaIEqgAaIEGiBKoAGiBBogSqABogQaIEqgAaIEGiBKoAGiBBogSqABogQaIEqgAaIEGiBKoAGiBBogSqABogQaIEqgAaIEGiBKoAGiBBogSqABogQaIEqgAaIEGiBKoAGiBBogSqABogQaIEqgAaIEGiBKoAGiBBogSqABogQaIEqgAaLme5zZX+8ffAecgrvKP22zHJbRGwA4wi8OgCiBBogSaIAogQaIEmiAKIEGiBJogCiBBogSaIAogQaIEmiAKIEGiBJogCiBBogSaIAogQaIEmiAKIEGiPoJgAQ2yMSymaQAAAAASUVORK5CYII=";
 
 http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://localhost:${PORT}`);
@@ -456,6 +497,26 @@ http.createServer(async (req, res) => {
     const input = JSON.parse(body || "{}");
     return json(res, 200, { data: { sent_to: (input.to || "212661234567").replace(/^\+/, ""), count: (input.ids ?? []).length, password: input.protect ? "DEMO-4821" : null } });
   }
+  const attachFile = path.match(/^\/attachments\/(\d+)\/(preview|download)$/);
+  if (attachFile && req.method === "GET") {
+    const [, id, mode] = attachFile;
+    const inline = mode === "preview";
+    const files = {
+      "5": { name: "contract-redesign.pdf", mime: "application/pdf", bytes: demoContractPdf() },
+      "6": { name: "hero-mockup-v2.png", mime: "image/png", bytes: Buffer.from(DEMO_PNG_B64, "base64") },
+      "7": { name: "content-brief.docx", mime: "application/octet-stream", bytes: Buffer.from("Demo brief - not real data\n") },
+    };
+    const f = files[id];
+    if (!f) return json(res, 404, { message: "Not found" });
+    res.writeHead(200, {
+      "Content-Type": inline ? f.mime : "application/octet-stream",
+      "Content-Disposition": `${inline ? "inline" : "attachment"}; filename="${f.name}"`,
+      "Access-Control-Allow-Origin": "http://localhost:3200",
+      "Access-Control-Allow-Credentials": "true",
+    });
+    return res.end(f.bytes);
+  }
+
   // Anything else: an empty but valid answer, so pages degrade quietly.
   return json(res, 200, { data: [] });
 }).listen(PORT, () => console.log(`mock api on :${PORT}`));
