@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 /**
  * A voice note, drawn the way a chat app draws it: a round play button, the
@@ -26,13 +26,24 @@ function fallbackPeaks(seed: string): number[] {
   });
 }
 
-export function VoicePlayer({ src, mine = false }: { src: string; mine?: boolean }) {
+export function VoicePlayer({ src: rawSrc, mine = false }: { src: string; mine?: boolean }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [peaks, setPeaks] = useState<number[] | null>(null);
   const [duration, setDuration] = useState(0);
   const [current, setCurrent] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [rate, setRate] = useState(1);
+
+  // iOS Safari cannot decode ogg/opus, the format WhatsApp voice notes
+  // arrive in; the backend hands those browsers an AAC copy of the same
+  // note instead. Blob URLs (a note just recorded here) play as recorded,
+  // so only our own media route gets the switch.
+  const src = useMemo(() => {
+    if (typeof Audio === "undefined" || !rawSrc.includes("/whatsapp/media/")) return rawSrc;
+    const ogg = new Audio().canPlayType('audio/ogg; codecs="opus"');
+    if (ogg) return rawSrc;
+    return rawSrc + (rawSrc.includes("?") ? "&" : "?") + "format=aac";
+  }, [rawSrc]);
 
   // One hidden audio element does the playing; everything visible is ours.
   useEffect(() => {
@@ -93,7 +104,7 @@ export function VoicePlayer({ src, mine = false }: { src: string; mine?: boolean
           setDuration(decoded.duration);
         }
       } catch {
-        if (live) setPeaks(fallbackPeaks(src));
+        if (live) setPeaks(fallbackPeaks(rawSrc));
       }
     })();
     return () => {

@@ -429,7 +429,7 @@ class InboxController extends Controller
      * link or an <img>, so it lives on the web routes and checks the
      * session itself, like attachments.
      */
-    public function media(WhatsAppMessage $message): Response
+    public function media(Request $request, WhatsAppMessage $message): Response
     {
         $viewer = Auth::guard('web')->user();
         abort_unless($viewer && $viewer->is_active && $viewer->can('inbox.view'), 403);
@@ -444,6 +444,13 @@ class InboxController extends Controller
         abort_if($stored === null, 404);
 
         $mime = $message->media_mime ?: 'application/octet-stream';
+
+        // iOS Safari cannot decode ogg/opus voice notes; it asks for an AAC
+        // copy instead, transcoded once and kept next to the original.
+        if ($request->query('format') === 'aac' && str_starts_with($mime, 'audio/ogg')) {
+            return $this->mediaAac($message, $stored);
+        }
+
         // Pictures, sound and video are shown in the page; anything else is
         // a download, never rendered.
         $inline = preg_match('#^(image/(jpeg|png|webp|gif)|audio/|video/)#', $mime) === 1;
@@ -454,6 +461,53 @@ class InboxController extends Controller
             'Content-Disposition' => ($inline ? 'inline' : 'attachment').'; filename="'.$name.'"',
             'X-Content-Type-Options' => 'nosniff',
             'Content-Security-Policy' => "default-src 'none'; img-src 'self'; media-src 'self'",
+            'Cache-Control' => 'private, no-store',
+        ]);
+    }
+
+    /**
+     * The same voice note as AAC in an m4a, for browsers without ogg/opus
+     * (iOS Safari). Transcoded with ffmpeg on first ask, stored encrypted
+     * like the original, and served from that copy from then on.
+     */
+    private function mediaAac(WhatsAppMessage $message, string $stored): Response
+    {
+        $cachePath = $message->media_path.'-aac';
+
+        try {
+            $cached = Storage::disk('files')->get($cachePath);
+        } catch (Throwable) {
+            $cached = null;
+        }
+
+        if ($cached === null) {
+            $in = tempnam(sys_get_temp_dir(), 'jx-voice-');
+            $out = $in.'.m4a';
+            abort_if($in === false, 500);
+            file_put_contents($in, Crypt::decryptString($stored));
+
+            $cmd = implode(' ', [
+                'ffmpeg', '-y', '-v', 'error',
+                '-i', escapeshellarg($in),
+                '-c:a', 'aac', '-b:a', '64k',
+                '-movflags', '+faststart',
+                escapeshellarg($out), '2>&1',
+            ]);
+            exec($cmd, $lines, $code);
+            $bytes = $code === 0 ? @file_get_contents($out) : false;
+            @unlink($in);
+            @unlink($out);
+            abort_if($bytes === false, 502);
+
+            $cached = Crypt::encryptString($bytes);
+            Storage::disk('files')->put($cachePath, $cached);
+        }
+
+        return response(Crypt::decryptString($cached), 200, [
+            'Content-Type' => 'audio/mp4',
+            'Content-Disposition' => 'inline; filename="whatsapp-'.$message->id.'.m4a"',
+            'X-Content-Type-Options' => 'nosniff',
+            'Content-Security-Policy' => "default-src 'none'; media-src 'self'",
             'Cache-Control' => 'private, no-store',
         ]);
     }

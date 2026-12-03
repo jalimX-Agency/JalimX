@@ -1,7 +1,8 @@
 // Mock of the Laravel API, just enough to run the admin UI for screenshots.
 // Serves session-cookie auth like Sanctum: /sanctum/csrf-cookie, /login, /logout.
 import http from "node:http";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { execSync } from "node:child_process";
 
 const PORT = 8000;
 // A short synthetic voice note, so the demo player draws a real wave.
@@ -364,6 +365,20 @@ http.createServer(async (req, res) => {
   }
 
   if (path.match(/^\/whatsapp\/media\/\d+$/)) {
+    // iOS Safari has no ogg/opus: the player asks for ?format=aac and the
+    // real backend transcodes with ffmpeg; mirror that here.
+    if (url.searchParams.get("format") === "aac") {
+      const cache = "/tmp/mock-voice-aac.m4a";
+      if (!existsSync(cache)) {
+        execSync(`ffmpeg -y -v error -i ${new URL("./mock-voice.ogg", import.meta.url).pathname} -c:a aac -b:a 64k -movflags +faststart ${cache}`);
+      }
+      res.writeHead(200, {
+        "Content-Type": "audio/mp4",
+        "Access-Control-Allow-Origin": "http://localhost:3200",
+        "Access-Control-Allow-Credentials": "true",
+      });
+      return res.end(readFileSync(cache));
+    }
     res.writeHead(200, {
       "Content-Type": "audio/ogg",
       "Access-Control-Allow-Origin": "http://localhost:3200",
