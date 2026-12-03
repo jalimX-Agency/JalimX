@@ -260,6 +260,16 @@ Route::prefix('v1')->group(function () {
                 ->middleware('can:inbox.view');
             Route::get('/inbox/pulse', [InboxController::class, 'pulse'])
                 ->middleware('can:inbox.view');
+            Route::get('/inbox/search', [InboxController::class, 'search'])
+                ->middleware('can:inbox.view');
+            Route::get('/inbox/quick-replies', [InboxController::class, 'quickReplies'])
+                ->middleware('can:inbox.view');
+            Route::post('/inbox/quick-replies', [InboxController::class, 'saveQuickReply'])
+                ->middleware('can:inbox.reply');
+            Route::delete('/inbox/quick-replies/{quickReply}', [InboxController::class, 'deleteQuickReply'])
+                ->middleware('can:inbox.reply');
+            Route::put('/inbox/{contact}/follow-up', [InboxController::class, 'followUp'])
+                ->middleware('can:inbox.reply');
             Route::get('/inbox/{contact}', [InboxController::class, 'show'])
                 ->middleware('can:inbox.view');
             Route::post('/inbox/{contact}/reply', [InboxController::class, 'reply'])

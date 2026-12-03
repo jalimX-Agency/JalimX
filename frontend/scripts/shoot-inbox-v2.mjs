@@ -1,0 +1,44 @@
+import { chromium } from "playwright";
+const b = await chromium.launch({ executablePath: "/usr/bin/google-chrome", args: ["--no-sandbox","--use-fake-ui-for-media-stream","--use-fake-device-for-media-stream"] });
+async function login(p) {
+  await p.goto("http://localhost:3200/admin/login", { waitUntil: "networkidle" });
+  await p.fill('input[type="email"]', "jalimxagency@gmail.com");
+  await p.fill('input[type="password"]', "password");
+  await p.click('button[type="submit"]');
+  await p.waitForURL((u) => !u.pathname.endsWith("/login"), { timeout: 15000 });
+}
+const ctx = await b.newContext({ viewport: { width: 1440, height: 950 }, permissions: ["microphone"] });
+const d = await ctx.newPage();
+d.on("pageerror", e=>console.log("ERR",e.message));
+await login(d);
+await d.goto("http://localhost:3200/admin/inbox", { waitUntil: "networkidle" });
+await d.waitForTimeout(900);
+await d.screenshot({ path: "/downloads/v2-inbox-list.png" });
+await d.click('text=Riad Dar Zellige');
+await d.waitForTimeout(1200);
+await d.fill('textarea[aria-label="Reply"]', "/");
+await d.waitForTimeout(400);
+await d.screenshot({ path: "/downloads/v2-inbox-quick.png" });
+await d.fill('textarea[aria-label="Reply"]', "");
+await d.click('button[aria-label="Record a voice note"]');
+await d.waitForTimeout(2200);
+await d.screenshot({ path: "/downloads/v2-inbox-recording.png" });
+await d.getByRole('button',{name:'Stop',exact:true}).click();
+await d.waitForTimeout(600);
+await d.screenshot({ path: "/downloads/v2-inbox-voice-preview.png" });
+await d.getByRole('button',{name:'Send',exact:true}).click();
+await d.waitForTimeout(1200);
+await d.screenshot({ path: "/downloads/v2-inbox-voice-sent.png" });
+await d.click('text=Atlas Trek Co.'); await d.waitForTimeout(1000);
+const pv = d.locator('button:has-text("Preview")').first();
+if (await pv.count()) { await pv.click(); await d.waitForTimeout(1200); await d.screenshot({ path: "/downloads/v2-inbox-preview.png" }); await d.keyboard.press("Escape"); }
+const m = await b.newPage({ viewport: { width: 390, height: 844 } });
+await login(m);
+await m.goto("http://localhost:3200/admin/inbox", { waitUntil: "networkidle" });
+await m.waitForTimeout(900);
+await m.screenshot({ path: "/downloads/v2-inbox-mobile-list.png" });
+await m.click('text=Riad Dar Zellige');
+await m.waitForTimeout(1200);
+await m.screenshot({ path: "/downloads/v2-inbox-mobile-thread.png" });
+console.log("done");
+await b.close();

@@ -614,6 +614,8 @@ export type InboxContact = {
   /** The agency's own number, where reminders go. */
   is_self: boolean;
   unread: number;
+  /** When it was flagged to answer later; null when it is not. */
+  follow_up: string | null;
   last_message_at: string | null;
   /** Until when a free reply is allowed; null when the 24 hours are over. */
   reply_until: string | null;
@@ -635,6 +637,19 @@ export type InboxMessage = {
   /** What sent ours: reply, invoice, logins, reminder, test. */
   source: string | null;
   document_id: number | null;
+  sent_at: string;
+};
+
+/** A saved answer, inserted in the composer by typing /shortcut. */
+export type QuickReply = { id: number; shortcut: string; body: string };
+
+/** One message found by the inbox search. */
+export type InboxHit = {
+  message_id: number;
+  contact_id: number;
+  who: string;
+  direction: "in" | "out";
+  body: string;
   sent_at: string;
 };
 
@@ -1309,6 +1324,25 @@ export const admin = {
       method: "PUT",
       body: JSON.stringify({ client_id: clientId }),
     }).then((r) => r.data),
+
+  inboxSearch: (q: string) =>
+    request<{ data: InboxHit[] }>(`/api/v1/admin/inbox/search?q=${encodeURIComponent(q)}`).then((r) => r.data),
+
+  inboxFollowUp: (contactId: number, on: boolean) =>
+    request<{ data: InboxContact }>(`/api/v1/admin/inbox/${contactId}/follow-up`, {
+      method: "PUT",
+      body: JSON.stringify({ on }),
+    }).then((r) => r.data),
+
+  quickReplies: () => request<{ data: QuickReply[] }>("/api/v1/admin/inbox/quick-replies").then((r) => r.data),
+
+  saveQuickReply: (shortcut: string, body: string) =>
+    request<{ data: QuickReply }>("/api/v1/admin/inbox/quick-replies", {
+      method: "POST",
+      body: JSON.stringify({ shortcut, body }),
+    }).then((r) => r.data),
+
+  removeQuickReply: (id: number) => request(`/api/v1/admin/inbox/quick-replies/${id}`, { method: "DELETE" }),
 
   /** Followed as a link or an <img>, so it goes to the session-backed web route. */
   inboxMedia: (messageId: number) => `${API}/whatsapp/media/${messageId}`,

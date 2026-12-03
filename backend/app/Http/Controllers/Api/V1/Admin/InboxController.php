@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Client;
 use App\Models\WhatsAppContact;
 use App\Models\WhatsAppMessage;
+use App\Models\WhatsAppQuickReply;
 use App\Services\WhatsAppClient;
 use App\Services\WhatsAppInbox;
 use App\Support\InboxPulse;
@@ -27,7 +28,7 @@ use Throwable;
 class InboxController extends Controller
 {
     /** Files a reply may carry: what a client can open, nothing that runs. */
-    private const REPLY_MIMES = 'pdf,jpg,jpeg,png,webp,doc,docx,xls,xlsx,zip';
+    private const REPLY_MIMES = 'pdf,jpg,jpeg,png,webp,doc,docx,xls,xlsx,zip,ogg,oga,opus,mp3,mpga,m4a,mp4,aac,amr,webm';
 
     public function index(Request $request): JsonResponse
     {
@@ -127,15 +128,22 @@ class InboxController extends Controller
                 $bytes = $file->get();
                 $name = $file->getClientOriginalName();
                 $mime = (string) $file->getMimeType();
+
+                // A voice note: WhatsApp wants ogg/opus, aac, mp3, m4a or amr.
+                $ext = strtolower($file->getClientOriginalExtension());
+                if (in_array($ext, ['ogg', 'oga', 'opus', 'mp3', 'mpga', 'm4a', 'aac', 'amr', 'webm'], true) || str_starts_with($mime, 'audio/')) {
+                    [$bytes, $name, $mime] = $this->audioForWhatsApp($bytes, $name, $ext, $mime);
+                }
                 $mediaId = $client->uploadMedia($bytes, $name, $mime);
                 // A file with a short text: the text rides as its caption.
-                $caption = $text !== '' && mb_strlen($text) <= 1000 ? $text : null;
+                $caption = $text !== '' && mb_strlen($text) <= 1000 && ! str_starts_with($mime, 'audio/') ? $text : null;
                 $wamid = $client->sendMedia($contact->wa_id, $mediaId, $mime, $name, $caption);
 
                 $path = "whatsapp/{$contact->id}/".Str::uuid();
                 Storage::disk('files')->put($path, Crypt::encryptString($bytes));
 
-                $sent[] = $inbox->recordOutgoing($contact->wa_id, $wamid, str_starts_with($mime, 'image/') ? 'image' : 'document', $caption, 'reply', [
+                $kind = str_starts_with($mime, 'image/') ? 'image' : (str_starts_with($mime, 'audio/') ? 'audio' : 'document');
+                $sent[] = $inbox->recordOutgoing($contact->wa_id, $wamid, $kind, $caption, 'reply', [
                     'media_path' => $path, 'media_mime' => $mime, 'media_name' => $name, 'media_size' => strlen($bytes),
                 ]);
                 if ($caption !== null) {
@@ -154,6 +162,114 @@ class InboxController extends Controller
         }
 
         return response()->json(['data' => collect($sent)->map(fn ($m) => $this->message($m))->values()], 201);
+    }
+
+
+    /**
+     * Every message that mentions the words, newest first, for the one
+     * search box over all conversations.
+     */
+    public function search(Request $request): JsonResponse
+    {
+        $q = trim((string) $request->query('q', ''));
+        if (mb_strlen($q) < 2) {
+            return response()->json(['data' => []]);
+        }
+
+        $like = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $q).'%';
+
+        $hits = WhatsAppMessage::query()
+            ->whereHas('contact', fn ($c) => \App\Support\ClientScope::apply($c, $request->user(), 'client_id', 'inbox.unlinked'))
+            ->where('body', 'like', $like)
+            ->with('contact:id,name,wa_id,client_id', 'contact.client:id,name')
+            ->orderByDesc('sent_at')
+            ->limit(40)
+            ->get();
+
+        return response()->json(['data' => $hits->map(fn (WhatsAppMessage $m) => [
+            'message_id' => $m->id,
+            'contact_id' => $m->contact_id,
+            'who' => $m->contact?->client?->name ?? $m->contact?->name ?? '+'.$m->contact?->wa_id,
+            'direction' => $m->direction,
+            'body' => Str::limit((string) $m->body, 400),
+            'sent_at' => $m->sent_at?->toIso8601String(),
+        ])->values()]);
+    }
+
+    /** Flag a conversation to answer later, or clear the flag. */
+    public function followUp(Request $request, WhatsAppContact $contact): JsonResponse
+    {
+        $data = $request->validate(['on' => ['required', 'boolean']]);
+        $contact->forceFill(['follow_up_at' => $data['on'] ? now() : null])->save();
+        InboxPulse::bump();
+
+        return response()->json(['data' => $this->contact($contact->load('client:id,name', 'latestMessage'))]);
+    }
+
+    public function quickReplies(): JsonResponse
+    {
+        return response()->json(['data' => WhatsAppQuickReply::orderBy('shortcut')->get(['id', 'shortcut', 'body'])]);
+    }
+
+    public function saveQuickReply(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'shortcut' => ['required', 'string', 'max:32', 'regex:/^[a-z0-9_-]+$/i'],
+            'body' => ['required', 'string', 'max:1000'],
+        ]);
+        $data['shortcut'] = strtolower($data['shortcut']);
+
+        $reply = WhatsAppQuickReply::updateOrCreate(['shortcut' => $data['shortcut']], ['body' => $data['body']]);
+
+        return response()->json(['data' => $reply->only('id', 'shortcut', 'body')], 201);
+    }
+
+    public function deleteQuickReply(WhatsAppQuickReply $quickReply): Response
+    {
+        $quickReply->delete();
+
+        return response()->noContent();
+    }
+
+    /**
+     * WhatsApp accepts ogg (opus only), aac, mp3, m4a and amr. A browser
+     * recording in Chrome is webm/opus: the same audio in another box, so
+     * it is repacked as ogg without re-encoding, which needs ffmpeg on
+     * the server.
+     *
+     * @return array{0: string, 1: string, 2: string}
+     */
+    private function audioForWhatsApp(string $bytes, string $name, string $ext, string $mime): array
+    {
+        $base = pathinfo($name, PATHINFO_FILENAME) ?: 'voice-note';
+
+        if ($ext === 'webm' || str_contains($mime, 'webm')) {
+            $in = tempnam(sys_get_temp_dir(), 'vn').'.webm';
+            $out = tempnam(sys_get_temp_dir(), 'vn').'.ogg';
+            file_put_contents($in, $bytes);
+            $code = 1;
+            @exec('ffmpeg -y -loglevel error -i '.escapeshellarg($in).' -c:a copy '.escapeshellarg($out).' 2>&1', $log, $code);
+            $ok = $code === 0 && is_file($out) && filesize($out) > 0;
+            $converted = $ok ? (string) file_get_contents($out) : '';
+            @unlink($in);
+            @unlink($out);
+            if (! $ok) {
+                throw ValidationException::withMessages(['file' => 'This recording could not be converted for WhatsApp. Record again, or attach an mp3, m4a or ogg file.']);
+            }
+
+            return [$converted, $base.'.ogg', 'audio/ogg'];
+        }
+
+        $mime = match ($ext) {
+            'ogg', 'oga', 'opus' => 'audio/ogg',
+            'mp3', 'mpga' => 'audio/mpeg',
+            'm4a', 'mp4' => 'audio/mp4',
+            'aac' => 'audio/aac',
+            'amr' => 'audio/amr',
+            default => $mime,
+        };
+
+        return [$bytes, $name, $mime];
     }
 
     /** Who this number belongs to, when the dashboard knows better than its phone. */
@@ -232,6 +348,7 @@ class InboxController extends Controller
             // The agency's own number: where the reminders go.
             'is_self' => $c->wa_id === WhatsAppSettings::recipient(),
             'unread' => (int) $c->unread,
+            'follow_up' => $c->follow_up_at?->toIso8601String(),
             'last_message_at' => $c->last_message_at?->toIso8601String(),
             'reply_until' => $c->canReply() ? $c->replyWindowEndsAt()->toIso8601String() : null,
             'last' => $last ? [

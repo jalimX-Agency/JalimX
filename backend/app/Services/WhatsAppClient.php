@@ -227,12 +227,13 @@ class WhatsAppClient
      */
     public function sendMedia(string $to, string $mediaId, string $mime, string $filename, ?string $caption = null): string
     {
-        $type = str_starts_with($mime, 'image/') ? 'image' : 'document';
+        $type = str_starts_with($mime, 'image/') ? 'image' : (str_starts_with($mime, 'audio/') ? 'audio' : 'document');
         $payload = ['id' => $mediaId];
         if ($type === 'document') {
             $payload['filename'] = $filename;
         }
-        if (filled($caption)) {
+        // WhatsApp takes no caption on a voice note.
+        if ($type !== 'audio' && filled($caption)) {
             $payload['caption'] = $caption;
         }
 
