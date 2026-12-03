@@ -7,6 +7,7 @@ import { useInboxPulse } from "@/components/admin/inbox-pulse";
 import { Modal } from "@/components/admin/modal";
 import { Block } from "@/components/admin/skeleton";
 import { useToast } from "@/components/admin/toast";
+import { VoicePlayer } from "@/components/admin/voice-player";
 import {
   admin,
   isSignedOut,
@@ -1169,7 +1170,7 @@ function Bubble({
           ))}
         {m.type === "audio" &&
           (url ? (
-            <audio controls preload="none" src={url} className="w-64 max-w-full" />
+            <VoicePlayer src={url} mine={mine} />
           ) : (
             <p className="text-xs text-[var(--fg-faint)]">{TYPE_LABEL.audio}</p>
           ))}
@@ -1456,7 +1457,7 @@ function Composer({
               {isVoice && voiceUrl ? (
                 <>
                   <span className="font-mono text-[0.58rem] uppercase tracking-[0.12em] text-[var(--fg-faint)]">Voice note</span>
-                  <audio controls src={voiceUrl} className="h-8 w-60 max-w-full" />
+                  <VoicePlayer src={voiceUrl} mine />
                 </>
               ) : (
                 <span className="truncate">{file.name}</span>

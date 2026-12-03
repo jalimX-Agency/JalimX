@@ -1,8 +1,11 @@
 // Mock of the Laravel API, just enough to run the admin UI for screenshots.
 // Serves session-cookie auth like Sanctum: /sanctum/csrf-cookie, /login, /logout.
 import http from "node:http";
+import { readFileSync } from "node:fs";
 
 const PORT = 8000;
+// A short synthetic voice note, so the demo player draws a real wave.
+const demoVoice = readFileSync(new URL("./mock-voice.ogg", import.meta.url));
 const today0 = () => new Date().toISOString().slice(0, 10);
 
 const user = {
@@ -358,6 +361,14 @@ http.createServer(async (req, res) => {
     return res.end();
   }
 
+  if (path.match(/^\/whatsapp\/media\/\d+$/)) {
+    res.writeHead(200, {
+      "Content-Type": "audio/ogg",
+      "Access-Control-Allow-Origin": "http://localhost:3200",
+      "Access-Control-Allow-Credentials": "true",
+    });
+    return res.end(demoVoice);
+  }
   if (path === "/sanctum/csrf-cookie") {
     res.writeHead(204, {
       "Set-Cookie": "XSRF-TOKEN=mock-token; Path=/; SameSite=Lax",
