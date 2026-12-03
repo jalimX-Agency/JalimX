@@ -617,9 +617,9 @@ function WorkModal({
           {sideNav}
         </aside>
 
-        <div className="min-w-0 flex-1 overflow-y-auto bg-[var(--ground)] px-5 py-5 sm:px-6">
+        <div className="flex min-w-0 flex-1 flex-col overflow-hidden bg-[var(--ground)]">
           {section === "tasks" && (
-            <>
+            <div className="flex-1 overflow-y-auto px-5 py-5 sm:px-6">
               <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
                 <p className="text-sm leading-relaxed">
                   <span className="font-medium">{sentence.head}</span>
@@ -643,7 +643,7 @@ function WorkModal({
               <div ref={tasksRef} className="mt-4">
                 <Tasks engagement={engagement} onChanged={onChanged} />
               </div>
-            </>
+            </div>
           )}
 
           {section === "details" && (
@@ -660,7 +660,11 @@ function WorkModal({
             />
           )}
 
-          {section === "files" && <Attachments engagement={engagement} onChanged={onChanged} />}
+          {section === "files" && (
+            <div className="flex-1 overflow-y-auto px-5 py-5 sm:px-6">
+              <Attachments engagement={engagement} onChanged={onChanged} />
+            </div>
+          )}
         </div>
 
         {/* The phone's section drawer: the same sidebar over the panel,
@@ -757,7 +761,8 @@ function DetailsForm({
   }
 
   return (
-    <div>
+    <div className={wide ? "flex h-full min-h-0 flex-col" : undefined}>
+      <div className={wide ? "flex-1 overflow-y-auto px-5 py-5 sm:px-6" : undefined}>
       <div className={`grid gap-5 sm:grid-cols-2 ${wide ? "lg:grid-cols-3" : ""}`}>
         <Field label="What is it" hint="A name you would say on the phone" error={err("title")}>
           <input
@@ -915,8 +920,17 @@ function DetailsForm({
           </Field>
         </div>
       </div>
+      </div>
 
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+      {/* In the wide panel the actions pin to the bottom, always reachable
+          without scrolling the form. */}
+      <div
+        className={`flex flex-wrap items-center justify-between gap-3 ${
+          wide
+            ? "border-t border-[var(--hairline)] bg-[var(--panel)] px-6 py-3.5"
+            : "mt-5"
+        }`}
+      >
         {/* The case study is written about work that happened, so it is
             started from here rather than picked from a list. */}
         {engagement ? (
