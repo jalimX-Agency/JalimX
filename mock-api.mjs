@@ -104,6 +104,16 @@ const leadsPage = {
   meta: { current_page: 1, last_page: 1, total: 2, counts: { new: 1, contacted: 1, quoted: 0, won: 0, lost: 0 }, unread: 1 },
 };
 
+const clients = [
+  { id: 1, name: "Riad Dar Zellige", legal_name: "Dar Zellige SARL", ice: "002345678000091", contact_name: "Yasmine El Fassi", email: "yasmine@darzellige.ma", phone: "+212 6 61 23 45 67", website: "darzellige.ma", address: "14 Derb Jdid, Medina", city: "Marrakech", country: "MA", currency: "MAD", notes: null, lead_id: null, engagements_count: 3, created_at: "2026-01-12T09:00:00Z" },
+  { id: 2, name: "Atlas Trek Co.", legal_name: null, ice: null, contact_name: "Omar Bennis", email: "omar@atlastrek.co", phone: "+212 6 55 98 76 54", website: null, address: null, city: "Imlil", country: "MA", currency: "MAD", notes: null, lead_id: null, engagements_count: 1, created_at: "2026-03-04T10:00:00Z" },
+  { id: 3, name: "Cafe Noman", legal_name: "Noman SARL AU", ice: "003120987000045", contact_name: null, email: "hello@cafenoman.com", phone: null, website: "cafenoman.com", address: "7 Rue de la Liberte", city: "Casablanca", country: "MA", currency: "MAD", notes: null, lead_id: null, engagements_count: 2, created_at: "2026-04-18T14:00:00Z" },
+  { id: 4, name: "Studio Kif", legal_name: null, ice: "000987123000067", contact_name: "Sara Kabbaj", email: "sara@studiokif.ma", phone: "+212 6 62 11 22 33", website: null, address: null, city: "Rabat", country: "MA", currency: "MAD", notes: null, lead_id: null, engagements_count: 0, created_at: "2026-06-30T11:00:00Z" },
+  { id: 5, name: "Maison Tazi Gallery", legal_name: "Maison Tazi SARL", ice: null, contact_name: "Anas Tazi", email: "anas@maisontazi.ma", phone: null, website: "maisontazi.ma", address: "2 Place des Ferblantiers", city: "Marrakech", country: "MA", currency: "MAD", notes: null, lead_id: 12, engagements_count: 1, created_at: "2026-09-21T16:00:00Z" },
+  { id: 6, name: "Sahara Solar", legal_name: "Sahara Solar SA", ice: "004556321000012", contact_name: "Karim Ouajdi", email: "karim@saharasolar.ma", phone: "+212 6 70 44 55 66", website: "saharasolar.ma", address: "Zone Industrielle, Lot 42", city: "Ouarzazate", country: "MA", currency: "MAD", notes: null, lead_id: null, engagements_count: 4, created_at: "2026-10-02T08:00:00Z" },
+];
+let nextClientId = 7;
+
 function json(res, status, body, cookies = []) {
   res.writeHead(status, {
     "Content-Type": "application/json",
@@ -143,6 +153,25 @@ http.createServer(async (req, res) => {
   if (path === "/api/v1/auth/me") return json(res, 200, { data: user });
   if (path === "/api/v1/admin/overview") return json(res, 200, { data: overview });
   if (path === "/api/v1/admin/leads") return json(res, 200, leadsPage);
+  if (path === "/api/v1/admin/clients" && req.method === "GET") {
+    const q = (url.searchParams.get("q") || "").toLowerCase().trim();
+    const hit = (c) =>
+      !q || [c.name, c.contact_name, c.email, c.city].filter(Boolean).some((v) => v.toLowerCase().includes(q));
+    return json(res, 200, { data: clients.filter(hit) });
+  }
+  if (path === "/api/v1/admin/clients" && req.method === "POST") {
+    let body = "";
+    for await (const chunk of req) body += chunk;
+    const input = JSON.parse(body || "{}");
+    if (!input.name) return json(res, 422, { message: "The name field is required.", errors: { name: ["The name field is required."] } });
+    const client = {
+      id: nextClientId++, legal_name: null, ice: null, contact_name: null, email: null,
+      phone: null, website: null, address: null, city: null, country: "Morocco", currency: "MAD",
+      notes: null, lead_id: null, engagements_count: 0, created_at: new Date().toISOString(), ...input,
+    };
+    clients.push(client);
+    return json(res, 201, { data: client });
+  }
   if (path === "/api/v1/admin/inbox") return json(res, 200, { data: [], unread: 1 });
   if (path === "/api/v1/admin/inbox/pulse") return json(res, 200, { data: { version: "1", unread: 1 } });
   if (path === "/api/v1/admin/scheduler-status") return json(res, 200, { data: { running: true, last_heartbeat: new Date().toISOString() } });
