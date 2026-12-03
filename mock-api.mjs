@@ -100,9 +100,36 @@ const tasks = [
   { ...bareTask, id: 82, title: "Send the FAC-2026-041 reminder to Oasis Travel", status: "done", priority: "normal", due_on: "2026-11-28", client_id: 1, client: "Oasis Travel", done_at: "2026-11-28T10:00:00Z", progress: 100 },
 ];
 
+// Demo data: enquiries as they arrive from the contact form.
+const demoLeads = [
+  { id: 91, name: "Karim Berrada", email: "karim@berradagroup.ma", phone: "0661234567", company: null,
+    service_interest: "Desert camp website", budget_range: "10,000 - 20,000 MAD",
+    message: "Salam, we run a small desert camp near Merzouga and our current site is just a Facebook page. We need a real website with online booking before the high season. French and English, photos are ready.",
+    note: null, status: "new", locale: "fr", source: "contact form", is_read: false, client: null,
+    reply_whatsapp: null, replies: [], created_at: "2026-12-01T10:00:00Z" },
+  { id: 92, name: "Sofia Mansouri", email: "sofia.m@gmail.com", phone: null, company: "Riad Sofia",
+    service_interest: "Riad photoshoot site", budget_range: null,
+    message: "Hello, I would like a quote for a website for my riad with a photo gallery and a booking form.",
+    note: "Called on 2 Dec - sends the photos this week.", status: "contacted", locale: "en", source: "contact form", is_read: true, client: null,
+    reply_whatsapp: null, replies: [], created_at: "2026-11-29T15:00:00Z" },
+  { id: 93, name: "Youssef Alami", email: "y.alami@atlasoutdoor.ma", phone: "+212 6 70 11 22 33", company: "Atlas Outdoor",
+    service_interest: "Online shop", budget_range: "20,000+ MAD",
+    message: "We sell hiking gear and want to move from Instagram DMs to a proper online shop with payment.",
+    note: null, status: "quoted", locale: "fr", source: "contact form", is_read: true, client: null,
+    reply_whatsapp: null, replies: [], created_at: "2026-11-25T09:30:00Z" },
+  { id: 94, name: "Lina Cherkaoui", email: "lina@ceramiques-safi.ma", phone: null, company: "Ceramiques Safi",
+    service_interest: "Website redesign", budget_range: "5,000 - 10,000 MAD",
+    message: "Our site is ten years old. We want something simple and beautiful that shows the workshop and the catalog.",
+    note: null, status: "won", locale: "fr", source: "contact form", is_read: true,
+    client: { id: 5, name: "Maison Tazi Gallery" }, reply_whatsapp: null, replies: [], created_at: "2026-10-12T14:00:00Z" },
+  { id: 95, name: "Spam King", email: "seo-offer@spam.example", phone: null, company: null,
+    service_interest: null, budget_range: null, message: "Buy backlinks cheap!!!",
+    note: null, status: "lost", locale: "en", source: "contact form", is_read: true, client: null,
+    reply_whatsapp: null, replies: [], created_at: "2026-10-02T08:00:00Z" },
+];
 const leadsPage = {
-  data: [],
-  meta: { current_page: 1, last_page: 1, total: 2, counts: { new: 1, contacted: 1, quoted: 0, won: 0, lost: 0 }, unread: 1 },
+  data: demoLeads,
+  meta: { current_page: 1, last_page: 1, total: 5, counts: { new: 1, contacted: 1, quoted: 1, won: 1, lost: 1 }, unread: 1 },
 };
 
 const clients = [
@@ -296,7 +323,35 @@ http.createServer(async (req, res) => {
   if (path === "/logout" && req.method === "POST") return json(res, 204, null);
   if (path === "/api/v1/auth/me") return json(res, 200, { data: user });
   if (path === "/api/v1/admin/overview") return json(res, 200, { data: overview });
-  if (path === "/api/v1/admin/leads") return json(res, 200, leadsPage);
+  if (path === "/api/v1/admin/leads") {
+    const status = url.searchParams.get("status");
+    const q = (url.searchParams.get("q") || "").toLowerCase().trim();
+    let rows = demoLeads;
+    if (status) rows = rows.filter((l) => l.status === status);
+    if (q) rows = rows.filter((l) => [l.name, l.email, l.company, l.phone].filter(Boolean).some((v) => v.toLowerCase().includes(q)));
+    return json(res, 200, { data: rows, meta: { ...leadsPage.meta, total: rows.length } });
+  }
+  const leadOne = path.match(/^\/api\/v1\/admin\/leads\/(\d+)$/);
+  if (leadOne && req.method === "GET") {
+    const l = demoLeads.find((x) => x.id === Number(leadOne[1]));
+    if (!l) return json(res, 404, { message: "Not found" });
+    return json(res, 200, { data: l });
+  }
+  if (leadOne && req.method === "PATCH") {
+    let body = "";
+    for await (const chunk of req) body += chunk;
+    const input = JSON.parse(body || "{}");
+    const l = demoLeads.find((x) => x.id === Number(leadOne[1]));
+    if (!l) return json(res, 404, { message: "Not found" });
+    Object.assign(l, input);
+    return json(res, 200, { data: l });
+  }
+  if (leadOne && req.method === "DELETE") {
+    const i = demoLeads.findIndex((x) => x.id === Number(leadOne[1]));
+    if (i >= 0) demoLeads.splice(i, 1);
+    res.writeHead(204, { "Access-Control-Allow-Origin": "http://localhost:3200", "Access-Control-Allow-Credentials": "true" });
+    return res.end();
+  }
   if (path === "/api/v1/admin/clients" && req.method === "GET") {
     const q = (url.searchParams.get("q") || "").toLowerCase().trim();
     const hit = (c) =>

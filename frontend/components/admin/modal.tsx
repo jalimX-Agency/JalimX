@@ -52,7 +52,9 @@ export function Modal({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className={`m-auto ${
+      // No outline: the frame is the border; a focus ring doubled it
+      // when a notification link opened the dialog directly.
+      className={`m-auto outline-none ${
         huge
           ? "h-[100dvh] max-h-none w-[100vw] rounded-none sm:h-fit sm:max-h-[calc(100dvh-2rem)] sm:w-[min(64rem,calc(100vw-2rem))] sm:rounded-[6px]"
           : `max-h-[calc(100dvh-2rem)] ${
