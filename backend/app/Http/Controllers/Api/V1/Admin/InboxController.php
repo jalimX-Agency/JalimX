@@ -176,11 +176,14 @@ class InboxController extends Controller
             return response()->json(['data' => []]);
         }
 
-        $like = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $q).'%';
+        // Lower-cased on both sides: Postgres LIKE is case-sensitive, MySQL's is not.
+        // '!' is the escape character: portable, unlike a backslash, which
+        // MySQL and Postgres assume by default but SQLite does not.
+        $like = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $q).'%';
 
         $hits = WhatsAppMessage::query()
             ->whereHas('contact', fn ($c) => \App\Support\ClientScope::apply($c, $request->user(), 'client_id', 'inbox.unlinked'))
-            ->where('body', 'like', $like)
+            ->whereRaw("lower(body) like ? escape '!'", [mb_strtolower($like)])
             ->with('contact:id,name,wa_id,client_id', 'contact.client:id,name')
             ->orderByDesc('sent_at')
             ->limit(40)
