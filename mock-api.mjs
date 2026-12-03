@@ -132,6 +132,47 @@ const leadsPage = {
   meta: { current_page: 1, last_page: 1, total: 5, counts: { new: 1, contacted: 1, quoted: 1, won: 1, lost: 1 }, unread: 1 },
 };
 
+// Demo data: the WhatsApp inbox. Today is 2026-12-03 in the shots.
+const demoInboxContacts = [
+  { id: 1, wa_id: "212661234567", name: "Yasmine El Fassi", client: { id: 1, name: "Riad Dar Zellige" }, is_self: false,
+    unread: 2, follow_up: null, last_message_at: "2026-12-03T16:51:00Z", reply_until: "2026-12-04T16:50:00Z",
+    last: { direction: "in", type: "audio", body: null, status: "received" } },
+  { id: 2, wa_id: "212655987654", name: "Omar Bennis", client: { id: 2, name: "Atlas Trek Co." }, is_self: false,
+    unread: 0, follow_up: "2026-12-03T13:10:00Z", last_message_at: "2026-12-03T13:05:00Z", reply_until: "2026-12-04T11:40:00Z",
+    last: { direction: "out", type: "text", body: "Perfect, I will send the first draft on Monday.", status: "read" } },
+  { id: 3, wa_id: "212670889900", name: "Nadia", client: null, is_self: false,
+    unread: 0, follow_up: null, last_message_at: "2026-11-30T10:20:00Z", reply_until: null,
+    last: { direction: "in", type: "text", body: "Salam, how much for a small site for my bakery?", status: "received" } },
+  { id: 4, wa_id: "212600000000", name: null, client: null, is_self: true,
+    unread: 0, follow_up: null, last_message_at: "2026-12-03T07:00:00Z", reply_until: null,
+    last: { direction: "out", type: "text", body: "Reminder: Send the FAC-2026-041 reminder to Oasis Travel", status: "read" } },
+];
+const demoQuick = [
+  { id: 1, shortcut: "salam", body: "Salam! Thanks for writing, I come back to you today." },
+  { id: 2, shortcut: "prices", body: "Sites start at 5,000 MAD, online shops from 12,000 MAD. Tell me what you need and I send a clear quote." },
+  { id: 3, shortcut: "payment", body: "40% to start, the rest at delivery. CIH transfer or cash." },
+];
+const demoThreads = {
+  1: [
+    { id: 101, wamid: "wam1", direction: "in", type: "text", body: "Salam Mohamed, did the contact page go live? The riad season starts soon.", media: null, extra: null, status: "received", error: null, context_wamid: null, source: null, document_id: null, sent_at: "2026-12-03T15:20:00Z" },
+    { id: 102, wamid: "wam2", direction: "out", type: "text", body: "Salam Yasmine, yes it is live since this morning. I am sending you the link in a moment.", media: null, extra: null, status: "read", error: null, context_wamid: null, source: "reply", document_id: null, sent_at: "2026-12-03T15:35:00Z" },
+    { id: 103, wamid: "wam3", direction: "in", type: "audio", body: null, media: { available: true, mime: "audio/ogg", name: null, size: 184320 }, extra: null, status: "received", error: null, context_wamid: null, source: null, document_id: null, sent_at: "2026-12-03T16:50:00Z" },
+    { id: 104, wamid: "wam4", direction: "in", type: "text", body: "Also the booking form still shows the old prices, can you check?", media: null, extra: null, status: "received", error: null, context_wamid: "wam2", source: null, document_id: null, sent_at: "2026-12-03T16:51:00Z" },
+  ],
+  2: [
+    { id: 201, wamid: "wam5", direction: "out", type: "template", body: "Invoice FAC-2026-038 for Atlas Trek Co. — 4,500 MAD due 10 Dec.", media: { available: true, mime: "application/pdf", name: "FAC-2026-038.pdf", size: 92160 }, extra: null, status: "delivered", error: null, context_wamid: null, source: "invoice", document_id: 38, sent_at: "2026-12-03T11:40:00Z" },
+    { id: 202, wamid: "wam6", direction: "in", type: "text", body: "Received, thank you. Payment next week.", media: null, extra: null, status: "received", error: null, context_wamid: "wam5", source: null, document_id: null, sent_at: "2026-12-03T11:42:00Z" },
+    { id: 203, wamid: "wam7", direction: "in", type: "reaction", body: "👍", media: null, extra: null, status: "received", error: null, context_wamid: "wam5", source: null, document_id: null, sent_at: "2026-12-03T11:43:00Z" },
+    { id: 204, wamid: "wam8", direction: "out", type: "text", body: "Perfect, I will send the first draft on Monday.", media: null, extra: null, status: "read", error: null, context_wamid: null, source: "reply", document_id: null, sent_at: "2026-12-03T13:05:00Z" },
+  ],
+  3: [
+    { id: 301, wamid: "wam9", direction: "in", type: "text", body: "Salam, how much for a small site for my bakery?", media: null, extra: null, status: "received", error: null, context_wamid: null, source: null, document_id: null, sent_at: "2026-11-30T10:20:00Z" },
+  ],
+  4: [
+    { id: 401, wamid: "wam10", direction: "out", type: "text", body: "Reminder: Send the FAC-2026-041 reminder to Oasis Travel", media: null, extra: null, status: "read", error: null, context_wamid: null, source: "reminder", document_id: null, sent_at: "2026-12-03T07:00:00Z" },
+  ],
+};
+
 const clients = [
   { id: 1, name: "Riad Dar Zellige", legal_name: "Dar Zellige SARL", ice: "002345678000091", contact_name: "Yasmine El Fassi", email: "yasmine@darzellige.ma", phone: "+212 6 61 23 45 67", website: "darzellige.ma", address: "14 Derb Jdid, Medina", city: "Marrakech", country: "MA", currency: "MAD", notes: null, lead_id: null, engagements_count: 3, created_at: "2026-01-12T09:00:00Z" },
   { id: 2, name: "Atlas Trek Co.", legal_name: null, ice: null, contact_name: "Omar Bennis", email: "omar@atlastrek.co", phone: "+212 6 55 98 76 54", website: null, address: null, city: "Imlil", country: "MA", currency: "MAD", notes: null, lead_id: null, engagements_count: 1, created_at: "2026-03-04T10:00:00Z" },
@@ -392,8 +433,78 @@ http.createServer(async (req, res) => {
     const extra = clientDetails[c.id] || { engagements: [], documents: [], credentials: [] };
     return json(res, 200, { data: { ...c, ...extra } });
   }
-  if (path === "/api/v1/admin/inbox") return json(res, 200, { data: [], unread: 1 });
-  if (path === "/api/v1/admin/inbox/pulse") return json(res, 200, { data: { version: "1", unread: 1 } });
+  if (path === "/api/v1/admin/inbox") return json(res, 200, { data: demoInboxContacts, unread: 2 });
+  if (path === "/api/v1/admin/inbox/pulse") return json(res, 200, { data: { version: "1", unread: 2 } });
+  if (path.startsWith("/whatsapp/media/") && path.endsWith("/201")) {
+    const pdf = "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 200]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj\n4 0 obj<</Length 60>>stream\nBT /F1 18 Tf 30 100 Td (DEMO invoice PDF) Tj ET\nendstream endobj\n5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\ntrailer<</Root 1 0 R/Size 6>>\n%%EOF";
+    res.writeHead(200, { "Content-Type": "application/pdf", "Access-Control-Allow-Origin": "*" }); return res.end(pdf);
+  }
+  if (path.startsWith("/whatsapp/media/")) {
+    const n = 8000, buf = Buffer.alloc(44 + n * 2);
+    buf.write("RIFF", 0); buf.writeUInt32LE(36 + n * 2, 4); buf.write("WAVEfmt ", 8); buf.writeUInt32LE(16, 16); buf.writeUInt16LE(1, 20);
+    buf.writeUInt16LE(1, 22); buf.writeUInt32LE(8000, 24); buf.writeUInt32LE(16000, 28); buf.writeUInt16LE(2, 32); buf.writeUInt16LE(16, 34);
+    buf.write("data", 36); buf.writeUInt32LE(n * 2, 40);
+    for (let i = 0; i < n; i++) buf.writeInt16LE(Math.round(Math.sin(i / 9) * 6000), 44 + i * 2);
+    res.writeHead(200, { "Content-Type": "audio/wav", "Access-Control-Allow-Origin": "*" }); return res.end(buf);
+  }
+  if (path === "/api/v1/admin/inbox/search") {
+    const q = (new URL(req.url, "http://x").searchParams.get("q") || "").toLowerCase();
+    const hits = [];
+    for (const c of demoInboxContacts) for (const m of demoThreads[c.id] ?? []) {
+      if (m.body && q.length > 1 && m.body.toLowerCase().includes(q)) hits.push({ message_id: m.id, contact_id: c.id, who: c.client?.name ?? c.name ?? "+" + c.wa_id, direction: m.direction, body: m.body, sent_at: m.sent_at });
+    }
+    return json(res, 200, { data: hits.sort((a, b) => b.sent_at.localeCompare(a.sent_at)) });
+  }
+  if (path === "/api/v1/admin/inbox/quick-replies" && req.method === "GET") return json(res, 200, { data: demoQuick });
+  if (path === "/api/v1/admin/inbox/quick-replies" && req.method === "POST") {
+    let body = ""; for await (const chunk of req) body += chunk;
+    const input = JSON.parse(body || "{}");
+    const found = demoQuick.find((x) => x.shortcut === input.shortcut);
+    if (found) found.body = input.body; else demoQuick.push({ id: Date.now(), ...input });
+    return json(res, 201, { data: found ?? demoQuick[demoQuick.length - 1] });
+  }
+  const qrDel = path.match(/^\/api\/v1\/admin\/inbox\/quick-replies\/(\d+)$/);
+  if (qrDel && req.method === "DELETE") { const i = demoQuick.findIndex((x) => x.id === Number(qrDel[1])); if (i >= 0) demoQuick.splice(i, 1); res.writeHead(204); return res.end(); }
+  const inboxFollow = path.match(/^\/api\/v1\/admin\/inbox\/(\d+)\/follow-up$/);
+  if (inboxFollow && req.method === "PUT") {
+    let body = ""; for await (const chunk of req) body += chunk;
+    const c = demoInboxContacts.find((x) => x.id === Number(inboxFollow[1]));
+    if (!c) return json(res, 404, { message: "Not found" });
+    c.follow_up = JSON.parse(body || "{}").on ? new Date().toISOString() : null;
+    return json(res, 200, { data: c });
+  }
+  const inboxOne = path.match(/^\/api\/v1\/admin\/inbox\/(\d+)$/);
+  if (inboxOne && req.method === "GET") {
+    const c = demoInboxContacts.find((x) => x.id === Number(inboxOne[1]));
+    if (!c) return json(res, 404, { message: "Not found" });
+    return json(res, 200, { data: { contact: c, messages: demoThreads[c.id] ?? [] } });
+  }
+  const inboxReply = path.match(/^\/api\/v1\/admin\/inbox\/(\d+)\/reply$/);
+  if (inboxReply && req.method === "POST") {
+    let body = "";
+    for await (const chunk of req) body += chunk;
+    const text = (body.match(/name="text"\r\n\r\n([\s\S]*?)\r\n--/) ?? [])[1] ?? "";
+    const fileHead = body.match(/name="file"; filename="([^"]*)"\r\nContent-Type: ([^\r]*)/);
+    const isAudio = !!fileHead && fileHead[2].startsWith("audio/");
+    const msg = { id: Date.now(), wamid: null, direction: "out", type: isAudio ? "audio" : "text", body: isAudio ? null : text,
+      media: isAudio ? { available: true, mime: fileHead[2], name: fileHead[1], size: 24000 } : null, extra: null,
+      status: "sent", error: null, context_wamid: null, source: "reply", document_id: null, sent_at: new Date().toISOString() };
+    const cc = demoInboxContacts.find((x) => x.id === Number(inboxReply[1]));
+    if (cc) { cc.last = { direction: "out", type: msg.type, body: msg.body, status: "sent" }; cc.last_message_at = msg.sent_at; }
+    const id = Number(inboxReply[1]);
+    demoThreads[id] = [...(demoThreads[id] ?? []), msg];
+    return json(res, 200, { data: [msg] });
+  }
+  const inboxLink = path.match(/^\/api\/v1\/admin\/inbox\/(\d+)\/client$/);
+  if (inboxLink && req.method === "POST") {
+    let body = "";
+    for await (const chunk of req) body += chunk;
+    const c = demoInboxContacts.find((x) => x.id === Number(inboxLink[1]));
+    if (!c) return json(res, 404, { message: "Not found" });
+    const cid = Number((JSON.parse(body || "{}")).client_id) || null;
+    c.client = cid ? { id: cid, name: clients.find((x) => x.id === cid)?.name ?? "" } : null;
+    return json(res, 200, { data: c });
+  }
   if (path === "/api/v1/admin/scheduler-status") return json(res, 200, { data: { running: true, last_heartbeat: new Date().toISOString() } });
   if (path === "/api/v1/admin/invoicing-settings") {
     return json(res, 200, {
