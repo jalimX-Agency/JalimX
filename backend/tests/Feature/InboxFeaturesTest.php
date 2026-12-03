@@ -237,4 +237,16 @@ class InboxFeaturesTest extends TestCase
         $this->assertStringContainsString('audio/ogg; codecs=opus', $upload);
         $this->assertStringNotContainsString('audio/mp4', $upload);
     }
+
+    public function test_the_voice_flag_can_be_switched_off_by_config(): void
+    {
+        $seen = [];
+        $this->fakeWhatsApp($seen);
+        config(['services.whatsapp.voice_flag' => false]);
+        Sanctum::actingAs(User::factory()->owner()->create());
+        $c = $this->contact();
+        $this->post("/api/v1/admin/inbox/{$c->id}/reply", ['file' => UploadedFile::fake()->createWithContent('n.ogg', 'OggS'.str_repeat("\0", 200))], ['Accept' => 'application/json'])->assertCreated();
+        $send = collect($seen)->first(fn ($r) => str_ends_with($r->url(), '/messages'));
+        $this->assertArrayNotHasKey('voice', $send['audio']);
+    }
 }

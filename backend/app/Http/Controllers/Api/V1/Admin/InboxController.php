@@ -280,14 +280,14 @@ class InboxController extends Controller
         return [$bytes, $name, $mime];
     }
 
-    /** Re-encode any audio to mono ogg/opus. Null when ffmpeg is missing or fails. */
+    /** Re-encode any audio to mono 16 kHz ogg/opus, the shape of a phone's own voice note. Null when ffmpeg is missing or fails. */
     private function toOggOpus(string $bytes): ?string
     {
         $in = tempnam(sys_get_temp_dir(), 'vn');
         $out = tempnam(sys_get_temp_dir(), 'vn');
         file_put_contents($in, $bytes);
         $code = 1;
-        @exec('ffmpeg -y -loglevel error -i '.escapeshellarg($in).' -vn -map_metadata -1 -ac 1 -ar 48000 -c:a libopus -b:a 32k -application voip -f ogg '.escapeshellarg($out).' 2>&1', $log, $code);
+        @exec('ffmpeg -y -loglevel error -i '.escapeshellarg($in).' -vn -map_metadata -1 -fflags +bitexact -ac 1 -ar 16000 -c:a libopus -b:a 24k -vbr on -frame_duration 20 -application voip -avoid_negative_ts make_zero -f ogg '.escapeshellarg($out).' 2>&1', $log, $code);
         $ok = $code === 0 && is_file($out) && filesize($out) > 0;
         $converted = $ok ? (string) file_get_contents($out) : null;
         @unlink($in);

@@ -75,6 +75,8 @@ return [
         'token' => env('WHATSAPP_TOKEN'),
         'phone_number_id' => env('WHATSAPP_PHONE_NUMBER_ID'),
         'business_account_id' => env('WHATSAPP_BUSINESS_ACCOUNT_ID'),
+        // Send ogg/opus as a real voice note. Set to false to send plain audio again.
+        'voice_flag' => env('WHATSAPP_VOICE_FLAG', true),
         // International format, no "+" or leading zeros: 2126XXXXXXXX.
         'recipient' => env('WHATSAPP_RECIPIENT'),
         // Signs every webhook Meta posts, so a forged one is refused.
