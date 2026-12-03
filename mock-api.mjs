@@ -9,7 +9,7 @@ const user = {
   name: "Mohamed Jalim",
   email: "jalimxagency@gmail.com",
   roles: ["owner"],
-  permissions: ["*"],
+  permissions: ["money.view", "logins.view", "logins.manage", "logins.reveal", "leads.view", "inbox.view", "ai.use"],
 };
 
 const overview = {
@@ -114,6 +114,95 @@ const clients = [
 ];
 let nextClientId = 7;
 
+// Demo data: one client's own page, with its work, paper and logins.
+const workTypes = [
+  { id: 1, name: "Site web", description: "Design and build of a website.", slug: "site-web", position: 1, needs_logins: true, is_active: true },
+  { id: 2, name: "SEO", description: "Search visibility, month by month.", slug: "seo", position: 2, needs_logins: true, is_active: true },
+  { id: 3, name: "Maintenance", description: "Updates, backups, small fixes.", slug: "maintenance", position: 3, needs_logins: true, is_active: true },
+];
+
+const clientDetails = {
+  1: {
+    engagements: [
+      {
+        id: 13, client_id: 1, title: "Website redesign", status: "active", billing: "one_off",
+        payment_timing: "end", budget: "18000.00", starts_on: "2026-09-15", ends_on: null,
+        description: "New site, booking-first, French and English.", case_study_id: null, case_study: null,
+        work_types: [{ id: 1, name: "Site web", needs_logins: true }],
+        attachments: [{ id: 5, engagement_id: 13, kind: "contract", name: "contract-redesign.pdf", size: 182344, viewable: true, created_at: "2026-09-15T10:00:00Z" }],
+        tasks: [
+          { id: 90, engagement_id: 13, client_id: 1, work: "Website redesign", client: "Riad Dar Zellige", title: "Build the rooms pages", status: "doing", priority: "high", progress: 40, notes: null, checklist: [{ text: "Suite page", done: true }, { text: "Room pages", done: false }, { text: "Photos", done: false }], due_on: "2026-12-05", due_time: null, repeat: null, reminders: [], done_at: null, created_at: "2026-11-10T09:00:00Z" },
+          { id: 91, engagement_id: 13, client_id: 1, work: "Website redesign", client: "Riad Dar Zellige", title: "Collect the new photos from Yasmine", status: "waiting", priority: "normal", progress: 0, notes: null, checklist: [], due_on: "2026-12-08", due_time: null, repeat: null, reminders: [], done_at: null, created_at: "2026-11-20T09:00:00Z" },
+        ],
+        created_at: "2026-09-15T10:00:00Z",
+      },
+      {
+        id: 14, client_id: 1, title: "Monthly SEO", status: "active", billing: "monthly",
+        payment_timing: "start", budget: "2800.00", starts_on: "2026-06-01", ends_on: null,
+        description: null, case_study_id: null, case_study: null,
+        work_types: [{ id: 2, name: "SEO", needs_logins: true }],
+        attachments: [],
+        tasks: [
+          { id: 92, engagement_id: 14, client_id: 1, work: "Monthly SEO", client: "Riad Dar Zellige", title: "November report", status: "done", priority: "normal", progress: 100, notes: null, checklist: [], due_on: "2026-11-30", due_time: null, repeat: null, reminders: [], done_at: "2026-11-30T16:00:00Z", created_at: "2026-11-01T09:00:00Z" },
+        ],
+        created_at: "2026-06-01T10:00:00Z",
+      },
+      {
+        id: 15, client_id: 1, title: "Google Business setup", status: "done", billing: "one_off",
+        payment_timing: "end", budget: "1500.00", starts_on: "2026-04-02", ends_on: "2026-04-10",
+        description: null, case_study_id: null, case_study: null,
+        work_types: [], attachments: [], tasks: [],
+        created_at: "2026-04-02T10:00:00Z",
+      },
+    ],
+    documents: [
+      {
+        id: 51, client_id: 1, engagement_id: 14, type: "invoice", status: "sent",
+        number: "FAC-2026-036", issue_date: "2026-11-01", due_date: "2026-11-25", period: "2026-11-01",
+        credit_for_id: null, auto_generated: true, reminders_sent: 1, last_reminded_at: "2026-11-28T10:00:00Z",
+        currency: "MAD", tva_rate: "20", discount_type: null, discount_value: null, discount_label: null,
+        subject: "Monthly SEO - November", notes: null, terms: null,
+        items: [{ id: 1, position: 1, description: "SEO retainer - November 2026", quantity: "1", unit_price: "2800.00", total: "2800.00" }],
+        payments: [{ id: 31, amount: "2000.00", paid_on: "2026-11-20", method: "transfer", reference: "TRF-447", whatsapp_sent_at: null }],
+        totals: { gross: "2800.00", discount: "0.00", subtotal: "2800.00", tva: "560.00", total: "3360.00", paid: "2000.00", credited: "0.00", due: "1360.00" },
+        settled: false, overdue: true, editable: false, client_details_changed: false,
+        whatsapp: { status: "sent", error: null, sent_at: "2026-11-01T09:05:00Z" },
+        created_at: "2026-11-01T09:00:00Z",
+      },
+      {
+        id: 52, client_id: 1, engagement_id: 13, type: "quote", status: "draft",
+        number: null, issue_date: null, due_date: null, period: null,
+        credit_for_id: null, auto_generated: false, reminders_sent: 0, last_reminded_at: null,
+        currency: "MAD", tva_rate: "20", discount_type: null, discount_value: null, discount_label: null,
+        subject: "Website redesign - phase 2", notes: null, terms: null,
+        items: [{ id: 2, position: 1, description: "Booking engine integration", quantity: "1", unit_price: "18000.00", total: "18000.00" }],
+        payments: [],
+        totals: { gross: "18000.00", discount: "0.00", subtotal: "18000.00", tva: "3600.00", total: "21600.00", paid: "0.00", credited: "0.00", due: "0.00" },
+        settled: false, overdue: false, editable: true, client_details_changed: false,
+        whatsapp: null,
+        created_at: "2026-11-26T14:00:00Z",
+      },
+      {
+        id: 53, client_id: 1, engagement_id: 13, type: "invoice", status: "sent",
+        number: "FAC-2026-029", issue_date: "2026-10-01", due_date: "2026-10-15", period: null,
+        credit_for_id: null, auto_generated: false, reminders_sent: 0, last_reminded_at: null,
+        currency: "MAD", tva_rate: "20", discount_type: null, discount_value: null, discount_label: null,
+        subject: "Website redesign - first half", notes: null, terms: null,
+        items: [{ id: 3, position: 1, description: "Website redesign - first payment", quantity: "1", unit_price: "9000.00", total: "9000.00" }],
+        payments: [{ id: 32, amount: "10800.00", paid_on: "2026-10-12", method: "transfer", reference: "TRF-302", whatsapp_sent_at: "2026-10-12T11:00:00Z" }],
+        totals: { gross: "9000.00", discount: "0.00", subtotal: "9000.00", tva: "1800.00", total: "10800.00", paid: "10800.00", credited: "0.00", due: "0.00" },
+        settled: true, overdue: false, editable: false, client_details_changed: false,
+        whatsapp: null,
+        created_at: "2026-10-01T09:00:00Z",
+      },
+    ],
+    credentials: [
+      { id: 21, client_id: 1, engagement_id: 13, label: "WordPress admin", url: "https://darzellige.ma/wp-admin", username: "yasmine", has_secret: true, has_notes: false, updated_at: "2026-09-20T10:00:00Z" },
+      { id: 22, client_id: 1, engagement_id: null, label: "Booking engine (Cloudbeds)", url: "https://apps.cloudbeds.com", username: "riad@darzellige.ma", has_secret: true, has_notes: true, updated_at: "2026-05-04T10:00:00Z" },
+    ],
+  },
+};
+
 function json(res, status, body, cookies = []) {
   res.writeHead(status, {
     "Content-Type": "application/json",
@@ -158,6 +247,16 @@ http.createServer(async (req, res) => {
     const hit = (c) =>
       !q || [c.name, c.contact_name, c.email, c.city].filter(Boolean).some((v) => v.toLowerCase().includes(q));
     return json(res, 200, { data: clients.filter(hit) });
+  }
+  const clientOne = path.match(/^\/api\/v1\/admin\/clients\/(\d+)$/);
+  if (clientOne && req.method === "GET") {
+    const c = clients.find((x) => x.id === Number(clientOne[1]));
+    if (!c) return json(res, 404, { message: "Not found" });
+    const extra = clientDetails[c.id] || { engagements: [], documents: [], credentials: [] };
+    return json(res, 200, { data: { ...c, ...extra } });
+  }
+  if (path === "/api/v1/admin/work-types" && req.method === "GET") {
+    return json(res, 200, { data: workTypes });
   }
   if (path === "/api/v1/admin/clients" && req.method === "POST") {
     let body = "";

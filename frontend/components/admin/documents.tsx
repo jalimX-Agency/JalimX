@@ -89,12 +89,25 @@ function state(doc: BillingDocument): { label: string; tone: string } {
   return { label: "Sent", tone: "text-[var(--fg-dim)]" };
 }
 
-export function Documents({ client }: { client: Client }) {
+export function Documents({
+  client,
+  signalStart,
+}: {
+  client: Client;
+  /** The page's "+ Invoice" / "+ Quote" quick actions bump this after switching tabs. */
+  signalStart?: { type: DocumentType; n: number };
+}) {
   const [rows, setRows] = useState<BillingDocument[]>(client.documents ?? []);
   const [open, setOpen] = useState<number | null>(null);
   const [starting, setStarting] = useState<DocumentType | null>(null);
   const [busy, setBusy] = useState(false);
   const toast = useToast();
+
+  const [seenStart, setSeenStart] = useState(0);
+  if (signalStart && signalStart.n !== seenStart) {
+    setSeenStart(signalStart.n);
+    setStarting(signalStart.type);
+  }
 
   const engagements = client.engagements ?? [];
 
@@ -139,38 +152,13 @@ export function Documents({ client }: { client: Client }) {
     }
   }
 
-  /*
-   * What is still owed, across every issued invoice that was not cancelled.
-   * Quotes are left out: a quote is a hope, not a debt.
-   */
-  const outstanding = rows
-    .filter((d) => d.type === "invoice" && d.status === "sent")
-    .reduce((sum, d) => sum + Number(d.totals.due), 0);
-
-  const issued = rows.filter((d) => d.type === "invoice" && d.status !== "draft");
-
-  /*
-   * "All settled" is only true once something has actually been issued.
-   * A page holding nothing but a draft has settled nothing.
-   */
-  const summary =
-    rows.length === 0
-      ? "Money"
-      : outstanding > 0
-        ? `${money(String(outstanding), client.currency)} outstanding`
-        : issued.length > 0
-          ? "All settled"
-          : "Nothing issued yet";
-
+  /* The owing figure lives in the page's opening sentence now; this tab
+     just lists the paper. */
   return (
     <section className="border border-[var(--hairline)] bg-[var(--panel)]">
       <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[var(--hairline)] px-5 py-3.5">
-        <h2
-          className={`font-mono text-[0.66rem] uppercase tracking-[0.14em] ${
-            outstanding > 0 ? "text-[var(--color-signal)]" : "text-[var(--fg-dim)]"
-          }`}
-        >
-          {summary}
+        <h2 className="font-mono text-[0.66rem] uppercase tracking-[0.14em] text-[var(--fg-dim)]">
+          Quotes & invoices
         </h2>
         <div className="flex items-center gap-4">
           <button

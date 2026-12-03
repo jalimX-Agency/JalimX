@@ -12,7 +12,20 @@ import { Engagements } from "@/components/admin/engagements";
 import { Logins } from "@/components/admin/logins";
 import { PageSkeleton, PanelsSkeleton } from "@/components/admin/skeleton";
 import { useToast } from "@/components/admin/toast";
-import { admin, can, isSignedOut, type Client } from "@/lib/admin/client";
+import { admin, can, isSignedOut, type Client, type DocumentType } from "@/lib/admin/client";
+
+const money = (amount: number, currency: string) =>
+  `${amount.toLocaleString("en-GB", { minimumFractionDigits: amount % 1 ? 2 : 0 })} ${currency}`;
+
+/* Small bordered mono buttons, the same gesture as Today's quick actions. */
+const ACT =
+  "rounded-md border border-[var(--hairline)] bg-[var(--panel)] px-3.5 py-2 font-mono text-[0.66rem] uppercase tracking-[0.12em] transition-colors hover:border-[var(--fg)] disabled:opacity-40";
+const ACT_HOT =
+  "rounded-md border border-[var(--color-signal)] bg-[var(--color-signal-wash)] px-3.5 py-2 font-mono text-[0.66rem] uppercase tracking-[0.12em] text-[var(--color-signal-dim)] transition-colors hover:border-[var(--color-signal-dim)] disabled:opacity-40";
+const CHIP =
+  "rounded-full px-2 py-0.5 font-mono text-[0.58rem] uppercase tracking-[0.08em]";
+const CHIP_N = `${CHIP} bg-[var(--color-ink-wash)] text-[var(--fg-dim)]`;
+const CHIP_DUE = `${CHIP} bg-[var(--color-signal-wash)] text-[var(--color-signal-dim)]`;
 
 /**
  * One client, one page.
@@ -35,6 +48,11 @@ export default function ClientPage() {
   const [tab, setTab] = useState<Tab>("Work");
   const user = useAdminUser();
   const [detailsDirty, setDetailsDirty] = useState(false);
+  /* Bump a signal to ask a tab to open its add form after switching to it. */
+  const [workSignal, setWorkSignal] = useState(0);
+  const [loginSignal, setLoginSignal] = useState(0);
+  const [docSignal, setDocSignal] = useState<{ type: DocumentType; n: number }>({ type: "invoice", n: 0 });
+  const [reminding, setReminding] = useState(false);
   const ask = useConfirm();
   const toast = useToast();
 
@@ -114,6 +132,50 @@ export default function ClientPage() {
   ].filter(Boolean) as string[];
 
   /*
+   * The line you read before anything else on the page: what they owe, how
+   * late it is, and what is running. Owed money counts issued invoices only
+   * — a quote is a hope, not a debt.
+   */
+  const docs = client.documents ?? [];
+  const owed = docs.filter(
+    (d) => d.type === "invoice" && d.status === "sent" && Number(d.totals.due) > 0,
+  );
+  const outstanding = owed.reduce((sum, d) => sum + Number(d.totals.due), 0);
+  const today = new Date().toISOString().slice(0, 10);
+  const lateDays = owed.reduce((max, d) => {
+    if (!d.due_date || d.due_date >= today) return max;
+    return Math.max(max, Math.floor((Date.parse(today) - Date.parse(d.due_date)) / 86400000));
+  }, 0);
+  const running = (client.engagements ?? []).filter((e) => e.status === "active").length;
+  const loginCount = client.credentials?.length ?? 0;
+  const since = new Date(client.created_at).toLocaleDateString("en-GB", {
+    month: "short",
+    year: "numeric",
+  });
+  /* The invoice a reminder would chase: the most overdue, else the biggest debt. */
+  const chase = [...owed].sort((a, b) => {
+    const ao = a.due_date && a.due_date < today ? 1 : 0;
+    const bo = b.due_date && b.due_date < today ? 1 : 0;
+    if (ao !== bo) return bo - ao;
+    return Number(b.totals.due) - Number(a.totals.due);
+  })[0];
+
+  async function remind() {
+    if (!client || !chase) return;
+    setReminding(true);
+    try {
+      await admin.remindDocument(chase.id);
+      toast.success(
+        `Reminder sent${client.contact_name ? ` to ${client.contact_name.split(" ")[0]}` : ""} on WhatsApp.`,
+      );
+    } catch (e) {
+      toast.error(e, "Could not send the reminder.");
+    } finally {
+      setReminding(false);
+    }
+  }
+
+  /*
    * The page is as wide as the window and each panel decides for itself.
    * Work is a form with three columns and a list of files beside it, and
    * squeezing that into a reading measure wasted half the screen.
@@ -135,26 +197,14 @@ export default function ClientPage() {
           )}
         </div>
 
-        <div className="flex items-center gap-5 text-sm">
-          {client.lead_id && (
-            <Link
-              href={`/admin/leads/${client.lead_id}`}
-              className="text-[var(--link)] underline-offset-4 hover:underline"
-            >
-              From enquiry ↗
-            </Link>
-          )}
-          {client.website && (
-            <a
-              href={client.website}
-              target="_blank"
-              rel="noreferrer"
-              className="text-[var(--fg-dim)] underline-offset-4 hover:underline"
-            >
-              Their site ↗
-            </a>
-          )}
-        </div>
+        {client.lead_id && (
+          <Link
+            href={`/admin/leads/${client.lead_id}`}
+            className="text-sm text-[var(--link)] underline-offset-4 hover:underline"
+          >
+            From enquiry ↗
+          </Link>
+        )}
       </div>
 
       {/* The line you read before picking up the phone. Email and number are
@@ -184,12 +234,98 @@ export default function ClientPage() {
             No ICE
           </span>
         )}
+        {client.website && (
+          <a
+            href={client.website}
+            target="_blank"
+            rel="noreferrer"
+            className="text-[var(--link)] underline-offset-4 hover:underline"
+          >
+            {client.website.replace(/^https?:\/\//, "")} ↗
+          </a>
+        )}
+      </div>
+
+      {/* What needs you here, before any tab: the debt in orange, the rest quiet. */}
+      {(outstanding > 0 || running > 0 || loginCount > 0) && (
+        <p className="mt-5 max-w-3xl text-[0.95rem] leading-relaxed">
+          {outstanding > 0 && (
+            <span className="font-medium text-[var(--color-signal-dim)]">
+              They owe you {money(outstanding, client.currency)}
+              {lateDays > 0 ? `, ${lateDays} ${lateDays === 1 ? "day" : "days"} late` : ""}.{" "}
+            </span>
+          )}
+          <span className="text-[var(--fg-dim)]">
+            {[
+              running > 0 ? `${running} ${running === 1 ? "piece" : "pieces"} of work running` : null,
+              loginCount > 0 ? `${loginCount} ${loginCount === 1 ? "login" : "logins"} kept` : null,
+              `client since ${since}`,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </span>
+        </p>
+      )}
+
+      {/* The things you actually do from a client's page, one click each. */}
+      <div className="mt-4 flex flex-wrap gap-2">
+        {chase && (
+          <button type="button" onClick={remind} disabled={reminding} className={ACT_HOT}>
+            Remind · {money(Number(chase.totals.due), client.currency)}
+          </button>
+        )}
+        {seesMoney && (
+          <>
+            <button
+              type="button"
+              onClick={() => {
+                setTab("Money");
+                setDocSignal((s) => ({ type: "invoice", n: s.n + 1 }));
+              }}
+              className={ACT}
+            >
+              + Invoice
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setTab("Money");
+                setDocSignal((s) => ({ type: "quote", n: s.n + 1 }));
+              }}
+              className={ACT}
+            >
+              + Quote
+            </button>
+          </>
+        )}
+        <button
+          type="button"
+          onClick={() => {
+            setTab("Work");
+            setWorkSignal((n) => n + 1);
+          }}
+          className={ACT}
+        >
+          + Work
+        </button>
+        {needsLogins && (
+          <button
+            type="button"
+            onClick={() => {
+              setTab("Logins");
+              setLoginSignal((n) => n + 1);
+            }}
+            className={ACT}
+          >
+            + Login
+          </button>
+        )}
       </div>
 
       <div
         role="tablist"
         aria-label="This client"
-        className="mt-8 flex gap-6 border-b border-[var(--hairline)]"
+        className="mt-8 flex flex-wrap gap-6 border-b border-[var(--hairline)]"
       >
         {TABS.filter((t) => (t !== "Logins" || needsLogins) && (t !== "Money" || seesMoney)).map((t) => (
           <button
@@ -198,17 +334,23 @@ export default function ClientPage() {
             role="tab"
             aria-selected={tab === t}
             onClick={() => setTab(t)}
-            className={`-mb-px border-b px-1 pb-3 font-mono text-[0.66rem] uppercase tracking-[0.14em] transition-colors ${
+            className={`-mb-px flex items-center gap-2 border-b px-1 pb-3 font-mono text-[0.66rem] uppercase tracking-[0.14em] transition-colors ${
               tab === t
                 ? "border-[var(--fg)] text-[var(--fg)]"
                 : "border-transparent text-[var(--fg-faint)] hover:text-[var(--fg)]"
             }`}
           >
             {t}
+            {/* Each tab says what it holds, so the problem is visible from anywhere. */}
+            {t === "Work" && running > 0 && <span className={CHIP_N}>{running} running</span>}
+            {t === "Money" && outstanding > 0 && (
+              <span className={CHIP_DUE}>{money(outstanding, client.currency)} due</span>
+            )}
+            {t === "Logins" && loginCount > 0 && <span className={CHIP_N}>{loginCount}</span>}
             {t === "Details" && detailsDirty && (
               <span
                 aria-label="unsaved"
-                className="ml-2 inline-block h-1.5 w-1.5 rounded-full bg-[var(--color-signal)] align-middle"
+                className="inline-block h-1.5 w-1.5 rounded-full bg-[var(--color-signal)] align-middle"
               />
             )}
           </button>
@@ -218,18 +360,18 @@ export default function ClientPage() {
       {/* Both panels stay mounted: switching tabs must not throw away a half
           typed note or a half filled form. */}
       <div className="mt-8" hidden={tab !== "Work"}>
-        <Engagements client={client} />
+        <Engagements client={client} signalNew={workSignal} />
       </div>
 
       {seesMoney && (
         <div className="mt-8 max-w-5xl" hidden={tab !== "Money"}>
-          <Documents client={client} />
+          <Documents client={client} signalStart={docSignal} />
         </div>
       )}
 
       {needsLogins && (
         <div className="mt-8 max-w-5xl" hidden={tab !== "Logins"}>
-          <Logins client={client} />
+          <Logins client={client} signalNew={loginSignal} />
         </div>
       )}
 

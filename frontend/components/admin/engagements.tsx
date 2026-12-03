@@ -96,10 +96,17 @@ function timingHint(startsOn: string | null, timing: PaymentTiming): string {
     : `Months run from the ${day}th; each invoice is due on the ${day}th that opens its month.`;
 }
 
-export function Engagements({ client }: { client: Client }) {
+export function Engagements({ client, signalNew }: { client: Client; signalNew?: number }) {
   const [rows, setRows] = useState<Engagement[]>(client.engagements ?? []);
   const [open, setOpen] = useState<number | "new" | null>(null);
   const [types, setTypes] = useState<WorkType[]>([]);
+
+  /* The page's "+ Work" quick action bumps this after switching tabs. */
+  const [seenSignal, setSeenSignal] = useState(0);
+  if (signalNew && signalNew !== seenSignal) {
+    setSeenSignal(signalNew);
+    setOpen("new");
+  }
 
   // Fetched when the first editor opens, not on page load: most visits to
   // a client are to read, and only the editor needs the list.
@@ -129,11 +136,12 @@ export function Engagements({ client }: { client: Client }) {
     .filter((r) => r.billing === "monthly" && r.status === "active")
     .reduce((sum, r) => sum + Number(r.budget ?? 0), 0);
 
+  /* A plain sentence, not a readout: the numbers you would add up by hand. */
   const summary =
     rows.length === 0
-      ? "Work"
+      ? null
       : [
-          `${rows.length} ${rows.length === 1 ? "project" : "projects"}`,
+          `${rows.length} ${rows.length === 1 ? "piece" : "pieces"} of work`,
           oneOff > 0 ? `${money(String(oneOff), client.currency)} agreed` : null,
           perMonth > 0 ? `${money(String(perMonth), client.currency)} a month` : null,
         ]
@@ -141,13 +149,13 @@ export function Engagements({ client }: { client: Client }) {
           .join(" · ");
 
   return (
-    <section className="border border-[var(--hairline)] bg-[var(--panel)]">
-      {/* The tab above already says "Work", so this line spends itself on
-          the numbers you would otherwise add up by hand. */}
-      <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[var(--hairline)] px-5 py-3.5">
-        <h2 className="font-mono text-[0.66rem] uppercase tracking-[0.14em] text-[var(--fg-dim)]">
-          {summary}
-        </h2>
+    <>
+      {summary && <p className="mb-4 text-sm text-[var(--fg-dim)]">{summary}</p>}
+      <section className="border border-[var(--hairline)] bg-[var(--panel)]">
+        <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[var(--hairline)] px-5 py-3.5">
+          <h2 className="font-mono text-[0.66rem] uppercase tracking-[0.14em] text-[var(--fg-dim)]">
+            Work
+          </h2>
         <button
           type="button"
           onClick={() => setOpen(open === "new" ? null : "new")}
@@ -259,7 +267,8 @@ export function Engagements({ client }: { client: Client }) {
           ))}
         </ul>
       )}
-    </section>
+      </section>
+    </>
   );
 }
 

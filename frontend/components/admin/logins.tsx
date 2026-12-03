@@ -32,13 +32,20 @@ type WorkFilter = "all" | "none" | number;
 type SecretFilter = "all" | "with" | "without";
 type SortOrder = "name" | "recent" | "oldest";
 
-export function Logins({ client }: { client: Client }) {
+export function Logins({ client, signalNew }: { client: Client; signalNew?: number }) {
   const user = useAdminUser();
   const mayReveal = can(user, "logins.reveal");
   const mayManage = can(user, "logins.manage");
   const [rows, setRows] = useState<Credential[]>(client.credentials ?? []);
   const [open, setOpen] = useState<number | "new" | null>(null);
   const [selected, setSelected] = useState<Set<number>>(new Set());
+
+  /* The page's "+ Login" quick action bumps this after switching tabs. */
+  const [seenSignal, setSeenSignal] = useState(0);
+  if (signalNew && signalNew !== seenSignal) {
+    setSeenSignal(signalNew);
+    setOpen("new");
+  }
   const [protect, setProtect] = useState(true);
   const [emailing, setEmailing] = useState(false);
   const [to, setTo] = useState(client.email ?? "");
