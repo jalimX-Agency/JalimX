@@ -54,7 +54,7 @@ export function Modal({
       }}
       className={`m-auto ${
         huge
-          ? "h-[100dvh] max-h-none w-[100vw] rounded-none sm:h-auto sm:max-h-[calc(100dvh-2rem)] sm:w-[min(64rem,calc(100vw-2rem))] sm:rounded-[6px]"
+          ? "h-[100dvh] max-h-none w-[100vw] rounded-none sm:h-fit sm:max-h-[calc(100dvh-2rem)] sm:w-[min(64rem,calc(100vw-2rem))] sm:rounded-[6px]"
           : `max-h-[calc(100dvh-2rem)] ${
               wide ? "w-[min(40rem,calc(100vw-2rem))]" : "w-[min(28rem,calc(100vw-2rem))]"
             } overflow-y-auto rounded-[6px]`
