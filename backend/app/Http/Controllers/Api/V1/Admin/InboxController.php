@@ -212,6 +212,68 @@ class InboxController extends Controller
         return response()->json(['data' => $this->contact($contact->load('client:id,name', 'latestMessage'))]);
     }
 
+    /**
+     * "Done" means answered for now: the conversation leaves the working
+     * list, but nothing is closed or deleted — a new message from them
+     * brings it straight back (see WhatsAppInbox::receive).
+     */
+    public function done(Request $request, WhatsAppContact $contact): JsonResponse
+    {
+        $data = $request->validate(['on' => ['required', 'boolean']]);
+        $contact->forceFill(['resolved_at' => $data['on'] ? now() : null])->save();
+        InboxPulse::bump();
+
+        return response()->json(['data' => $this->contact($contact->load('client:id,name', 'latestMessage'))]);
+    }
+
+    /**
+     * "Later" hides the conversation until a time — tomorrow morning by
+     * default. When the time passes it simply shows again.
+     */
+    public function later(Request $request, WhatsAppContact $contact): JsonResponse
+    {
+        $data = $request->validate(['until' => ['nullable', 'date']]);
+        $contact->forceFill(['later_until' => $data['until'] ?? null])->save();
+        InboxPulse::bump();
+
+        return response()->json(['data' => $this->contact($contact->load('client:id,name', 'latestMessage'))]);
+    }
+
+    /** Pinned conversations stay on top of the list. */
+    public function pin(Request $request, WhatsAppContact $contact): JsonResponse
+    {
+        $data = $request->validate(['on' => ['required', 'boolean']]);
+        $contact->forceFill(['pinned_at' => $data['on'] ? now() : null])->save();
+        InboxPulse::bump();
+
+        return response()->json(['data' => $this->contact($contact->load('client:id,name', 'latestMessage'))]);
+    }
+
+    /**
+     * An internal note: written into the thread for the team, never sent
+     * to WhatsApp. It is a message row like any other, typed "note", so
+     * it keeps its place in the conversation's history.
+     */
+    public function note(Request $request, WhatsAppContact $contact): JsonResponse
+    {
+        $data = $request->validate(['text' => ['required', 'string', 'max:4096']]);
+
+        $now = now();
+        $message = WhatsAppMessage::create([
+            'contact_id' => $contact->id,
+            'direction' => 'out',
+            'type' => 'note',
+            'body' => trim($data['text']),
+            'status' => 'internal',
+            'source' => 'note',
+            'sent_at' => $now,
+        ]);
+        $contact->forceFill(['last_message_at' => max($contact->last_message_at ?? $now, $now)])->save();
+        InboxPulse::bump();
+
+        return response()->json(['data' => [$this->message($message)]], 201);
+    }
+
     public function quickReplies(): JsonResponse
     {
         return response()->json(['data' => WhatsAppQuickReply::orderBy('shortcut')->get(['id', 'shortcut', 'body'])]);
@@ -373,6 +435,9 @@ class InboxController extends Controller
             'is_self' => $c->wa_id === WhatsAppSettings::recipient(),
             'unread' => (int) $c->unread,
             'follow_up' => $c->follow_up_at?->toIso8601String(),
+            'resolved' => $c->resolved_at?->toIso8601String(),
+            'later_until' => $c->later_until?->toIso8601String(),
+            'pinned' => (bool) $c->pinned_at,
             'last_message_at' => $c->last_message_at?->toIso8601String(),
             'reply_until' => $c->canReply() ? $c->replyWindowEndsAt()->toIso8601String() : null,
             'last' => $last ? [
