@@ -30,7 +30,7 @@ async function login(p) {
   const p = await b.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
   await login(p);
   await p.goto("http://localhost:3200/admin/inbox?c=1", { waitUntil: "networkidle" });
-  await p.waitForTimeout(4000);
+  await p.waitForTimeout(7000);
   await p.screenshot({ path: "/downloads/app-inbox-v4-voice-mobile.png" });
   console.log("voice-mobile");
   await p.close();

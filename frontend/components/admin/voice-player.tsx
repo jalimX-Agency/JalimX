@@ -11,7 +11,7 @@ import { useEffect, useRef, useState } from "react";
  * the decode.
  */
 
-const BARS = 44;
+const BARS = 32;
 const clock = (s: number) =>
   !isFinite(s) || s <= 0 ? "0:00" : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
@@ -128,23 +128,26 @@ export function VoicePlayer({ src, mine = false }: { src: string; mine?: boolean
   const bars = peaks ?? fallbackPeaks(src);
   const played = duration > 0 ? current / duration : 0;
   const shown = playing || current > 0 ? current : duration;
-  const playedColor = mine ? "var(--fg)" : "var(--link)";
-  const restColor = "color-mix(in oklab, var(--fg) 30%, transparent)";
+  const playedColor = "var(--link)";
+  const restColor = "color-mix(in oklab, var(--fg) 32%, transparent)";
 
+  // The pill player from the reference: round blue button, thin bars, time.
   return (
-    <div className="flex w-60 max-w-full items-center gap-2.5">
+    <div
+      className={`flex w-64 max-w-full items-center gap-2 rounded-full border border-[var(--hairline)] py-1.5 pl-1.5 pr-3 ${
+        mine ? "bg-[color-mix(in_oklab,var(--link)_8%,var(--ground))]" : "bg-[var(--ground)]"
+      }`}
+    >
       <button
         type="button"
         onClick={toggle}
         aria-label={playing ? "Pause" : "Play"}
-        className={`flex h-9 w-9 flex-none items-center justify-center rounded-full text-[var(--ground)] ${
-          mine ? "bg-[var(--fg)]" : "bg-[var(--link)]"
-        }`}
+        className="flex h-8 w-8 flex-none items-center justify-center rounded-full bg-[var(--link)] text-[var(--ground)]"
       >
         {playing ? (
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="4" width="5" height="16" rx="1"/><rect x="14" y="4" width="5" height="16" rx="1"/></svg>
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="4" width="5" height="16" rx="1"/><rect x="14" y="4" width="5" height="16" rx="1"/></svg>
         ) : (
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.8v14.4c0 .9 1 1.5 1.8 1L20 12.9a1.2 1.2 0 0 0 0-2L8.8 3.9c-.8-.5-1.8 0-1.8.9Z"/></svg>
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className="translate-x-px"><path d="M7 4.8v14.4c0 .9 1 1.5 1.8 1L20 12.9a1.2 1.2 0 0 0 0-2L8.8 3.9c-.8-.5-1.8 0-1.8.9Z"/></svg>
         )}
       </button>
       <div
@@ -161,22 +164,22 @@ export function VoicePlayer({ src, mine = false }: { src: string; mine?: boolean
           if (e.key === "ArrowRight") a.currentTime = Math.min(duration, a.currentTime + 5);
           if (e.key === "ArrowLeft") a.currentTime = Math.max(0, a.currentTime - 5);
         }}
-        className="flex h-8 min-w-0 flex-1 cursor-pointer items-center justify-between gap-px overflow-hidden"
+        className="flex h-7 min-w-0 flex-1 cursor-pointer items-center justify-between gap-[2px] overflow-hidden"
       >
         {bars.map((h, i) => (
           <span
             key={i}
-            className="min-w-px flex-1 rounded-full"
+            className="w-[2px] flex-none rounded-full"
             style={{ height: `${Math.round(h * 100)}%`, background: i / BARS < played ? playedColor : restColor }}
           />
         ))}
       </div>
-      <span className="flex-none font-mono text-[0.62rem] tabular-nums text-[var(--fg-faint)]">{clock(shown)}</span>
+      <span className="flex-none font-mono text-[0.62rem] tabular-nums text-[var(--fg-dim)]">{clock(shown)}</span>
       <button
         type="button"
         onClick={cycleRate}
         aria-label="Playback speed"
-        className="flex-none rounded-full border border-[var(--hairline)] px-1.5 py-0.5 font-mono text-[0.6rem] tabular-nums text-[var(--fg-dim)] hover:border-[var(--fg)] hover:text-[var(--fg)]"
+        className="flex-none rounded-full px-1 py-0.5 font-mono text-[0.6rem] tabular-nums text-[var(--fg-faint)] hover:bg-[var(--color-ink-wash)] hover:text-[var(--fg)]"
       >
         {rate}×
       </button>
