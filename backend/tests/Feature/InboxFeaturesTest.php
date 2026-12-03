@@ -145,7 +145,7 @@ class InboxFeaturesTest extends TestCase
         $this->assertSame('audio', $send['type']);
         $this->assertSame('media-1', $send['audio']['id']);
         $this->assertArrayNotHasKey('caption', $send['audio']);
-        $this->assertStringContainsString('audio/ogg', collect($seen)->first(fn ($r) => str_ends_with($r->url(), '/media'))->body());
+        $this->assertStringContainsString('audio/ogg; codecs=opus', collect($seen)->first(fn ($r) => str_ends_with($r->url(), '/media'))->body());
     }
 
     public function test_an_mp3_keeps_its_type_and_pdf_still_goes_as_a_document(): void
@@ -184,7 +184,7 @@ class InboxFeaturesTest extends TestCase
 
         $upload = collect($seen)->first(fn ($r) => str_ends_with($r->url(), '/media'))->body();
         $this->assertStringContainsString('OggS', $upload);
-        $this->assertStringContainsString('audio/ogg', $upload);
+        $this->assertStringContainsString('audio/ogg; codecs=opus', $upload);
         $this->assertStringContainsString('voice-note.ogg', $upload);
     }
 
@@ -231,7 +231,7 @@ class InboxFeaturesTest extends TestCase
 
         $upload = collect($seen)->first(fn ($r) => str_ends_with($r->url(), '/media'))->body();
         $this->assertStringContainsString('OggS', $upload);
-        $this->assertStringContainsString('audio/ogg', $upload);
+        $this->assertStringContainsString('audio/ogg; codecs=opus', $upload);
         $this->assertStringNotContainsString('audio/mp4', $upload);
     }
 }

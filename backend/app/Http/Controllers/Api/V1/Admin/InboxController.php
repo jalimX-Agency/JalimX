@@ -27,6 +27,9 @@ use Throwable;
  */
 class InboxController extends Controller
 {
+    /** Meta wants the codec in the type: plain audio/ogg is refused. */
+    private const OGG_OPUS = 'audio/ogg; codecs=opus';
+
     /** Files a reply may carry: what a client can open, nothing that runs. */
     private const REPLY_MIMES = 'pdf,jpg,jpeg,png,webp,doc,docx,xls,xlsx,zip,ogg,oga,opus,mp3,mpga,m4a,mp4,aac,amr,webm';
 
@@ -235,7 +238,7 @@ class InboxController extends Controller
     }
 
     /**
-     * WhatsApp accepts ogg (opus only), aac, mp3, m4a and amr, and it
+     * WhatsApp accepts ogg (opus only, typed audio/ogg; codecs=opus), aac, mp3, m4a and amr, and it
      * checks the real bytes, not the label. A browser recording is not
      * that: Chrome makes webm, and its mp4 is a fragmented stream that
      * Meta reads as application/octet-stream. So a recording is always
@@ -248,12 +251,12 @@ class InboxController extends Controller
     {
         $base = pathinfo($name, PATHINFO_FILENAME) ?: 'voice-note';
         $isOgg = in_array($ext, ['ogg', 'oga', 'opus'], true) || str_contains($mime, 'ogg');
-        $needsConversion = $ext === 'webm' || str_contains($mime, 'webm') || in_array($ext, ['m4a', 'mp4'], true) || str_contains($mime, 'mp4');
+        $needsConversion = $isOgg || $ext === 'webm' || str_contains($mime, 'webm') || in_array($ext, ['m4a', 'mp4'], true) || str_contains($mime, 'mp4');
 
         if ($needsConversion) {
             $converted = $this->toOggOpus($bytes);
             if ($converted !== null) {
-                return [$converted, $base.'.ogg', 'audio/ogg'];
+                return [$converted, $base.'.ogg', self::OGG_OPUS];
             }
             // No ffmpeg here: a clean m4a file may still be accepted as it is,
             // but a recording never is, so say so rather than let Meta refuse it.
@@ -263,7 +266,7 @@ class InboxController extends Controller
         }
 
         if ($isOgg) {
-            return [$bytes, $base.'.ogg', 'audio/ogg'];
+            return [$bytes, $base.'.ogg', self::OGG_OPUS];
         }
 
         $mime = match ($ext) {
@@ -284,7 +287,7 @@ class InboxController extends Controller
         $out = tempnam(sys_get_temp_dir(), 'vn');
         file_put_contents($in, $bytes);
         $code = 1;
-        @exec('ffmpeg -y -loglevel error -i '.escapeshellarg($in).' -vn -ac 1 -c:a libopus -b:a 32k -f ogg '.escapeshellarg($out).' 2>&1', $log, $code);
+        @exec('ffmpeg -y -loglevel error -i '.escapeshellarg($in).' -vn -map_metadata -1 -ac 1 -ar 48000 -c:a libopus -b:a 32k -application voip -f ogg '.escapeshellarg($out).' 2>&1', $log, $code);
         $ok = $code === 0 && is_file($out) && filesize($out) > 0;
         $converted = $ok ? (string) file_get_contents($out) : null;
         @unlink($in);
