@@ -1145,6 +1145,48 @@ function Bubble({
     );
   }
 
+  // A voice note wears its own pill, so it gets no bubble around it:
+  // the pill sits in the thread with just the time under it.
+  if (m.type === "audio") {
+    return (
+      <div className={`flex ${mine ? "justify-end" : "justify-start"}`}>
+        <div className="flex max-w-[85%] flex-col sm:max-w-[70%]">
+          {quoted && (
+            <p className="mb-1 border-l-2 border-[var(--link)] bg-[color-mix(in_oklab,var(--fg)_5%,transparent)] px-2 py-1 text-xs text-[var(--fg-dim)]">
+              {(quoted.body ?? TYPE_LABEL[quoted.type] ?? "").slice(0, 120)}
+            </p>
+          )}
+          <div className="relative self-start">
+            {url ? (
+              <VoicePlayer src={url} mine={mine} />
+            ) : (
+              <p className="text-xs text-[var(--fg-faint)]">{TYPE_LABEL.audio}</p>
+            )}
+            {reactions.length > 0 && (
+              <span className="absolute -bottom-2.5 left-2 rounded-full border border-[var(--hairline)] bg-[var(--panel)] px-1.5 text-xs">
+                {reactions.join("")}
+              </span>
+            )}
+          </div>
+          {m.body && (
+            <p dir="auto" className="mt-1 whitespace-pre-wrap break-words text-sm">
+              <Formatted text={m.body} />
+            </p>
+          )}
+          {m.error && <p className="mt-1 text-xs text-[var(--color-signal)]">{m.error}</p>}
+          <p
+            className={`mt-1 flex items-center gap-1.5 text-[0.62rem] tabular-nums text-[var(--fg-faint)] ${
+              mine ? "justify-end" : "justify-start"
+            }`}
+          >
+            {new Date(m.sent_at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}
+            {mine && <Ticks status={m.status} />}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className={`flex ${mine ? "justify-end" : "justify-start"}`}>
       <div
