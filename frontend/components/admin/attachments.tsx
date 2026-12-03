@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 
+import { AttachmentPreview } from "@/components/admin/attachment-preview";
 import { useConfirm } from "@/components/admin/confirm";
 import { useToast } from "@/components/admin/toast";
 import {
@@ -48,6 +49,7 @@ export function Attachments({
 }) {
   const [kind, setKind] = useState<AttachmentKind>("contract");
   const [progress, setProgress] = useState<number | null>(null);
+  const [preview, setPreview] = useState<Attachment | null>(null);
   const picker = useRef<HTMLInputElement>(null);
   const ask = useConfirm();
   const toast = useToast();
@@ -142,32 +144,36 @@ export function Attachments({
           No files yet.
         </p>
       ) : (
-        <ul className="mt-5 border border-[var(--hairline)] bg-[var(--panel)]">
+        /* Cards in two columns on the wide panel: a file you can read at
+           a glance, not a row stretched thin across the room. */
+        <ul className="mt-5 grid gap-3 xl:grid-cols-2">
           {files.map((file) => (
-            <li
-              key={file.id}
-              className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--hairline)] px-4 py-3 text-sm last:border-b-0"
-            >
+            <li key={file.id} className="border border-[var(--hairline)] bg-[var(--panel)] px-4 py-3">
               <span className="flex min-w-0 items-baseline gap-3">
                 <span className="w-16 shrink-0 font-mono text-[0.6rem] uppercase tracking-[0.12em] text-[var(--fg-faint)]">
                   {KIND_LABEL[file.kind]}
                 </span>
-                {/* The name opens it where opening it makes sense, and is
-                    a plain download where it does not. */}
-                <a
-                  href={
-                    file.viewable
-                      ? admin.attachmentPreview(file.id)
-                      : admin.attachmentDownload(file.id)
-                  }
-                  target="_blank"
-                  rel="noreferrer"
-                  className="truncate text-[var(--link)] underline-offset-4 hover:underline"
-                >
-                  {file.name}
-                </a>
+                {/* A PDF or an image opens in place, over the dialog;
+                    anything else is a plain download, because previewing
+                    a Word file means asking the browser to guess. */}
+                {file.viewable ? (
+                  <button
+                    type="button"
+                    onClick={() => setPreview(file)}
+                    className="min-w-0 flex-1 truncate text-left text-sm text-[var(--link)] underline underline-offset-4"
+                  >
+                    {file.name}
+                  </button>
+                ) : (
+                  <a
+                    href={admin.attachmentDownload(file.id)}
+                    className="min-w-0 flex-1 truncate text-left text-sm text-[var(--fg)] underline-offset-4 hover:underline"
+                  >
+                    {file.name}
+                  </a>
+                )}
               </span>
-              <span className="flex shrink-0 items-baseline gap-4 text-xs">
+              <span className="mt-2 flex items-baseline gap-4 border-t border-[var(--hairline)] pt-2 text-xs">
                 <span className="tabular-nums text-[var(--fg-faint)]">{size(file.size)}</span>
                 {file.viewable && (
                   <a
@@ -197,6 +203,15 @@ export function Attachments({
           ))}
         </ul>
       )}
+
+      <AttachmentPreview
+        file={preview}
+        onClose={() => setPreview(null)}
+        onDelete={(f) => {
+          setPreview(null);
+          remove(f);
+        }}
+      />
     </div>
   );
 }

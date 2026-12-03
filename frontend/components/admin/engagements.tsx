@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { Attachments } from "@/components/admin/attachments";
+import { Modal } from "@/components/admin/modal";
 import { useConfirm } from "@/components/admin/confirm";
 import { Field } from "@/components/admin/fields";
-import { Tasks } from "@/components/admin/tasks";
+import { Tasks, sortTasks } from "@/components/admin/tasks";
 import { useToast } from "@/components/admin/toast";
 import {
   admin,
@@ -96,12 +97,64 @@ function timingHint(startsOn: string | null, timing: PaymentTiming): string {
     : `Months run from the ${day}th; each invoice is due on the ${day}th that opens its month.`;
 }
 
-export function Engagements({ client }: { client: Client }) {
+const ACT =
+  "rounded-md border border-[var(--hairline)] bg-[var(--panel)] px-3.5 py-2 font-mono text-[0.66rem] uppercase tracking-[0.12em] transition-colors hover:border-[var(--fg)] disabled:opacity-40";
+const ACT_PRIMARY =
+  "rounded-md border border-[var(--fg)] bg-[var(--fg)] px-3.5 py-2 font-mono text-[0.66rem] uppercase tracking-[0.12em] text-[var(--ground)] transition-colors disabled:opacity-40";
+
+const inputFrom = (e: Engagement): EngagementInput => ({
+  title: e.title,
+  status: e.status,
+  billing: e.billing,
+  payment_timing: e.payment_timing,
+  budget: e.budget,
+  starts_on: e.starts_on,
+  ends_on: e.ends_on,
+  description: e.description,
+  work_type_ids: e.work_types.map((t) => t.id),
+});
+
+const nextTask = (e: Engagement) => sortTasks(e.tasks).find((t) => !t.done_at) ?? null;
+
+/** One line that says where this work stands, task-first. */
+function workSentence(e: Engagement): { head: string; tail: string | null } {
+  if (e.status === "cancelled") return { head: "Cancelled.", tail: null };
+  const todo = e.tasks.filter((t) => !t.done_at);
+  if (e.status === "done") {
+    return {
+      head: `Marked done${e.ends_on ? ` - finished ${day(e.ends_on)}` : ""}.`,
+      tail: null,
+    };
+  }
+  if (todo.length === 0) {
+    return { head: "No tasks left.", tail: "Details and files are inside." };
+  }
+  const next = todo[0];
+  const bits = [
+    next.status !== "todo" ? next.status : null,
+    next.due_on ? `due ${day(next.due_on)}` : null,
+  ]
+    .filter(Boolean)
+    .join(", ");
+  return {
+    head: `${todo.length} ${todo.length === 1 ? "task" : "tasks"} left`,
+    tail: `- next: ${next.title}${bits ? `, ${bits}` : ""}.`,
+  };
+}
+
+export function Engagements({ client, signalNew }: { client: Client; signalNew?: number }) {
   const [rows, setRows] = useState<Engagement[]>(client.engagements ?? []);
   const [open, setOpen] = useState<number | "new" | null>(null);
   const [types, setTypes] = useState<WorkType[]>([]);
 
-  // Fetched when the first editor opens, not on page load: most visits to
+  /* The page's "+ Work" quick action bumps this after switching tabs. */
+  const [seenSignal, setSeenSignal] = useState(0);
+  if (signalNew && signalNew !== seenSignal) {
+    setSeenSignal(signalNew);
+    setOpen("new");
+  }
+
+  // Fetched when the first dialog opens, not on page load: most visits to
   // a client are to read, and only the editor needs the list.
   useEffect(() => {
     if (open === null || types.length) return;
@@ -129,141 +182,527 @@ export function Engagements({ client }: { client: Client }) {
     .filter((r) => r.billing === "monthly" && r.status === "active")
     .reduce((sum, r) => sum + Number(r.budget ?? 0), 0);
 
+  /* A plain sentence, not a readout: the numbers you would add up by hand. */
   const summary =
     rows.length === 0
-      ? "Work"
+      ? null
       : [
-          `${rows.length} ${rows.length === 1 ? "project" : "projects"}`,
+          `${rows.length} ${rows.length === 1 ? "piece" : "pieces"} of work`,
           oneOff > 0 ? `${money(String(oneOff), client.currency)} agreed` : null,
           perMonth > 0 ? `${money(String(perMonth), client.currency)} a month` : null,
         ]
           .filter(Boolean)
           .join(" · ");
 
+  const opened = typeof open === "number" ? rows.find((r) => r.id === open) ?? null : null;
+
   return (
-    <section className="border border-[var(--hairline)] bg-[var(--panel)]">
-      {/* The tab above already says "Work", so this line spends itself on
-          the numbers you would otherwise add up by hand. */}
-      <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[var(--hairline)] px-5 py-3.5">
-        <h2 className="font-mono text-[0.66rem] uppercase tracking-[0.14em] text-[var(--fg-dim)]">
-          {summary}
-        </h2>
-        <button
-          type="button"
-          onClick={() => setOpen(open === "new" ? null : "new")}
-          className="font-mono text-[0.66rem] uppercase tracking-[0.12em] text-[var(--link)]"
-        >
-          {open === "new" ? "Cancel" : "+ Add work"}
-        </button>
-      </header>
+    <>
+      {summary && <p className="mb-4 text-sm text-[var(--fg-dim)]">{summary}</p>}
+      <section className="border border-[var(--hairline)] bg-[var(--panel)]">
+        <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[var(--hairline)] px-5 py-3.5">
+          <h2 className="font-mono text-[0.66rem] uppercase tracking-[0.14em] text-[var(--fg-dim)]">
+            Work
+          </h2>
+          <button
+            type="button"
+            onClick={() => setOpen(open === "new" ? null : "new")}
+            className="font-mono text-[0.66rem] uppercase tracking-[0.12em] text-[var(--link)]"
+          >
+            {open === "new" ? "Cancel" : "+ Add work"}
+          </button>
+        </header>
 
-      {open === "new" && (
-        <EngagementEditor
-          client={client}
-          types={types}
-          value={emptyEngagement()}
-          onCancel={() => setOpen(null)}
-          onSave={async (input) => {
-            const created = await admin.createEngagement(client.id, input);
-            setRows((r) => [created, ...r]);
-            setOpen(null);
-          }}
-        />
-      )}
+        {rows.length === 0 ? (
+          <p className="px-5 py-8 text-sm text-[var(--fg-faint)]">
+            Nothing yet. Add the work you agreed on — a name and a status is
+            enough to start.
+          </p>
+        ) : (
+          <ul>
+            {rows.map((row) => {
+              const todo = openTasks(row);
+              const next = todo > 0 ? nextTask(row) : null;
+              return (
+                <li key={row.id} className="border-t border-[var(--hairline)]">
+                  <button
+                    type="button"
+                    onClick={() => setOpen(row.id)}
+                    className="flex w-full flex-wrap items-baseline justify-between gap-x-6 gap-y-1 px-5 py-4 text-left hover:bg-[color-mix(in_oklab,var(--fg)_3%,transparent)]"
+                  >
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-medium">{row.title}</span>
+                      <span className="mt-1 block text-xs text-[var(--fg-faint)]">
+                        {[
+                          row.work_types.map((t) => t.name).join(", ") || null,
+                          row.billing === "monthly"
+                            ? row.starts_on
+                              ? `Monthly since ${day(row.starts_on)}`
+                              : "Monthly"
+                            : span(row.starts_on, row.ends_on),
+                          todo > 0
+                            ? `${todo} to do, next: ${next?.title ?? ""}`
+                            : null,
+                          row.attachments.length
+                            ? `${row.attachments.length} ${row.attachments.length === 1 ? "file" : "files"}`
+                            : null,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ") || "Nothing filled in yet"}
+                      </span>
+                    </span>
+                    <span className="flex shrink-0 items-baseline gap-5 text-sm">
+                      {row.budget !== null && (
+                        <span className="tabular-nums text-[var(--fg-dim)]">
+                          {money(row.budget, client.currency)}
+                          {row.billing === "monthly" && (
+                            <span className="text-[var(--fg-faint)]"> /month</span>
+                          )}
+                        </span>
+                      )}
+                      <span
+                        className={`font-mono text-[0.66rem] uppercase tracking-[0.12em] ${STATUS_TONE[row.status]}`}
+                      >
+                        {STATUS_LABEL[row.status]}
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
 
-      {rows.length === 0 && open !== "new" ? (
-        <p className="px-5 py-8 text-sm text-[var(--fg-faint)]">
-          Nothing yet. Add the work you agreed on — a name and a status is
-          enough to start.
-        </p>
-      ) : (
-        <ul>
-          {rows.map((row) => (
-            <li key={row.id} className="border-t border-[var(--hairline)]">
-              {open === row.id ? (
-                <EngagementEditor
+      {/* A piece of work opens as a dialog, never as an expanding row: the
+          list stays the list, and the work gets the whole stage. */}
+      <Modal
+        open={open !== null}
+        onClose={() => setOpen(null)}
+        label={open === "new" ? "New work" : (opened?.title ?? "Work")}
+        wide
+        huge={open !== "new"}
+      >
+        {open === "new" ? (
+          <div>
+            <div className="max-h-[calc(100dvh-10rem)] overflow-y-auto px-6 pt-6 pb-4">
+              <p className="font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+                New work
+              </p>
+              <div className="mt-4">
+                <DetailsForm
                   client={client}
                   types={types}
-                  engagement={row}
-                  value={{
-                    title: row.title,
-                    status: row.status,
-                    billing: row.billing,
-                    payment_timing: row.payment_timing,
-                    budget: row.budget,
-                    starts_on: row.starts_on,
-                    ends_on: row.ends_on,
-                    description: row.description,
-                    work_type_ids: row.work_types.map((t) => t.id),
-                  }}
+                  value={emptyEngagement()}
                   onCancel={() => setOpen(null)}
                   onSave={async (input) => {
-                    const next = await admin.updateEngagement(row.id, input);
-                    setRows((r) => r.map((x) => (x.id === row.id ? next : x)));
-                    setOpen(null);
-                  }}
-                  onChanged={(next) =>
-                    setRows((r) => r.map((x) => (x.id === next.id ? next : x)))
-                  }
-                  onDeleted={async () => {
-                    await admin.removeEngagement(row.id);
-                    setRows((r) => r.filter((x) => x.id !== row.id));
+                    const created = await admin.createEngagement(client.id, input);
+                    setRows((r) => [created, ...r]);
                     setOpen(null);
                   }}
                 />
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setOpen(row.id)}
-                  className="flex w-full flex-wrap items-baseline justify-between gap-x-6 gap-y-1 px-5 py-4 text-left hover:bg-[color-mix(in_oklab,var(--fg)_3%,transparent)]"
-                >
-                  <span className="min-w-0">
-                    <span className="block truncate text-sm font-medium">{row.title}</span>
-                    <span className="mt-1 block text-xs text-[var(--fg-faint)]">
-                      {[
-                        row.work_types.map((t) => t.name).join(", ") || null,
-                        row.billing === "monthly"
-                          ? row.starts_on
-                            ? `Monthly since ${day(row.starts_on)}`
-                            : "Monthly"
-                          : span(row.starts_on, row.ends_on),
-                        openTasks(row) > 0
-                          ? `${openTasks(row)} to do`
-                          : null,
-                        row.attachments.length
-                          ? `${row.attachments.length} ${row.attachments.length === 1 ? "file" : "files"}`
-                          : null,
-                      ]
-                        .filter(Boolean)
-                        .join(" · ") || "Nothing filled in yet"}
-                    </span>
-                  </span>
-                  <span className="flex shrink-0 items-baseline gap-5 text-sm">
-                    {row.budget !== null && (
-                      <span className="tabular-nums text-[var(--fg-dim)]">
-                        {money(row.budget, client.currency)}
-                        {row.billing === "monthly" && (
-                          <span className="text-[var(--fg-faint)]"> /month</span>
-                        )}
-                      </span>
-                    )}
-                    <span
-                      className={`font-mono text-[0.66rem] uppercase tracking-[0.12em] ${STATUS_TONE[row.status]}`}
-                    >
-                      {STATUS_LABEL[row.status]}
-                    </span>
-                  </span>
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
+              </div>
+            </div>
+            <p className="border-t border-[var(--hairline)] px-6 py-3 font-mono text-[0.6rem] uppercase tracking-[0.12em] text-[var(--fg-faint)]">
+              Esc closes
+            </p>
+          </div>
+        ) : (
+          opened && (
+            <WorkModal
+              client={client}
+              engagement={opened}
+              types={types}
+              onClose={() => setOpen(null)}
+              onChanged={(next) => setRows((r) => r.map((x) => (x.id === next.id ? next : x)))}
+              onDeleted={async () => {
+                await admin.removeEngagement(opened.id);
+                setRows((r) => r.filter((x) => x.id !== opened.id));
+                setOpen(null);
+              }}
+            />
+          )
+        )}
+      </Modal>
+    </>
   );
 }
 
-function EngagementEditor({
+/**
+ * The dialog for one piece of work, with a sidebar that is the section
+ * navigation: Tasks, Details and price, Files. The sidebar also carries
+ * what is always true about the work — its name, status, price, dates —
+ * and the state actions, so the wide panel only ever holds one section.
+ *
+ * On a phone the dialog is the whole screen: the sections live behind a
+ * drawer, the close stays in the top bar, and the panel shows one
+ * section at a time, same as desktop.
+ */
+type WorkSection = "tasks" | "details" | "files";
+
+/* Line icons for the section navigation: always next to the label, never
+   alone - an icon reinforces the word, it does not replace it. */
+const NAV_ICON = "h-3.5 w-3.5 shrink-0";
+const iconProps = {
+  viewBox: "0 0 16 16",
+  fill: "none",
+  stroke: "currentColor",
+  strokeWidth: 1.5,
+  strokeLinecap: "round",
+  strokeLinejoin: "round",
+  className: NAV_ICON,
+  "aria-hidden": true,
+} as const;
+const TasksIcon = () => (
+  <svg {...iconProps}>
+    <rect x="1.5" y="1.5" width="13" height="13" rx="2" />
+    <path d="M5 8.2l2 2 4-4.4" />
+  </svg>
+);
+const DetailsIcon = () => (
+  <svg {...iconProps}>
+    <path d="M2.5 2.5h5l6 6-5 5-6-6v-5z" />
+    <circle cx="6" cy="6" r="1.1" fill="currentColor" stroke="none" />
+  </svg>
+);
+const FilesIcon = () => (
+  <svg {...iconProps}>
+    <path d="M2 4.5a1 1 0 0 1 1-1h3.2l1.6 1.8H13a1 1 0 0 1 1 1V11a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V4.5z" />
+  </svg>
+);
+
+function WorkModal({
+  client,
+  engagement,
+  types,
+  onClose,
+  onChanged,
+  onDeleted,
+}: {
+  client: Client;
+  engagement: Engagement;
+  types: WorkType[];
+  onClose: () => void;
+  onChanged: (next: Engagement) => void;
+  onDeleted: () => Promise<void>;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [section, setSection] = useState<WorkSection>("tasks");
+  const [navOpen, setNavOpen] = useState(false);
+  const tasksRef = useRef<HTMLDivElement>(null);
+  const ask = useConfirm();
+  const toast = useToast();
+  const sentence = workSentence(engagement);
+
+  async function saveStatus(status: EngagementStatus, done: string) {
+    setBusy(true);
+    try {
+      onChanged(await admin.updateEngagement(engagement.id, { ...inputFrom(engagement), status }));
+      toast.success(done);
+    } catch (e) {
+      toast.error(e, "That did not work.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function newInvoice() {
+    setBusy(true);
+    try {
+      await admin.createDocument(client.id, {
+        type: "invoice",
+        engagement_id: engagement.id,
+        preset: engagement.billing === "monthly" ? "month" : "full",
+      });
+      toast.success("Draft invoice made - finish and issue it from the Money tab.");
+    } catch (e) {
+      toast.error(e, "Could not start the invoice.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function remove() {
+    if (
+      !(await ask({
+        title: `Delete "${engagement.title || "this work"}"?`,
+        body: "Its files go with it. Work that has been quoted or invoiced cannot be deleted — mark it cancelled instead.",
+        confirmLabel: "Delete",
+        tone: "danger",
+      }))
+    ) {
+      return;
+    }
+    setBusy(true);
+    try {
+      await onDeleted();
+      toast.success(`“${engagement.title.trim() || "The work"}” deleted.`);
+    } catch (e) {
+      toast.error(e, "Could not delete it.");
+      setBusy(false);
+    }
+  }
+
+  const kinds = engagement.work_types.map((t) => t.name).join(", ");
+  const todo = openTasks(engagement);
+  const monthly = engagement.billing === "monthly";
+
+  /* The moves the work can make from where it stands now. */
+  const stateActions: { label: string; run: () => void }[] =
+    engagement.status === "active"
+      ? [
+          { label: "Pause", run: () => saveStatus("paused", "Paused.") },
+          { label: "Mark done", run: () => saveStatus("done", "Marked done.") },
+        ]
+      : engagement.status === "paused"
+        ? [
+            { label: "Resume", run: () => saveStatus("active", "Running again.") },
+            { label: "Mark done", run: () => saveStatus("done", "Marked done.") },
+          ]
+        : engagement.status === "planned"
+          ? [{ label: "Start", run: () => saveStatus("active", "Started.") }]
+          : [{ label: "Reopen", run: () => saveStatus("active", "Running again.") }];
+
+  const navItem = (key: WorkSection, label: string, icon: ReactNode, meta?: string) => {
+    const active = section === key;
+    return (
+      <button
+        key={key}
+        type="button"
+        aria-current={active ? "page" : undefined}
+        onClick={() => {
+          setSection(key);
+          setNavOpen(false);
+        }}
+        className={`flex w-full items-center gap-2.5 border-b border-[var(--hairline)] border-l-2 px-3 py-2.5 text-left text-sm transition-colors ${
+          active
+            ? "border-l-[var(--link)] bg-[var(--panel)] font-medium text-[var(--fg)]"
+            : "border-l-transparent text-[var(--fg-dim)] hover:text-[var(--fg)]"
+        }`}
+      >
+        <span className={active ? "text-[var(--link)]" : undefined}>{icon}</span>
+        <span className="min-w-0 flex-1">{label}</span>
+        {meta && (
+          <span
+            className={`shrink-0 font-mono text-[0.6rem] uppercase tracking-[0.12em] ${
+              active ? "text-[var(--link)]" : "text-[var(--fg-faint)]"
+            }`}
+          >
+            {meta}
+          </span>
+        )}
+      </button>
+    );
+  };
+
+  /* The sidebar is the section navigation only: what the work is lives
+     in the navbar above, what it costs and when it started too. */
+  const sideNav = (
+    <div className="flex h-full flex-col p-4">
+      <nav aria-label="Work sections" className="border-t border-[var(--hairline)]">
+        {navItem("tasks", "Tasks", <TasksIcon />, todo > 0 ? `${todo} left` : undefined)}
+        {navItem("details", "Details and price", <DetailsIcon />)}
+        {navItem(
+          "files",
+          "Files",
+          <FilesIcon />,
+          engagement.attachments.length ? String(engagement.attachments.length) : undefined,
+        )}
+      </nav>
+
+      <div className="mt-4 space-y-2">
+        {stateActions.map((a) => (
+          <button
+            key={a.label}
+            type="button"
+            disabled={busy}
+            className={`${ACT} w-full`}
+            onClick={a.run}
+          >
+            {a.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="mt-auto pt-6">
+        <button
+          type="button"
+          disabled={busy}
+          onClick={remove}
+          className="text-xs text-[var(--fg-faint)] hover:text-[var(--color-signal)]"
+        >
+          Delete this work
+        </button>
+      </div>
+    </div>
+  );
+
+  const charging = [
+    BILLING_LABEL[engagement.billing],
+    engagement.budget !== null
+      ? `${money(engagement.budget, client.currency)}${monthly ? " a month" : ""}`
+      : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const started = engagement.starts_on ? day(engagement.starts_on) : "Not set";
+
+  return (
+    <div className="relative flex h-full flex-col sm:h-[min(42rem,calc(100dvh-4rem))]">
+      {/* The desktop navbar: what this work is, its price and its dates,
+          full width above the two areas below. */}
+      <div className="hidden items-center gap-4 border-b border-[var(--hairline)] px-6 py-3 sm:flex">
+        <div className="min-w-0">
+          <p className="font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+            Work{kinds ? ` · ${kinds}` : ""}
+          </p>
+          <h3 className="mt-0.5 flex items-center gap-2.5 font-display text-lg font-semibold tracking-[-0.01em]">
+            <span className="truncate">{engagement.title}</span>
+            <span
+              className={`shrink-0 rounded-full bg-[var(--color-ink-wash)] px-2 py-0.5 font-mono text-[0.6rem] font-normal uppercase tracking-[0.1em] ${STATUS_TONE[engagement.status]}`}
+            >
+              {STATUS_LABEL[engagement.status]}
+            </span>
+          </h3>
+        </div>
+        <div className="ml-auto flex shrink-0 gap-7">
+          <span>
+            <span className="block font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+              Charging
+            </span>
+            <span className="mt-0.5 block text-sm tabular-nums">{charging}</span>
+          </span>
+          <span>
+            <span className="block font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+              {monthly ? "Running since" : "Started"}
+            </span>
+            <span className="mt-0.5 block text-sm text-[var(--fg-dim)]">{started}</span>
+          </span>
+        </div>
+      </div>
+
+      {/* The phone top bar: sections behind a drawer, close always here. */}
+      <div className="flex items-center gap-3 border-b border-[var(--hairline)] px-4 py-3 sm:hidden">
+        <button
+          type="button"
+          onClick={() => setNavOpen(true)}
+          aria-expanded={navOpen}
+          className="rounded-md border border-[var(--hairline)] px-2.5 py-1.5 font-mono text-[0.6rem] uppercase tracking-[0.12em] text-[var(--fg-dim)]"
+        >
+          ☰ Sections
+        </button>
+        <span className="min-w-0 flex-1 truncate text-sm font-medium">{engagement.title}</span>
+        <span
+          className={`shrink-0 rounded-full bg-[var(--color-ink-wash)] px-2 py-0.5 font-mono text-[0.6rem] uppercase tracking-[0.1em] ${STATUS_TONE[engagement.status]}`}
+        >
+          {STATUS_LABEL[engagement.status]}
+        </span>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close"
+          className="shrink-0 rounded-md border border-[var(--hairline)] px-2.5 py-1.5 text-sm leading-none text-[var(--fg-dim)] hover:text-[var(--fg)]"
+        >
+          ✕
+        </button>
+      </div>
+
+      {/* The phone's fact line: the navbar's facts, one quiet row. */}
+      <p className="border-b border-[var(--hairline)] px-4 py-1.5 font-mono text-[0.6rem] uppercase tracking-[0.1em] text-[var(--fg-faint)] sm:hidden">
+        {charging} · {monthly ? "Running since" : "Started"} {started}
+      </p>
+
+      <div className="relative flex min-h-0 flex-1">
+        <aside className="hidden w-56 shrink-0 overflow-y-auto border-r border-[var(--hairline)] bg-[var(--color-ink-wash)] sm:block">
+          {sideNav}
+        </aside>
+
+        <div className="flex min-w-0 flex-1 flex-col overflow-hidden bg-[var(--ground)]">
+          {section === "tasks" && (
+            <div className="flex-1 overflow-y-auto px-5 py-5 sm:px-6">
+              <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+                <p className="text-sm leading-relaxed">
+                  <span className="font-medium">{sentence.head}</span>
+                  {sentence.tail ? (
+                    <span className="text-[var(--fg-dim)]"> {sentence.tail}</span>
+                  ) : null}
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    className={ACT_PRIMARY}
+                    onClick={() => tasksRef.current?.querySelector("input")?.focus()}
+                  >
+                    + Add a task
+                  </button>
+                  <button type="button" disabled={busy} className={ACT} onClick={newInvoice}>
+                    New invoice for this work
+                  </button>
+                </div>
+              </div>
+              <div ref={tasksRef} className="mt-4">
+                <Tasks engagement={engagement} onChanged={onChanged} />
+              </div>
+            </div>
+          )}
+
+          {section === "details" && (
+            <DetailsForm
+              client={client}
+              types={types}
+              engagement={engagement}
+              value={inputFrom(engagement)}
+              wide
+              onChanged={onChanged}
+              onSave={async (input) => {
+                onChanged(await admin.updateEngagement(engagement.id, input));
+              }}
+            />
+          )}
+
+          {section === "files" && (
+            <div className="flex-1 overflow-y-auto px-5 py-5 sm:px-6">
+              <Attachments engagement={engagement} onChanged={onChanged} />
+            </div>
+          )}
+        </div>
+
+        {/* The phone's section drawer: the same sidebar over the panel,
+            under the top bar, whose close stays reachable. */}
+        {navOpen && (
+          <div className="absolute inset-0 z-10 sm:hidden">
+            <div
+              className="absolute inset-0 bg-[color-mix(in_oklab,var(--ground)_45%,transparent)]"
+              onClick={() => setNavOpen(false)}
+            />
+            <div className="absolute inset-y-0 left-0 w-[85%] overflow-y-auto border-r border-[var(--hairline)] bg-[var(--color-ink-wash)]">
+              <div className="border-b border-[var(--hairline)] px-4 py-3">
+                <button
+                  type="button"
+                  onClick={() => setNavOpen(false)}
+                  className="font-mono text-[0.66rem] uppercase tracking-[0.12em] text-[var(--link)]"
+                >
+                  ← Back
+                </button>
+              </div>
+              {sideNav}
+            </div>
+          </div>
+        )}
+      </div>
+
+      <p className="hidden border-t border-[var(--hairline)] px-6 py-3 font-mono text-[0.6rem] uppercase tracking-[0.12em] text-[var(--fg-faint)] sm:block">
+        Esc closes
+      </p>
+    </div>
+  );
+}
+
+/**
+ * The details form for a piece of work. Used on its own when adding, and
+ * inside the "Details and price" fold once the work exists.
+ */
+function DetailsForm({
   client,
   types,
   engagement,
@@ -271,25 +710,22 @@ function EngagementEditor({
   onSave,
   onCancel,
   onChanged,
-  onDeleted,
+  wide,
 }: {
   client: Client;
   types: WorkType[];
-  /** Absent while adding: the parts that need a saved row stay hidden. */
   engagement?: Engagement;
   value: EngagementInput;
   onSave: (input: EngagementInput) => Promise<void>;
-  onCancel: () => void;
+  onCancel?: () => void;
   onChanged?: (next: Engagement) => void;
-  onDeleted?: () => Promise<void>;
+  /** In the wide dialog panel the fields spread over three columns. */
+  wide?: boolean;
 }) {
   const [input, setInput] = useState<EngagementInput>(value);
   const [errors, setErrors] = useState<Record<string, string[]>>({});
   const [busy, setBusy] = useState(false);
-  const [writing, setWriting] = useState(false);
   const toast = useToast();
-  const [section, setSection] = useState<"details" | "tasks" | "files">("details");
-  const ask = useConfirm();
 
   const err = (key: string) => errors[key]?.[0];
   const set = (key: keyof EngagementInput, v: string) =>
@@ -319,337 +755,262 @@ function EngagementEditor({
     } catch (e) {
       if (e instanceof ApiError && e.status === 422) setErrors(e.errors);
       toast.error(e, "Saving failed.");
-      setBusy(false);
-    }
-  }
-
-  async function remove() {
-    if (!onDeleted) return;
-    if (
-      !(await ask({
-        title: `Delete "${input.title || "this work"}"?`,
-        body: "Its files go with it. Work that has been quoted or invoiced cannot be deleted — mark it cancelled instead.",
-        confirmLabel: "Delete",
-        tone: "danger",
-      }))
-    ) {
-      return;
-    }
-    setBusy(true);
-    try {
-      await onDeleted();
-      toast.success(`“${input.title.trim() || "The work"}” deleted.`);
-    } catch (e) {
-      toast.error(e, "Could not delete it.");
-      setBusy(false);
-    }
-  }
-
-  /** Starts the public page about this work and links the two. */
-  async function writeCaseStudy() {
-    if (!engagement) return;
-    setWriting(true);
-    try {
-      onChanged?.(await admin.createCaseStudy(engagement.id));
-      toast.success("Case study started.");
-    } catch (e) {
-      toast.error(e, "Could not start it.");
     } finally {
-      setWriting(false);
+      setBusy(false);
     }
   }
-
-  const files = engagement?.attachments.length ?? 0;
-  const todo = engagement ? openTasks(engagement) : 0;
 
   return (
-    <div className="bg-[color-mix(in_oklab,var(--fg)_3%,transparent)]">
-      {/* The actions sit beside the name of the thing being edited. On a
-          form this long they were otherwise a scroll away from whatever
-          you had just changed. */}
-      <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-[var(--hairline)] px-5 py-3">
-        <div className="flex min-w-0 items-baseline gap-4">
-          <h3 className="truncate text-sm font-medium">
-            {input.title.trim() || (engagement ? "This work" : "New work")}
-          </h3>
+    <div className={wide ? "flex h-full min-h-0 flex-col" : undefined}>
+      <div className={wide ? "flex-1 overflow-y-auto px-5 py-5 sm:px-6" : undefined}>
+      <div className={`grid gap-5 sm:grid-cols-2 ${wide ? "lg:grid-cols-3" : ""}`}>
+        <Field label="What is it" hint="A name you would say on the phone" error={err("title")}>
+          <input
+            className="admin-input"
+            maxLength={160}
+            value={input.title}
+            aria-invalid={!!err("title")}
+            onChange={(e) => setInput((i) => ({ ...i, title: e.target.value }))}
+          />
+        </Field>
+
+        <Field label="Status" error={err("status")}>
+          <select
+            className="admin-input"
+            value={input.status}
+            onChange={(e) =>
+              setInput((i) => ({ ...i, status: e.target.value as EngagementStatus }))
+            }
+          >
+            {ENGAGEMENT_STATUSES.map((s) => (
+              <option key={s} value={s}>
+                {STATUS_LABEL[s]}
+              </option>
+            ))}
+          </select>
+        </Field>
+
+        <div className={`sm:col-span-2 ${wide ? "lg:col-span-3" : ""}`}>
+          <span className="mb-1.5 block font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+            Kind of work
+          </span>
+          {offered.length === 0 ? (
+            <p className="text-xs text-[var(--fg-faint)]">
+              None set up yet —{" "}
+              <Link
+                href="/admin/settings/work-types"
+                className="text-[var(--link)] hover:underline"
+              >
+                add them in Settings
+              </Link>
+              .
+            </p>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              {offered.map((t) => {
+                const on = input.work_type_ids.includes(t.id);
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => toggleType(t.id)}
+                    title={t.description ?? undefined}
+                    data-ai-description={t.description ?? undefined}
+                    className={`border px-3 py-1.5 text-sm transition-colors ${
+                      on
+                        ? "border-[var(--fg)] bg-[var(--fg)] text-[var(--ground)]"
+                        : "border-[var(--hairline)] text-[var(--fg-dim)] hover:text-[var(--fg)]"
+                    }`}
+                  >
+                    {t.name}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          <span className="mt-1.5 block text-[0.7rem] text-[var(--fg-faint)]">
+            One job can be more than one — social media and platforms together,
+            for instance.
+          </span>
         </div>
-        <div className="flex items-center gap-4">
-          {onDeleted && (
+
+        {/* How it is charged decides what the money and the dates mean, so
+            it sits above both. */}
+        <Field label="How it is charged" error={err("billing")}>
+          <select
+            className="admin-input"
+            value={input.billing}
+            onChange={(e) =>
+              setInput((i) => ({ ...i, billing: e.target.value as Billing }))
+            }
+          >
+            {BILLINGS.map((b) => (
+              <option key={b} value={b}>
+                {BILLING_LABEL[b]}
+              </option>
+            ))}
+          </select>
+        </Field>
+
+        <Field
+          label={monthly ? `Each month (${client.currency})` : `Budget (${client.currency})`}
+          hint={monthly ? "What they pay every month, before tax" : "Agreed total, before tax"}
+          error={err("budget")}
+        >
+          <input
+            inputMode="decimal"
+            className="admin-input tabular-nums"
+            value={input.budget ?? ""}
+            aria-invalid={!!err("budget")}
+            onChange={(e) => set("budget", e.target.value.trim())}
+          />
+        </Field>
+
+        <Field label={monthly ? "Running since" : "Starts"} error={err("starts_on")}>
+          <input
+            type="date"
+            className="admin-input"
+            value={input.starts_on ?? ""}
+            onChange={(e) => set("starts_on", e.target.value)}
+          />
+        </Field>
+        <Field
+          label={monthly ? "Stopped" : "Ends"}
+          hint={monthly ? "Leave empty while it runs" : undefined}
+          error={err("ends_on")}
+        >
+          <input
+            type="date"
+            className="admin-input"
+            value={input.ends_on ?? ""}
+            aria-invalid={!!err("ends_on")}
+            onChange={(e) => set("ends_on", e.target.value)}
+          />
+        </Field>
+
+        {monthly && (
+          <Field
+            label="Each month is paid"
+            hint={timingHint(input.starts_on, input.payment_timing)}
+            error={err("payment_timing")}
+          >
+            <select
+              className="admin-input"
+              value={input.payment_timing}
+              onChange={(e) =>
+                setInput((i) => ({ ...i, payment_timing: e.target.value as PaymentTiming }))
+              }
+            >
+              <option value="end">At the end of the month (after the work)</option>
+              <option value="start">At the start of the month (in advance)</option>
+            </select>
+          </Field>
+        )}
+
+        <div className={`sm:col-span-2 ${wide ? "lg:col-span-3" : ""}`}>
+          <Field label="What it covers" hint="Only you see this" error={err("description")}>
+            <textarea
+              rows={3}
+              maxLength={5000}
+              className="admin-input resize-y leading-relaxed"
+              value={input.description ?? ""}
+              onChange={(e) => set("description", e.target.value)}
+            />
+          </Field>
+        </div>
+      </div>
+      </div>
+
+      {/* In the wide panel the actions pin to the bottom, always reachable
+          without scrolling the form. */}
+      <div
+        className={`flex flex-wrap items-center justify-between gap-3 ${
+          wide
+            ? "border-t border-[var(--hairline)] bg-[var(--panel)] px-6 py-3.5"
+            : "mt-5"
+        }`}
+      >
+        {/* The case study is written about work that happened, so it is
+            started from here rather than picked from a list. */}
+        {engagement ? (
+          engagement.case_study ? (
+            <span className="flex items-center gap-2 text-sm">
+              <span className="text-[var(--fg-faint)]">Case study:</span>
+              <Link
+                href={`/admin/settings/case-studies/${engagement.case_study.slug}`}
+                className="text-[var(--link)] underline-offset-4 hover:underline"
+              >
+                {engagement.case_study.title} ↗
+              </Link>
+              <span className="font-mono text-[0.6rem] uppercase tracking-[0.12em] text-[var(--fg-faint)]">
+                {engagement.case_study.is_published ? "Published" : "Draft"}
+              </span>
+            </span>
+          ) : (
+            <CaseStudyStarter engagement={engagement} onChanged={onChanged} />
+          )
+        ) : (
+          <span />
+        )}
+        <span className="flex items-center gap-3">
+          {onCancel && (
             <button
               type="button"
-              onClick={remove}
+              onClick={onCancel}
               disabled={busy}
-              className="text-xs text-[var(--fg-dim)] hover:text-[var(--color-signal)]"
+              className="px-3 py-2 text-sm text-[var(--fg-dim)] hover:text-[var(--fg)]"
             >
-              Delete
+              Cancel
             </button>
           )}
-          <button
-            type="button"
-            onClick={onCancel}
-            disabled={busy}
-            className="px-3 py-2 text-sm text-[var(--fg-dim)] hover:text-[var(--fg)]"
-          >
-            Cancel
-          </button>
           <button
             type="button"
             onClick={submit}
             disabled={busy || !input.title.trim()}
-            className="bg-[var(--fg)] px-4 py-2 font-mono text-[0.66rem] uppercase tracking-[0.12em] text-[var(--ground)] disabled:opacity-35"
+            className={ACT_PRIMARY}
           >
             {busy ? "Saving…" : "Save"}
           </button>
-        </div>
-      </header>
-
-      <div className="md:flex">
-        {/* Tasks and files are drawers rather than part of the form: they
-            save themselves the moment they change, and sitting under a
-            Save button would suggest otherwise. */}
-        <nav
-          aria-label="This work"
-          className="flex shrink-0 gap-2 border-b border-[var(--hairline)] px-5 py-3 md:w-44 md:flex-col md:gap-0 md:border-r md:border-b-0 md:py-5"
-        >
-          {(
-            [
-              ["details", "Details"],
-              ["tasks", todo ? `Tasks (${todo})` : "Tasks"],
-              ["files", files ? `Files (${files})` : "Files"],
-            ] as const
-          ).map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              aria-current={section === key ? "true" : undefined}
-              // Tasks and files hang off a saved piece of work.
-              disabled={key !== "details" && !engagement}
-              onClick={() => setSection(key)}
-              className={`px-3 py-2 text-left text-sm transition-colors disabled:opacity-35 md:-ml-px md:border-l ${
-                section === key
-                  ? "border-[var(--fg)] bg-[var(--panel)] text-[var(--fg)] md:bg-transparent"
-                  : "border-transparent text-[var(--fg-dim)] hover:text-[var(--fg)]"
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </nav>
-
-        <div className="min-w-0 flex-1 px-5 py-5">
-          <div className="grid gap-5 lg:grid-cols-3" hidden={section !== "details"}>
-            <Field label="What is it" hint="A name you would say on the phone" error={err("title")}>
-              <input
-                className="admin-input"
-                maxLength={160}
-                value={input.title}
-                aria-invalid={!!err("title")}
-                onChange={(e) => setInput((i) => ({ ...i, title: e.target.value }))}
-              />
-            </Field>
-
-            <Field label="Status" error={err("status")}>
-              <select
-                className="admin-input"
-                value={input.status}
-                onChange={(e) =>
-                  setInput((i) => ({ ...i, status: e.target.value as EngagementStatus }))
-                }
-              >
-                {ENGAGEMENT_STATUSES.map((s) => (
-                  <option key={s} value={s}>
-                    {STATUS_LABEL[s]}
-                  </option>
-                ))}
-              </select>
-            </Field>
-
-            <div className="lg:col-span-3">
-              <span className="mb-1.5 block font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
-                Kind of work
-              </span>
-              {offered.length === 0 ? (
-                <p className="text-xs text-[var(--fg-faint)]">
-                  None set up yet —{" "}
-                  <Link
-                    href="/admin/settings/work-types"
-                    className="text-[var(--link)] hover:underline"
-                  >
-                    add them in Settings
-                  </Link>
-                  .
-                </p>
-              ) : (
-                <div className="flex flex-wrap gap-2">
-                  {offered.map((t) => {
-                    const on = input.work_type_ids.includes(t.id);
-                    return (
-                      <button
-                        key={t.id}
-                        type="button"
-                        aria-pressed={on}
-                        onClick={() => toggleType(t.id)}
-                        title={t.description ?? undefined}
-                        // Read by the writing help when this kind is chosen.
-                        data-ai-description={t.description ?? undefined}
-                        className={`border px-3 py-1.5 text-sm transition-colors ${
-                          on
-                            ? "border-[var(--fg)] bg-[var(--fg)] text-[var(--ground)]"
-                            : "border-[var(--hairline)] text-[var(--fg-dim)] hover:text-[var(--fg)]"
-                        }`}
-                      >
-                        {t.name}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-              <span className="mt-1.5 block text-[0.7rem] text-[var(--fg-faint)]">
-                One job can be more than one — social media and platforms together,
-                for instance.
-              </span>
-            </div>
-
-            {/* How it is charged decides what the money and the dates mean, so
-                it sits above both. */}
-            <Field label="How it is charged" error={err("billing")}>
-              <select
-                className="admin-input"
-                value={input.billing}
-                onChange={(e) => setInput((i) => ({ ...i, billing: e.target.value as Billing }))}
-              >
-                {BILLINGS.map((b) => (
-                  <option key={b} value={b}>
-                    {BILLING_LABEL[b]}
-                  </option>
-                ))}
-              </select>
-            </Field>
-
-            <Field
-              label={monthly ? `Each month (${client.currency})` : `Budget (${client.currency})`}
-              hint={monthly ? "What they pay every month, before tax" : "Agreed total, before tax"}
-              error={err("budget")}
-            >
-              <input
-                inputMode="decimal"
-                className="admin-input tabular-nums"
-                value={input.budget ?? ""}
-                aria-invalid={!!err("budget")}
-                onChange={(e) => set("budget", e.target.value.trim())}
-              />
-            </Field>
-
-            <div className="grid grid-cols-2 gap-5">
-              <Field label={monthly ? "Running since" : "Starts"} error={err("starts_on")}>
-                <input
-                  type="date"
-                  className="admin-input"
-                  value={input.starts_on ?? ""}
-                  onChange={(e) => set("starts_on", e.target.value)}
-                />
-              </Field>
-              <Field
-                label={monthly ? "Stopped" : "Ends"}
-                hint={monthly ? "Leave empty while it runs" : undefined}
-                error={err("ends_on")}
-              >
-                <input
-                  type="date"
-                  className="admin-input"
-                  value={input.ends_on ?? ""}
-                  aria-invalid={!!err("ends_on")}
-                  onChange={(e) => set("ends_on", e.target.value)}
-                />
-              </Field>
-            </div>
-
-            {monthly && (
-              <Field
-                label="Each month is paid"
-                hint={timingHint(input.starts_on, input.payment_timing)}
-                error={err("payment_timing")}
-              >
-                <select
-                  className="admin-input"
-                  value={input.payment_timing}
-                  onChange={(e) =>
-                    setInput((i) => ({ ...i, payment_timing: e.target.value as PaymentTiming }))
-                  }
-                >
-                  <option value="end">At the end of the month (after the work)</option>
-                  <option value="start">At the start of the month (in advance)</option>
-                </select>
-              </Field>
-            )}
-
-            <div className="lg:col-span-3">
-              <Field label="What it covers" hint="Only you see this" error={err("description")}>
-                <textarea
-                  rows={3}
-                  maxLength={5000}
-                  className="admin-input resize-y leading-relaxed"
-                  value={input.description ?? ""}
-                  onChange={(e) => set("description", e.target.value)}
-                />
-              </Field>
-            </div>
-          </div>
-
-          {engagement && (
-            <div
-              className="mt-6 border-t border-[var(--hairline)] pt-5"
-              hidden={section !== "details"}
-            >
-              {/* The case study is written about work that happened, so
-                  it is started from here rather than picked from a list. */}
-              <div className="flex flex-wrap items-center gap-3 text-sm">
-                {engagement.case_study ? (
-                  <>
-                    <span className="text-[var(--fg-faint)]">Case study:</span>
-                    <Link
-                      href={`/admin/settings/case-studies/${engagement.case_study.slug}`}
-                      className="text-[var(--link)] underline-offset-4 hover:underline"
-                    >
-                      {engagement.case_study.title} ↗
-                    </Link>
-                    <span className="font-mono text-[0.6rem] uppercase tracking-[0.12em] text-[var(--fg-faint)]">
-                      {engagement.case_study.is_published ? "Published" : "Draft"}
-                    </span>
-                  </>
-                ) : (
-                  <>
-                    <button
-                      type="button"
-                      onClick={writeCaseStudy}
-                      disabled={writing}
-                      className="border border-[var(--hairline)] px-4 py-2 font-mono text-[0.66rem] uppercase tracking-[0.12em] disabled:opacity-35"
-                    >
-                      {writing ? "Starting…" : "Write a case study"}
-                    </button>
-                    <span className="text-xs text-[var(--fg-faint)]">
-                      Starts a hidden page on the site, with the client and the
-                      name already filled in.
-                    </span>
-                  </>
-                )}
-              </div>
-            </div>
-          )}
-
-          {engagement && (
-            <div hidden={section !== "tasks"}>
-              <Tasks engagement={engagement} onChanged={(next) => onChanged?.(next)} />
-            </div>
-          )}
-
-          {engagement && (
-            <div hidden={section !== "files"}>
-              <Attachments engagement={engagement} onChanged={(next) => onChanged?.(next)} />
-            </div>
-          )}
-        </div>
+        </span>
       </div>
     </div>
+  );
+}
+
+/** Starts the public page about this work and links the two. */
+function CaseStudyStarter({
+  engagement,
+  onChanged,
+}: {
+  engagement: Engagement;
+  onChanged?: (next: Engagement) => void;
+}) {
+  const toast = useToast();
+  const [writing, setWriting] = useState(false);
+  return (
+    <span className="flex flex-wrap items-center gap-3">
+      <button
+        type="button"
+        disabled={writing}
+        onClick={async () => {
+          setWriting(true);
+          try {
+            onChanged?.(await admin.createCaseStudy(engagement.id));
+            toast.success("Case study started.");
+          } catch (e) {
+            toast.error(e, "Could not start it.");
+          } finally {
+            setWriting(false);
+          }
+        }}
+        className={ACT}
+      >
+        {writing ? "Starting…" : "Write a case study"}
+      </button>
+      <span className="text-xs text-[var(--fg-faint)]">
+        Starts a hidden page on the site, with the client and the name already filled in.
+      </span>
+    </span>
   );
 }

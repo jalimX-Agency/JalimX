@@ -3,13 +3,14 @@
 import http from "node:http";
 
 const PORT = 8000;
+const today0 = () => new Date().toISOString().slice(0, 10);
 
 const user = {
   id: 1,
   name: "Mohamed Jalim",
   email: "jalimxagency@gmail.com",
   roles: ["owner"],
-  permissions: ["*"],
+  permissions: ["money.view", "logins.view", "logins.manage", "logins.reveal", "leads.view", "inbox.view", "ai.use"],
 };
 
 const overview = {
@@ -99,9 +100,152 @@ const tasks = [
   { ...bareTask, id: 82, title: "Send the FAC-2026-041 reminder to Oasis Travel", status: "done", priority: "normal", due_on: "2026-11-28", client_id: 1, client: "Oasis Travel", done_at: "2026-11-28T10:00:00Z", progress: 100 },
 ];
 
+// Demo data: enquiries as they arrive from the contact form.
+const demoLeads = [
+  { id: 91, name: "Karim Berrada", email: "karim@berradagroup.ma", phone: "0661234567", company: null,
+    service_interest: "Desert camp website", budget_range: "10,000 - 20,000 MAD",
+    message: "Salam, we run a small desert camp near Merzouga and our current site is just a Facebook page. We need a real website with online booking before the high season. French and English, photos are ready.",
+    note: null, status: "new", locale: "fr", source: "contact form", is_read: false, client: null,
+    reply_whatsapp: null, replies: [], created_at: "2026-12-01T10:00:00Z" },
+  { id: 92, name: "Sofia Mansouri", email: "sofia.m@gmail.com", phone: null, company: "Riad Sofia",
+    service_interest: "Riad photoshoot site", budget_range: null,
+    message: "Hello, I would like a quote for a website for my riad with a photo gallery and a booking form.",
+    note: "Called on 2 Dec - sends the photos this week.", status: "contacted", locale: "en", source: "contact form", is_read: true, client: null,
+    reply_whatsapp: null, replies: [], created_at: "2026-11-29T15:00:00Z" },
+  { id: 93, name: "Youssef Alami", email: "y.alami@atlasoutdoor.ma", phone: "+212 6 70 11 22 33", company: "Atlas Outdoor",
+    service_interest: "Online shop", budget_range: "20,000+ MAD",
+    message: "We sell hiking gear and want to move from Instagram DMs to a proper online shop with payment.",
+    note: null, status: "quoted", locale: "fr", source: "contact form", is_read: true, client: null,
+    reply_whatsapp: null, replies: [], created_at: "2026-11-25T09:30:00Z" },
+  { id: 94, name: "Lina Cherkaoui", email: "lina@ceramiques-safi.ma", phone: null, company: "Ceramiques Safi",
+    service_interest: "Website redesign", budget_range: "5,000 - 10,000 MAD",
+    message: "Our site is ten years old. We want something simple and beautiful that shows the workshop and the catalog.",
+    note: null, status: "won", locale: "fr", source: "contact form", is_read: true,
+    client: { id: 5, name: "Maison Tazi Gallery" }, reply_whatsapp: null, replies: [], created_at: "2026-10-12T14:00:00Z" },
+  { id: 95, name: "Spam King", email: "seo-offer@spam.example", phone: null, company: null,
+    service_interest: null, budget_range: null, message: "Buy backlinks cheap!!!",
+    note: null, status: "lost", locale: "en", source: "contact form", is_read: true, client: null,
+    reply_whatsapp: null, replies: [], created_at: "2026-10-02T08:00:00Z" },
+];
 const leadsPage = {
-  data: [],
-  meta: { current_page: 1, last_page: 1, total: 2, counts: { new: 1, contacted: 1, quoted: 0, won: 0, lost: 0 }, unread: 1 },
+  data: demoLeads,
+  meta: { current_page: 1, last_page: 1, total: 5, counts: { new: 1, contacted: 1, quoted: 1, won: 1, lost: 1 }, unread: 1 },
+};
+
+const clients = [
+  { id: 1, name: "Riad Dar Zellige", legal_name: "Dar Zellige SARL", ice: "002345678000091", contact_name: "Yasmine El Fassi", email: "yasmine@darzellige.ma", phone: "+212 6 61 23 45 67", website: "darzellige.ma", address: "14 Derb Jdid, Medina", city: "Marrakech", country: "MA", currency: "MAD", notes: null, lead_id: null, engagements_count: 3, created_at: "2026-01-12T09:00:00Z" },
+  { id: 2, name: "Atlas Trek Co.", legal_name: null, ice: null, contact_name: "Omar Bennis", email: "omar@atlastrek.co", phone: "+212 6 55 98 76 54", website: null, address: null, city: "Imlil", country: "MA", currency: "MAD", notes: null, lead_id: null, engagements_count: 1, created_at: "2026-03-04T10:00:00Z" },
+  { id: 3, name: "Cafe Noman", legal_name: "Noman SARL AU", ice: "003120987000045", contact_name: null, email: "hello@cafenoman.com", phone: null, website: "cafenoman.com", address: "7 Rue de la Liberte", city: "Casablanca", country: "MA", currency: "MAD", notes: null, lead_id: null, engagements_count: 2, created_at: "2026-04-18T14:00:00Z" },
+  { id: 4, name: "Studio Kif", legal_name: null, ice: "000987123000067", contact_name: "Sara Kabbaj", email: "sara@studiokif.ma", phone: "+212 6 62 11 22 33", website: null, address: null, city: "Rabat", country: "MA", currency: "MAD", notes: null, lead_id: null, engagements_count: 0, created_at: "2026-06-30T11:00:00Z" },
+  { id: 5, name: "Maison Tazi Gallery", legal_name: "Maison Tazi SARL", ice: null, contact_name: "Anas Tazi", email: "anas@maisontazi.ma", phone: null, website: "maisontazi.ma", address: "2 Place des Ferblantiers", city: "Marrakech", country: "MA", currency: "MAD", notes: null, lead_id: 12, engagements_count: 1, created_at: "2026-09-21T16:00:00Z" },
+  { id: 6, name: "Sahara Solar", legal_name: "Sahara Solar SA", ice: "004556321000012", contact_name: "Karim Ouajdi", email: "karim@saharasolar.ma", phone: "+212 6 70 44 55 66", website: "saharasolar.ma", address: "Zone Industrielle, Lot 42", city: "Ouarzazate", country: "MA", currency: "MAD", notes: null, lead_id: null, engagements_count: 4, created_at: "2026-10-02T08:00:00Z" },
+];
+let nextClientId = 7;
+
+// Demo data: one client's own page, with its work, paper and logins.
+const workTypes = [
+  { id: 1, name: "Site web", description: "Design and build of a website.", slug: "site-web", position: 1, needs_logins: true, is_active: true },
+  { id: 2, name: "SEO", description: "Search visibility, month by month.", slug: "seo", position: 2, needs_logins: true, is_active: true },
+  { id: 3, name: "Maintenance", description: "Updates, backups, small fixes.", slug: "maintenance", position: 3, needs_logins: true, is_active: true },
+];
+
+const clientDetails = {
+  1: {
+    engagements: [
+      {
+        id: 13, client_id: 1, title: "Website redesign", status: "active", billing: "one_off",
+        payment_timing: "end", budget: "18000.00", starts_on: "2026-09-15", ends_on: null,
+        description: "New site, booking-first, French and English.", case_study_id: null, case_study: null,
+        work_types: [{ id: 1, name: "Site web", needs_logins: true }],
+        attachments: [
+          { id: 5, engagement_id: 13, kind: "contract", name: "contract-redesign.pdf", size: 182344, viewable: true, created_at: "2026-09-15T10:00:00Z" },
+          { id: 6, engagement_id: 13, kind: "brief", name: "hero-mockup-v2.png", size: 1338, viewable: true, created_at: "2026-09-18T10:00:00Z" },
+          { id: 7, engagement_id: 13, kind: "brief", name: "content-brief.docx", size: 98304, viewable: false, created_at: "2026-09-20T10:00:00Z" },
+        ],
+        tasks: [
+          { id: 90, engagement_id: 13, client_id: 1, work: "Website redesign", client: "Riad Dar Zellige", title: "Build the rooms pages", status: "doing", priority: "high", progress: 40, notes: null, checklist: [{ text: "Suite page", done: true }, { text: "Room pages", done: false }, { text: "Photos", done: false }], due_on: "2026-12-05", due_time: null, repeat: null, reminders: [], done_at: null, created_at: "2026-11-10T09:00:00Z" },
+          { id: 91, engagement_id: 13, client_id: 1, work: "Website redesign", client: "Riad Dar Zellige", title: "Collect the new photos from Yasmine", status: "waiting", priority: "normal", progress: 0, notes: null, checklist: [], due_on: "2026-12-08", due_time: null, repeat: null, reminders: [], done_at: null, created_at: "2026-11-20T09:00:00Z" },
+        ],
+        created_at: "2026-09-15T10:00:00Z",
+      },
+      {
+        id: 14, client_id: 1, title: "Monthly SEO", status: "active", billing: "monthly",
+        payment_timing: "start", budget: "2800.00", starts_on: "2026-06-01", ends_on: null,
+        description: null, case_study_id: null, case_study: null,
+        work_types: [{ id: 2, name: "SEO", needs_logins: true }],
+        attachments: [],
+        tasks: [
+          { id: 92, engagement_id: 14, client_id: 1, work: "Monthly SEO", client: "Riad Dar Zellige", title: "November report", status: "done", priority: "normal", progress: 100, notes: null, checklist: [], due_on: "2026-11-30", due_time: null, repeat: null, reminders: [], done_at: "2026-11-30T16:00:00Z", created_at: "2026-11-01T09:00:00Z" },
+        ],
+        created_at: "2026-06-01T10:00:00Z",
+      },
+      {
+        id: 15, client_id: 1, title: "Google Business setup", status: "done", billing: "one_off",
+        payment_timing: "end", budget: "1500.00", starts_on: "2026-04-02", ends_on: "2026-04-10",
+        description: null, case_study_id: null, case_study: null,
+        work_types: [], attachments: [], tasks: [],
+        created_at: "2026-04-02T10:00:00Z",
+      },
+    ],
+    documents: [
+      {
+        id: 51, client_id: 1, engagement_id: 14, type: "invoice", status: "sent",
+        number: "FAC-2026-036", issue_date: "2026-11-01", due_date: "2026-11-25", period: "2026-11-01",
+        credit_for_id: null, auto_generated: true, reminders_sent: 1, last_reminded_at: "2026-11-28T10:00:00Z",
+        currency: "MAD", tva_rate: "20", discount_type: null, discount_value: null, discount_label: null,
+        subject: "Monthly SEO - November", notes: null, terms: null,
+        items: [{ id: 1, position: 1, description: "SEO retainer - November 2026", quantity: "1", unit_price: "2800.00", total: "2800.00" }],
+        payments: [{ id: 31, amount: "2000.00", paid_on: "2026-11-20", method: "transfer", reference: "TRF-447", whatsapp_sent_at: null }],
+        totals: { gross: "2800.00", discount: "0.00", subtotal: "2800.00", tva: "560.00", total: "3360.00", paid: "2000.00", credited: "0.00", due: "1360.00" },
+        settled: false, overdue: true, editable: false, client_details_changed: false,
+        whatsapp: { status: "sent", error: null, sent_at: "2026-11-01T09:05:00Z" },
+        created_at: "2026-11-01T09:00:00Z",
+      },
+      {
+        id: 52, client_id: 1, engagement_id: 13, type: "quote", status: "sent",
+        number: "DEV-2026-018", issue_date: "2026-11-26", due_date: null, period: null,
+        credit_for_id: null, auto_generated: false, reminders_sent: 0, last_reminded_at: null,
+        currency: "MAD", tva_rate: "20", discount_type: null, discount_value: null, discount_label: null,
+        subject: "Website redesign - phase 2", notes: null, terms: null,
+        items: [{ id: 2, position: 1, description: "Booking engine integration", quantity: "1", unit_price: "18000.00", total: "18000.00" }],
+        payments: [],
+        totals: { gross: "18000.00", discount: "0.00", subtotal: "18000.00", tva: "3600.00", total: "21600.00", paid: "0.00", credited: "0.00", due: "0.00" },
+        settled: false, overdue: false, editable: false, client_details_changed: false,
+        whatsapp: { status: "read", error: null, sent_at: "2026-11-26T15:00:00Z" },
+        created_at: "2026-11-26T14:00:00Z",
+      },
+      {
+        id: 54, client_id: 1, engagement_id: null, type: "invoice", status: "draft",
+        number: null, issue_date: null, due_date: null, period: null,
+        credit_for_id: null, auto_generated: false, reminders_sent: 0, last_reminded_at: null,
+        currency: "MAD", tva_rate: "20", discount_type: null, discount_value: null, discount_label: null,
+        subject: "Extra photography", notes: null, terms: null,
+        items: [{ id: 4, position: 1, description: "Photo session - common areas", quantity: "1", unit_price: "1200.00", total: "1200.00" }],
+        payments: [],
+        totals: { gross: "1200.00", discount: "0.00", subtotal: "1200.00", tva: "240.00", total: "1440.00", paid: "0.00", credited: "0.00", due: "0.00" },
+        settled: false, overdue: false, editable: true, client_details_changed: false,
+        whatsapp: null,
+        created_at: "2026-12-02T10:00:00Z",
+      },
+      {
+        id: 53, client_id: 1, engagement_id: 13, type: "invoice", status: "sent",
+        number: "FAC-2026-029", issue_date: "2026-10-01", due_date: "2026-10-15", period: null,
+        credit_for_id: null, auto_generated: false, reminders_sent: 0, last_reminded_at: null,
+        currency: "MAD", tva_rate: "20", discount_type: null, discount_value: null, discount_label: null,
+        subject: "Website redesign - first half", notes: null, terms: null,
+        items: [{ id: 3, position: 1, description: "Website redesign - first payment", quantity: "1", unit_price: "9000.00", total: "9000.00" }],
+        payments: [{ id: 32, amount: "10800.00", paid_on: "2026-10-12", method: "transfer", reference: "TRF-302", whatsapp_sent_at: "2026-10-12T11:00:00Z" }],
+        totals: { gross: "9000.00", discount: "0.00", subtotal: "9000.00", tva: "1800.00", total: "10800.00", paid: "10800.00", credited: "0.00", due: "0.00" },
+        settled: true, overdue: false, editable: false, client_details_changed: false,
+        whatsapp: null,
+        created_at: "2026-10-01T09:00:00Z",
+      },
+    ],
+    credentials: [
+      { id: 21, client_id: 1, engagement_id: 13, label: "WordPress admin", url: "https://darzellige.ma/wp-admin", username: "yasmine", has_secret: true, has_notes: false, updated_at: "2026-09-20T10:00:00Z" },
+      { id: 22, client_id: 1, engagement_id: null, label: "Booking engine (Cloudbeds)", url: "https://apps.cloudbeds.com", username: "riad@darzellige.ma", has_secret: true, has_notes: true, updated_at: "2026-05-04T10:00:00Z" },
+    ],
+  },
 };
 
 function json(res, status, body, cookies = []) {
@@ -113,6 +257,43 @@ function json(res, status, body, cookies = []) {
   });
   res.end(JSON.stringify(body));
 }
+
+
+// A small but real PDF for the demo contract: proper xref, so the
+// browser's own viewer renders it inside the preview modal.
+function demoContractPdf() {
+  const lines = [
+    ["BT /F1 18 Tf 56 770 Td (Contrat de prestation - Refonte du site) Tj ET"],
+    ["BT /F1 11 Tf 56 730 Td (Entre JalimX Agency et le client.) Tj ET"],
+    ["BT /F1 11 Tf 56 712 Td (Objet : refonte complete du site, reservation d'abord,) Tj ET"],
+    ["BT /F1 11 Tf 56 696 Td (en francais et en anglais.) Tj ET"],
+    ["BT /F1 11 Tf 56 660 Td (Montant : 18 000 MAD HT, payable a la livraison.) Tj ET"],
+    ["BT /F1 11 Tf 56 642 Td (Debut : 15 septembre 2026.) Tj ET"],
+    ["BT /F1 11 Tf 56 590 Td (Le client : ______________    JalimX : ______________) Tj ET"],
+    ["BT /F1 9 Tf 56 60 Td (Demo file - not a real contract) Tj ET"],
+  ];
+  const stream = lines.join("\n");
+  const objects = [
+    "<</Type/Catalog/Pages 2 0 R>>",
+    "<</Type/Pages/Kids[3 0 R]/Count 1>>",
+    "<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>",
+    `<</Length ${stream.length}>>\nstream\n${stream}\nendstream`,
+    "<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>",
+  ];
+  let pdf = "%PDF-1.4\n";
+  const offsets = [];
+  objects.forEach((body, i) => {
+    offsets.push(pdf.length);
+    pdf += `${i + 1} 0 obj\n${body}\nendobj\n`;
+  });
+  const xrefAt = pdf.length;
+  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  for (const off of offsets) pdf += `${String(off).padStart(10, "0")} 00000 n \n`;
+  pdf += `trailer\n<</Size ${objects.length + 1}/Root 1 0 R>>\nstartxref\n${xrefAt}\n%%EOF`;
+  return Buffer.from(pdf, "latin1");
+}
+
+const DEMO_PNG_B64 = "iVBORw0KGgoAAAANSUhEUgAAAeAAAAEsCAIAAACUnPcNAAAFAElEQVR4nO3YsWoUUQCG0VmZ1sKUYSE2PorPYGcngrWPYS2InZ3P4KPYGHaTMhYyW9uGsIgTs95PPKe/w19cPi6z2V3tJgB65mmatufb0TMAuOvR6AEAHCfQAFECDRAl0ABRAg0QJdAAUQINECXQAFECDRAl0ABRAg0QJdAAUfPaAxevPp9iR8flxxejJwBMkxc0QJZAA0QJNECUQANECTRAlEADRAk0QJRAA0QJNECUQANECTRAlEADRG12V7vt+Xb0DADu8oIGiBJogCiBBogSaIAogQaIEmiAKIEGiBJogCiBBogSaIAogQaIEmiAqHmapv31fvQMAO7aLIdl9AYAjvCLAyBKoAGiBBogSqABogQaIEqgAaIEGiBKoAGiBBogSqABogQaIEqgAaIEGiBKoAGiBBogSqABogQaIEqgAaLmtQcunj47xQ74n11++zp6AkVe0ABRAg0QJdAAUQINECXQAFECDRAl0ABRAg0QJdAAUQINECXQAFECDRAl0ABRAg0QJdAAUQINECXQAFECDRAl0ABRAg0QJdAAUQINECXQAFECDRAl0ABRAg0QJdAAUQINECXQAFECDRAl0ABRAg0QJdAAUQINECXQAFECDRC1WQ7L6A0AHOEFDRAl0ABRAg0QJdAAUQINECXQAFECDRAl0ABRAg0QJdAAUQINECXQAFHz2gPvP3w6xQ647c3rl6MnwHhe0ABRAg0QJdAAUQINECXQAFECDRAl0ABRAg0QJdAAUQINECXQAFECDRAl0ABRAg0QtVkOy+gNABzhBQ0QJdAAUQINECXQAFECDRAl0ABRAg0QJdAAUQINECXQAFECDRAl0ABRAg0QJdAAUQINECXQAFECDRAl0ABRAg0QJdAAUQINECXQAFECDRAl0ABR89oDP949P8UOfu3x2y+jJwB/mxc0QJRAA0QJNECUQANECTRAlEADRAk0QJRAA0QJNECUQANECTRAlEADRAk0QJRAA0QJNECUQANECTRAlEADRAk0QJRAA0QJNECUQANECTRAlEADRAk0QJRAA0QJNECUQANECTRAlEADRG2WwzJ6AwBHeEEDRAk0QJRAA0QJNECUQANECTRAlEADRAk0QJRAA0QJNECUQANECTRAlEADRAk0QJRAA0QJNECUQANECTRAlEADRAk0QJRAA0QJNECUQANECTRAlEADRAk0QJRAA0QJNEDUvPbAzfebU+yA286enP35R9xVglbd7dWBnqZpe769xyn4Tfvr/UN9yl0lZe3d9osDIEqgAaIEGiBKoAGiBBogSqABogQaIEqgAaIEGiBKoAGiBBogSqABogQaIEqgAaIEGiBKoAGiBBogSqABogQaIEqgAaIEGiBKoAGiBBogSqABogQaIEqgAaIEGiBKoAGiBBogSqABogQaIEqgAaIEGiBKoAGiBBogSqABogQaIEqgAaIEGiBKoAGiBBogSqABogQaIEqgAaIEGiBKoAGiBBogSqABogQaIEqgAaIEGiBKoAGiBBogSqABogQaIEqgAaIEGiBKoAGiBBogSqABogQaIEqgAaIEGiBKoAGiBBogSqABogQaIEqgAaLme5zZX+8ffAecgrvKP22zHJbRGwA4wi8OgCiBBogSaIAogQaIEmiAKIEGiBJogCiBBogSaIAogQaIEmiAKIEGiBJogCiBBogSaIAogQaIEmiAKIEGiPoJgAQ2yMSymaQAAAAASUVORK5CYII=";
 
 http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://localhost:${PORT}`);
@@ -142,7 +323,75 @@ http.createServer(async (req, res) => {
   if (path === "/logout" && req.method === "POST") return json(res, 204, null);
   if (path === "/api/v1/auth/me") return json(res, 200, { data: user });
   if (path === "/api/v1/admin/overview") return json(res, 200, { data: overview });
-  if (path === "/api/v1/admin/leads") return json(res, 200, leadsPage);
+  if (path === "/api/v1/admin/leads") {
+    const status = url.searchParams.get("status");
+    const q = (url.searchParams.get("q") || "").toLowerCase().trim();
+    let rows = demoLeads;
+    if (status) rows = rows.filter((l) => l.status === status);
+    if (q) rows = rows.filter((l) => [l.name, l.email, l.company, l.phone].filter(Boolean).some((v) => v.toLowerCase().includes(q)));
+    return json(res, 200, { data: rows, meta: { ...leadsPage.meta, total: rows.length } });
+  }
+  const leadOne = path.match(/^\/api\/v1\/admin\/leads\/(\d+)$/);
+  if (leadOne && req.method === "GET") {
+    const l = demoLeads.find((x) => x.id === Number(leadOne[1]));
+    if (!l) return json(res, 404, { message: "Not found" });
+    return json(res, 200, { data: l });
+  }
+  if (leadOne && req.method === "PATCH") {
+    let body = "";
+    for await (const chunk of req) body += chunk;
+    const input = JSON.parse(body || "{}");
+    const l = demoLeads.find((x) => x.id === Number(leadOne[1]));
+    if (!l) return json(res, 404, { message: "Not found" });
+    Object.assign(l, input);
+    return json(res, 200, { data: l });
+  }
+  if (leadOne && req.method === "DELETE") {
+    const i = demoLeads.findIndex((x) => x.id === Number(leadOne[1]));
+    if (i >= 0) demoLeads.splice(i, 1);
+    res.writeHead(204, { "Access-Control-Allow-Origin": "http://localhost:3200", "Access-Control-Allow-Credentials": "true" });
+    return res.end();
+  }
+  if (path === "/api/v1/admin/clients" && req.method === "GET") {
+    const q = (url.searchParams.get("q") || "").toLowerCase().trim();
+    const hit = (c) =>
+      !q || [c.name, c.contact_name, c.email, c.city].filter(Boolean).some((v) => v.toLowerCase().includes(q));
+    return json(res, 200, { data: clients.filter(hit) });
+  }
+  const clientOne = path.match(/^\/api\/v1\/admin\/clients\/(\d+)$/);
+  if (clientOne && req.method === "GET") {
+    const c = clients.find((x) => x.id === Number(clientOne[1]));
+    if (!c) return json(res, 404, { message: "Not found" });
+    const extra = clientDetails[c.id] || { engagements: [], documents: [], credentials: [] };
+    return json(res, 200, { data: { ...c, ...extra } });
+  }
+  if (path === "/api/v1/admin/work-types" && req.method === "GET") {
+    return json(res, 200, { data: workTypes });
+  }
+  if (path === "/api/v1/admin/clients" && req.method === "POST") {
+    let body = "";
+    for await (const chunk of req) body += chunk;
+    const input = JSON.parse(body || "{}");
+    if (!input.name) return json(res, 422, { message: "The name field is required.", errors: { name: ["The name field is required."] } });
+    const client = {
+      id: nextClientId++, legal_name: null, ice: null, contact_name: null, email: null,
+      phone: null, website: null, address: null, city: null, country: "Morocco", currency: "MAD",
+      notes: null, lead_id: null, engagements_count: 0, created_at: new Date().toISOString(), ...input,
+    };
+    clients.push(client);
+    return json(res, 201, { data: client });
+  }
+  if (path.match(/^\/api\/v1\/admin\/clients\/\d+$/) && req.method === "PUT") {
+    let body = "";
+    for await (const chunk of req) body += chunk;
+    const input = JSON.parse(body || "{}");
+    const id = Number(path.split("/").pop());
+    const c = clients.find((x) => x.id === id);
+    if (!c) return json(res, 404, { message: "Not found" });
+    Object.assign(c, input);
+    const extra = clientDetails[c.id] || { engagements: [], documents: [], credentials: [] };
+    return json(res, 200, { data: { ...c, ...extra } });
+  }
   if (path === "/api/v1/admin/inbox") return json(res, 200, { data: [], unread: 1 });
   if (path === "/api/v1/admin/inbox/pulse") return json(res, 200, { data: { version: "1", unread: 1 } });
   if (path === "/api/v1/admin/scheduler-status") return json(res, 200, { data: { running: true, last_heartbeat: new Date().toISOString() } });
@@ -156,19 +405,61 @@ http.createServer(async (req, res) => {
   }
   // Quick actions on Today.
   if (path.match(/^\/api\/v1\/admin\/clients\/\d+\/documents$/) && req.method === "POST") {
-    return json(res, 201, { data: { id: 99, type: "invoice", status: "draft", number: null } });
+    let body = "";
+    for await (const chunk of req) body += chunk;
+    const input = JSON.parse(body || "{}");
+    const type = input.type === "quote" ? "quote" : "invoice";
+    const draft = {
+      id: 99, client_id: Number(path.split("/")[5]), engagement_id: input.engagement_id ?? null,
+      type, status: "draft", number: null, issue_date: null, due_date: null,
+      period: input.period ?? null, credit_for_id: null, auto_generated: false,
+      reminders_sent: 0, last_reminded_at: null, currency: "MAD", tva_rate: "20",
+      discount_type: null, discount_value: null, discount_label: null,
+      subject: null, notes: null, terms: null, items: [], payments: [],
+      totals: { gross: "0.00", discount: "0.00", subtotal: "0.00", tva: "0.00", total: "0.00", paid: "0.00", credited: "0.00", due: "0.00" },
+      settled: false, overdue: false, editable: true, client_details_changed: false,
+      whatsapp: null, created_at: new Date().toISOString(),
+    };
+    const c = clientDetails[draft.client_id];
+    if (c) c.documents.unshift(draft);
+    return json(res, 201, { data: draft });
   }
   if (path.match(/^\/api\/v1\/admin\/documents\/\d+\/issue$/) && req.method === "POST") {
     return json(res, 200, { data: { id: 99, type: "invoice", status: "sent", number: "FAC-2026-044" } });
   }
-  if (path.match(/^\/api\/v1\/admin\/documents\/\d+\/payments$/) && req.method === "POST") {
-    return json(res, 200, { data: { id: 41, status: "paid" } });
+  if (path.match(/^\/api\/v1\/admin\/documents\/(\d+)\/payments$/) && req.method === "POST") {
+    // Record it against FAC-2026-036: the balance settles the invoice.
+    const doc = clientDetails[1].documents.find((d) => d.id === 51);
+    let body = "";
+    for await (const chunk of req) body += chunk;
+    const input = JSON.parse(body || "{}");
+    doc.payments.push({
+      id: 33, amount: input.amount ?? "0.00", paid_on: input.paid_on ?? today0(),
+      method: input.method ?? "transfer", reference: input.reference ?? null, whatsapp_sent_at: null,
+    });
+    doc.totals.paid = "3360.00";
+    doc.totals.due = "0.00";
+    doc.settled = true;
+    doc.overdue = false;
+    return json(res, 200, { data: doc });
   }
   if (path.match(/^\/api\/v1\/admin\/documents\/\d+\/reminder$/) && req.method === "POST") {
     return json(res, 200, { data: { id: 41, reminded_at: new Date().toISOString() } });
   }
   if (path.match(/^\/api\/v1\/admin\/documents\/\d+\/whatsapp$/) && req.method === "POST") {
     return json(res, 200, { data: { sent_to: "+212600000000" } });
+  }
+  if (path.match(/^\/api\/v1\/admin\/payments\/(\d+)\/whatsapp$/) && req.method === "POST") {
+    // Payment confirmation: return the document the payment belongs to.
+    const pid = Number(path.match(/^\/api\/v1\/admin\/payments\/(\d+)\/whatsapp$/)[1]);
+    const doc = Object.values(clientDetails)
+      .flatMap((c) => c.documents ?? [])
+      .find((d) => (d.payments ?? []).some((p) => p.id === pid));
+    if (doc) {
+      const pay = doc.payments.find((p) => p.id === pid);
+      pay.whatsapp_sent_at = new Date().toISOString();
+    }
+    return json(res, 200, { data: { sent_to: "+212600000000", document: doc ?? null } });
   }
   if (path.startsWith("/api/v1/admin/money/")) {
     const kind = path.split("/").pop();
@@ -201,6 +492,86 @@ http.createServer(async (req, res) => {
     const t = tasks.find((x) => x.id === id) ?? { ...bareTask, id, title: "Task", status: "todo", priority: "normal", due_on: null };
     return json(res, 200, { data: t, next: null });
   }
+  // Logins: revealed one at a time; writes keep the demo list in step.
+  if (path.match(/^\/api\/v1\/admin\/credentials\/\d+\/reveal$/) && req.method === "GET") {
+    const id = Number(path.split("/")[5]);
+    return json(res, 200, { data: { id, secret: "Riad!Zellige-2026 (demo)", notes: id === 22 ? "Recovery email is Yasmine's Gmail. Demo note." : "" } });
+  }
+  if (path.match(/^\/api\/v1\/admin\/clients\/\d+\/credentials$/) && req.method === "POST") {
+    let body = "";
+    for await (const chunk of req) body += chunk;
+    const input = JSON.parse(body || "{}");
+    const cred = {
+      id: 900 + Math.floor(Math.random() * 90), client_id: Number(path.split("/")[5]),
+      engagement_id: input.engagement_id ?? null, label: input.label ?? "Login",
+      url: input.url ?? null, username: input.username ?? null,
+      has_secret: !!input.secret, has_notes: !!input.notes, updated_at: new Date().toISOString(),
+    };
+    clientDetails[cred.client_id]?.credentials.push(cred);
+    return json(res, 201, { data: cred });
+  }
+  if (path.match(/^\/api\/v1\/admin\/credentials\/\d+$/) && req.method === "PUT") {
+    let body = "";
+    for await (const chunk of req) body += chunk;
+    const input = JSON.parse(body || "{}");
+    const id = Number(path.split("/").pop());
+    const creds = clientDetails[1].credentials;
+    const i = creds.findIndex((c) => c.id === id);
+    if (i < 0) return json(res, 404, { message: "Not found" });
+    creds[i] = {
+      ...creds[i], label: input.label ?? creds[i].label, url: input.url ?? null,
+      username: input.username ?? null, engagement_id: input.engagement_id ?? null,
+      has_secret: input.secret ? true : creds[i].has_secret,
+      has_notes: input.notes ? true : creds[i].has_notes, updated_at: new Date().toISOString(),
+    };
+    return json(res, 200, { data: creds[i] });
+  }
+  if (path.match(/^\/api\/v1\/admin\/credentials\/\d+$/) && req.method === "DELETE") {
+    const id = Number(path.split("/").pop());
+    const creds = clientDetails[1].credentials;
+    const i = creds.findIndex((c) => c.id === id);
+    if (i >= 0) creds.splice(i, 1);
+    return json(res, 200, { data: null });
+  }
+  if (path.match(/^\/api\/v1\/admin\/clients\/\d+\/credentials\/sheet$/) && req.method === "POST") {
+    let body = "";
+    for await (const chunk of req) body += chunk;
+    const input = JSON.parse(body || "{}");
+    const pdf = "%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 144]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj\n4 0 obj<</Length 70>>stream\nBT /F1 14 Tf 20 100 Td (Demo logins sheet - not real data) Tj ET\nendstream\nendobj\n5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\ntrailer<</Root 1 0 R>>\n";
+    return json(res, 200, { data: { filename: "logins-riad-dar-zellige.pdf", pdf: Buffer.from(pdf).toString("base64"), password: input.protect ? "DEMO-4821" : null } });
+  }
+  if (path.match(/^\/api\/v1\/admin\/clients\/\d+\/credentials\/send$/) && req.method === "POST") {
+    let body = "";
+    for await (const chunk of req) body += chunk;
+    const input = JSON.parse(body || "{}");
+    return json(res, 200, { data: { sent_to: input.to || "yasmine@darzellige.ma", count: (input.ids ?? []).length, password: input.protect ? "DEMO-4821" : null } });
+  }
+  if (path.match(/^\/api\/v1\/admin\/clients\/\d+\/credentials\/whatsapp$/) && req.method === "POST") {
+    let body = "";
+    for await (const chunk of req) body += chunk;
+    const input = JSON.parse(body || "{}");
+    return json(res, 200, { data: { sent_to: (input.to || "212661234567").replace(/^\+/, ""), count: (input.ids ?? []).length, password: input.protect ? "DEMO-4821" : null } });
+  }
+  const attachFile = path.match(/^\/attachments\/(\d+)\/(preview|download)$/);
+  if (attachFile && req.method === "GET") {
+    const [, id, mode] = attachFile;
+    const inline = mode === "preview";
+    const files = {
+      "5": { name: "contract-redesign.pdf", mime: "application/pdf", bytes: demoContractPdf() },
+      "6": { name: "hero-mockup-v2.png", mime: "image/png", bytes: Buffer.from(DEMO_PNG_B64, "base64") },
+      "7": { name: "content-brief.docx", mime: "application/octet-stream", bytes: Buffer.from("Demo brief - not real data\n") },
+    };
+    const f = files[id];
+    if (!f) return json(res, 404, { message: "Not found" });
+    res.writeHead(200, {
+      "Content-Type": inline ? f.mime : "application/octet-stream",
+      "Content-Disposition": `${inline ? "inline" : "attachment"}; filename="${f.name}"`,
+      "Access-Control-Allow-Origin": "http://localhost:3200",
+      "Access-Control-Allow-Credentials": "true",
+    });
+    return res.end(f.bytes);
+  }
+
   // Anything else: an empty but valid answer, so pages degrade quietly.
   return json(res, 200, { data: [] });
 }).listen(PORT, () => console.log(`mock api on :${PORT}`));

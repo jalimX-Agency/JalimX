@@ -1,0 +1,36 @@
+import { chromium } from "playwright";
+const APP = "http://localhost:3200";
+const browser = await chromium.launch({ executablePath: "/usr/bin/google-chrome", args: ["--no-sandbox"] });
+async function login(page) {
+  await page.goto(`${APP}/admin/login`, { waitUntil: "networkidle" });
+  await page.fill('input[type="email"]', "jalimxagency@gmail.com");
+  await page.fill('input[type="password"]', "password");
+  await page.click('button[type="submit"]');
+  await page.waitForURL((u) => !u.pathname.endsWith("/login"), { timeout: 15000 });
+  await page.goto(`${APP}/admin/clients/1`, { waitUntil: "networkidle" });
+  await page.waitForSelector("main h1", { timeout: 15000 });
+  await page.getByRole("tab", { name: /details/i }).click();
+  await page.waitForTimeout(800);
+}
+const p1 = await browser.newPage({ viewport: { width: 1440, height: 950 } });
+await login(p1);
+await p1.screenshot({ path: "/downloads/after-details-desktop.png" });
+console.log("after-details-desktop");
+await p1.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+await p1.waitForTimeout(400);
+await p1.screenshot({ path: "/downloads/after-details-bottom-desktop.png" });
+console.log("after-details-bottom-desktop");
+await p1.evaluate(() => window.scrollTo(0, 0));
+await p1.locator("input").nth(5).fill("Marrakech Guliz");
+await p1.waitForTimeout(400);
+await p1.screenshot({ path: "/downloads/after-details-dirty-desktop.png" });
+console.log("after-details-dirty-desktop");
+await p1.getByRole("button", { name: "Discard" }).click();
+await p1.close();
+const p2 = await browser.newPage({ viewport: { width: 390, height: 844 } });
+await login(p2);
+await p2.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+await p2.waitForTimeout(400);
+await p2.screenshot({ path: "/downloads/after-details-mobile.png" });
+console.log("after-details-mobile");
+await browser.close();

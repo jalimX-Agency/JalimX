@@ -1,0 +1,24 @@
+import { chromium } from "playwright";
+const APP = "http://localhost:3200";
+const browser = await chromium.launch({ executablePath: "/usr/bin/google-chrome", args: ["--no-sandbox"] });
+const page = await browser.newPage({ viewport: { width: 1440, height: 950 } });
+await page.goto(`${APP}/admin/login`, { waitUntil: "networkidle" });
+await page.fill('input[type="email"]', "jalimxagency@gmail.com");
+await page.fill('input[type="password"]', "password");
+await page.click('button[type="submit"]');
+await page.waitForURL((u) => !u.pathname.endsWith("/login"), { timeout: 15000 });
+await page.goto(`${APP}/admin/clients/1`, { waitUntil: "networkidle" });
+await page.waitForSelector("main h1", { timeout: 15000 });
+await page.getByRole("tab", { name: /logins/i }).click();
+await page.waitForTimeout(700);
+await page.getByRole("button", { name: "Send to client" }).click();
+await page.waitForSelector("dialog[open]", { timeout: 8000 });
+await page.waitForTimeout(400);
+await page.screenshot({ path: "/downloads/after-logins-send-desktop.png", fullPage: true });
+console.log("after-logins-send-desktop");
+// send on whatsapp, protected -> handed password view
+await page.locator("dialog[open]").getByRole("button", { name: "Send on WhatsApp" }).click();
+await page.waitForTimeout(1500);
+await page.screenshot({ path: "/downloads/after-logins-handed-desktop.png", fullPage: true });
+console.log("after-logins-handed-desktop");
+await browser.close();
