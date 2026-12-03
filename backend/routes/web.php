@@ -59,6 +59,10 @@ Route::get('/attachments/{attachment}/preview', [AttachmentController::class, 'p
 Route::get('/whatsapp/media/{message}', [InboxController::class, 'media'])
     ->name('whatsapp.media');
 
+/* A conversation's picture, uploaded in the dashboard. Same reason as media. */
+Route::get('/whatsapp/avatar/{contact}', [InboxController::class, 'avatarImage'])
+    ->name('whatsapp.avatar');
+
 /*
  * Accepting a team invite: sets the password and signs the person in, with
  * the same session cookie as login, so it lives beside login.

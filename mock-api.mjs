@@ -6,6 +6,8 @@ import { readFileSync } from "node:fs";
 const PORT = 8000;
 // A short synthetic voice note, so the demo player draws a real wave.
 const demoVoice = readFileSync(new URL("./mock-voice.ogg", import.meta.url));
+// Conversation photos uploaded through the demo UI, kept in memory.
+const demoAvatars = new Map();
 const today0 = () => new Date().toISOString().slice(0, 10);
 
 const user = {
@@ -139,10 +141,10 @@ const leadsPage = {
 const demoInboxContacts = [
   { id: 1, wa_id: "212661234567", name: "Yasmine El Fassi", client: { id: 1, name: "Riad Dar Zellige" }, is_self: false,
     unread: 2, follow_up: null, resolved: null, later_until: null, pinned: true, last_message_at: "2026-12-03T16:51:00Z", reply_until: "2026-12-04T16:50:00Z",
-    last: { direction: "in", type: "audio", body: null, status: "received" } },
+    avatar_url: "http://localhost:8000/whatsapp/avatar/1", last: { direction: "in", type: "audio", body: null, status: "received" } },
   { id: 2, wa_id: "212655987654", name: "Omar Bennis", client: { id: 2, name: "Atlas Trek Co." }, is_self: false,
     unread: 0, follow_up: "2026-12-03T13:10:00Z", resolved: null, later_until: null, pinned: false, last_message_at: "2026-12-03T13:05:00Z", reply_until: "2026-12-04T11:40:00Z",
-    last: { direction: "out", type: "text", body: "Perfect, I will send the first draft on Monday.", status: "read" } },
+    avatar_url: "http://localhost:8000/whatsapp/avatar/2", last: { direction: "out", type: "text", body: "Perfect, I will send the first draft on Monday.", status: "read" } },
   { id: 5, wa_id: "212699112233", name: "Rachid", client: { id: 4, name: "Studio Kif" }, is_self: false,
     unread: 0, follow_up: null, resolved: "2026-12-02T18:00:00Z", later_until: null, pinned: false, last_message_at: "2026-12-02T17:40:00Z", reply_until: null,
     last: { direction: "out", type: "text", body: "Glad it works. Write me anytime.", status: "read" } },
@@ -369,6 +371,19 @@ http.createServer(async (req, res) => {
     });
     return res.end(demoVoice);
   }
+  const avatarGet = path.match(/^\/whatsapp\/avatar\/(\d+)$/);
+  if (avatarGet) {
+    const id = avatarGet[1];
+    const uploaded = demoAvatars.get(id);
+    const file = id === "1" ? "mock-avatar-riad.png" : id === "2" ? "mock-avatar-atlas.png" : null;
+    if (!uploaded && !file) return json(res, 404, { message: "Not found" });
+    res.writeHead(200, {
+      "Content-Type": uploaded ? uploaded.mime : "image/png",
+      "Access-Control-Allow-Origin": "http://localhost:3200",
+      "Access-Control-Allow-Credentials": "true",
+    });
+    return res.end(uploaded ? uploaded.bytes : readFileSync(new URL(file, import.meta.url)));
+  }
   if (path === "/sanctum/csrf-cookie") {
     res.writeHead(204, {
       "Set-Cookie": "XSRF-TOKEN=mock-token; Path=/; SameSite=Lax",
@@ -536,6 +551,25 @@ http.createServer(async (req, res) => {
     const id = Number(inboxReply[1]);
     demoThreads[id] = [...(demoThreads[id] ?? []), msg];
     return json(res, 200, { data: [msg] });
+  }
+  const inboxAvatar = path.match(/^\/api\/v1\/admin\/inbox\/(\d+)\/avatar$/);
+  if (inboxAvatar && req.method === "POST") {
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    const body = Buffer.concat(chunks);
+    const c = demoInboxContacts.find((x) => x.id === Number(inboxAvatar[1]));
+    if (!c) return json(res, 404, { message: "Not found" });
+    const mimeMatch = body.toString("latin1", 0, 800).match(/name="photo"[^\r\n]*\r\nContent-Type: ([^\r\n]*)/);
+    const mime = mimeMatch ? mimeMatch[1].trim() : "image/png";
+    // Slice the file bytes out of the multipart envelope: the photo part
+    // starts after its headers and ends right before the closing boundary.
+    const photoAt = body.indexOf('name="photo"');
+    const headEnd = body.indexOf("\r\n\r\n", photoAt);
+    const closeAt = body.lastIndexOf("\r\n--");
+    const bytes = body.subarray(headEnd + 4, closeAt);
+    demoAvatars.set(String(c.id), { bytes, mime });
+    c.avatar_url = `http://localhost:8000/whatsapp/avatar/${c.id}?v=${Date.now()}`;
+    return json(res, 200, { data: c });
   }
   const inboxLink = path.match(/^\/api\/v1\/admin\/inbox\/(\d+)\/client$/);
   if (inboxLink && req.method === "POST") {

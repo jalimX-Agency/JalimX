@@ -278,6 +278,8 @@ Route::prefix('v1')->group(function () {
                 ->middleware('can:inbox.reply');
             Route::post('/inbox/{contact}/note', [InboxController::class, 'note'])
                 ->middleware('can:inbox.reply');
+            Route::post('/inbox/{contact}/avatar', [InboxController::class, 'avatar'])
+                ->middleware('can:inbox.reply');
             Route::get('/inbox/{contact}', [InboxController::class, 'show'])
                 ->middleware('can:inbox.view');
             Route::post('/inbox/{contact}/reply', [InboxController::class, 'reply'])

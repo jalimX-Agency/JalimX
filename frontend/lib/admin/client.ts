@@ -610,6 +610,8 @@ export type InboxContact = {
   wa_id: string;
   /** The name they set on WhatsApp. */
   name: string | null;
+  /** A picture uploaded in the dashboard; WhatsApp's API shares none. */
+  avatar_url: string | null;
   client: { id: number; name: string } | null;
   /** The agency's own number, where reminders go. */
   is_self: boolean;
@@ -1357,6 +1359,16 @@ export const admin = {
       method: "POST",
       body: JSON.stringify({ text }),
     }).then((r) => r.data),
+
+  /** The conversation's picture: WhatsApp's API shares none, so we upload. */
+  inboxAvatar: (contactId: number, photo: File) => {
+    const body = new FormData();
+    body.append("photo", photo);
+    return request<{ data: InboxContact }>(`/api/v1/admin/inbox/${contactId}/avatar`, {
+      method: "POST",
+      body,
+    }).then((r) => r.data);
+  },
 
   inboxFollowUp: (contactId: number, on: boolean) =>
     request<{ data: InboxContact }>(`/api/v1/admin/inbox/${contactId}/follow-up`, {

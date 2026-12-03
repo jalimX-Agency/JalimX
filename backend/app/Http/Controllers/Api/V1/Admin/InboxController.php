@@ -250,6 +250,58 @@ class InboxController extends Controller
     }
 
     /**
+     * The conversation's picture, uploaded in the dashboard. WhatsApp's
+     * Cloud API exposes no way to read a contact's profile photo, so this
+     * is a picture the agency chooses itself, stored encrypted like
+     * message media and served through the session-checked web route.
+     */
+    public function avatar(Request $request, WhatsAppContact $contact): JsonResponse
+    {
+        abort_unless(\App\Support\ClientScope::allows($request->user(), $contact->client_id, 'inbox.unlinked'), 404);
+        $request->validate(['photo' => ['required', 'image', 'mimes:jpeg,png,webp', 'max:5120']]);
+
+        $path = 'whatsapp-avatars/'.$contact->id.'-'.Str::random(8);
+        Storage::disk('files')->put($path, Crypt::encryptString($request->file('photo')->get()));
+        if ($contact->avatar_path) {
+            Storage::disk('files')->delete($contact->avatar_path);
+        }
+        $contact->forceFill(['avatar_path' => $path])->save();
+
+        return response()->json(['data' => $this->contact($contact->load('client:id,name', 'latestMessage'))]);
+    }
+
+    /**
+     * The conversation's picture, decrypted and handed over. Followed as
+     * an <img>, so it lives on the web routes and checks the session
+     * itself, like message media.
+     */
+    public function avatarImage(WhatsAppContact $contact): Response
+    {
+        $viewer = Auth::guard('web')->user();
+        abort_unless($viewer && $viewer->is_active && $viewer->can('inbox.view'), 403);
+        abort_unless(\App\Support\ClientScope::allows($viewer, $contact->client_id, 'inbox.unlinked'), 404);
+        abort_unless($contact->avatar_path, 404);
+
+        try {
+            $stored = Storage::disk('files')->get($contact->avatar_path);
+        } catch (Throwable) {
+            $stored = null;
+        }
+        abort_if($stored === null, 404);
+
+        $bytes = Crypt::decryptString($stored);
+        $mime = (new \finfo(FILEINFO_MIME_TYPE))->buffer($bytes) ?: 'image/jpeg';
+
+        return response($bytes, 200, [
+            'Content-Type' => $mime,
+            'Content-Disposition' => 'inline; filename="avatar-'.$contact->id.'"',
+            'X-Content-Type-Options' => 'nosniff',
+            'Content-Security-Policy' => "default-src 'none'; img-src 'self'",
+            'Cache-Control' => 'private, no-store',
+        ]);
+    }
+
+    /**
      * An internal note: written into the thread for the team, never sent
      * to WhatsApp. It is a message row like any other, typed "note", so
      * it keeps its place in the conversation's history.
@@ -430,6 +482,7 @@ class InboxController extends Controller
             'id' => $c->id,
             'wa_id' => $c->wa_id,
             'name' => $c->name,
+            'avatar_url' => $c->avatar_path ? url('/whatsapp/avatar/'.$c->id) : null,
             'client' => $c->client ? ['id' => $c->client->id, 'name' => (string) $c->client->name] : null,
             // The agency's own number: where the reminders go.
             'is_self' => $c->wa_id === WhatsAppSettings::recipient(),

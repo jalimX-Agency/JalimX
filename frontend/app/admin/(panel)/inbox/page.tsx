@@ -40,6 +40,30 @@ const monogram = (name: string) => {
   return (letters.join("") || "#").toUpperCase();
 };
 
+/**
+ * The conversation's picture when one was uploaded in the dashboard, the
+ * monogram chip otherwise. WhatsApp's Cloud API shares no profile photos,
+ * so a picture only appears once the agency adds one.
+ */
+function Avatar({ c, size = "h-9 w-9" }: { c: InboxContact; size?: string }) {
+  if (c.avatar_url) {
+    // eslint-disable-next-line @next/next/no-img-element -- dashboard URL, not a static asset
+    return <img src={c.avatar_url} alt="" className={`${size} flex-none rounded-[6px] border border-[var(--hairline)] object-cover`} />;
+  }
+
+  return (
+    <span
+      className={`flex ${size} flex-none items-center justify-center rounded-[6px] font-mono text-[0.62rem] font-medium uppercase ${
+        c.client
+          ? "bg-[color-mix(in_oklab,var(--link)_12%,transparent)] text-[var(--link)]"
+          : "bg-[var(--color-ink-wash)] text-[var(--fg-dim)]"
+      }`}
+    >
+      {monogram(who(c))}
+    </span>
+  );
+}
+
 const TYPE_LABEL: Record<string, string> = {
   image: "📷 Photo",
   video: "🎬 Video",
@@ -451,14 +475,8 @@ function ConversationRow({
         }}
         className="flex cursor-pointer items-start gap-2.5 px-3.5 py-3 outline-none focus-visible:bg-[color-mix(in_oklab,var(--link)_7%,transparent)]"
       >
-        <span
-          className={`relative mt-0.5 flex h-9 w-9 flex-none items-center justify-center rounded-[6px] font-mono text-[0.62rem] font-medium uppercase ${
-            c.client
-              ? "bg-[color-mix(in_oklab,var(--link)_12%,transparent)] text-[var(--link)]"
-              : "bg-[var(--color-ink-wash)] text-[var(--fg-dim)]"
-          }`}
-        >
-          {monogram(who(c))}
+        <span className="relative mt-0.5 flex-none">
+          <Avatar c={c} />
           {open && (
             <span
               className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[var(--panel)] bg-[#1a8a5d]"
@@ -661,6 +679,9 @@ function Thread({
   const toast = useToast();
   const [viewing, setViewing] = useState<InboxMessage | null>(null);
   const [contact, setContact] = useState<InboxContact | null>(initial);
+  // Changes made in the rail (a new photo, a linked client) land through
+  // the list; take them in without waiting for the next pulse.
+  useEffect(() => setContact(initial), [initial]);
   const [messages, setMessages] = useState<InboxMessage[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const bottom = useRef<HTMLDivElement>(null);
@@ -1005,15 +1026,7 @@ function ThreadHeader({
         >
           ←
         </button>
-        <span
-          className={`flex h-9 w-9 flex-none items-center justify-center rounded-[6px] font-mono text-[0.62rem] font-medium uppercase ${
-            contact.client
-              ? "bg-[color-mix(in_oklab,var(--link)_12%,transparent)] text-[var(--link)]"
-              : "bg-[var(--color-ink-wash)] text-[var(--fg-dim)]"
-          }`}
-        >
-          {monogram(who(contact))}
-        </span>
+        <Avatar c={contact} />
         <div className="min-w-0 flex-1">
           <p className="flex items-center gap-2 text-sm font-medium">
             <span className="truncate">{who(contact)}</span>
@@ -1668,6 +1681,45 @@ function QuickReplyManager({
 }
 
 /** The right column: who this person is, and what is going on with them. */
+/** Upload the conversation's picture; WhatsApp shares no profile photo. */
+function AvatarUpload({ contact, onChanged }: { contact: InboxContact; onChanged: (c: InboxContact) => void }) {
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function upload(file: File | undefined) {
+    if (!file) return;
+    setBusy(true);
+    try {
+      onChanged(await admin.inboxAvatar(contact.id, file));
+    } finally {
+      setBusy(false);
+      if (inputRef.current) inputRef.current.value = "";
+    }
+  }
+
+  return (
+    <span className="flex items-center gap-2">
+      <Avatar c={contact} size="h-6 w-6" />
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        className="hidden"
+        aria-label="Conversation photo"
+        onChange={(e) => void upload(e.target.files?.[0])}
+      />
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => inputRef.current?.click()}
+        className="text-xs text-[var(--link)] hover:underline disabled:opacity-50"
+      >
+        {busy ? "Uploading…" : contact.avatar_url ? "Change photo" : "Add photo"}
+      </button>
+    </span>
+  );
+}
+
 function ClientRail({ contact, onLinked }: { contact: InboxContact | null; onLinked: (c: InboxContact) => void }) {
   const [detail, setDetail] = useState<Client | null>(null);
   const clientId = contact?.client?.id ?? null;
@@ -1731,6 +1783,10 @@ function ClientRail({ contact, onLinked }: { contact: InboxContact | null; onLin
                 <span className="truncate text-right">{contact.name}</span>
               </div>
             )}
+            <div className="flex items-center justify-between gap-3">
+              <span className={label}>Photo</span>
+              <AvatarUpload contact={contact} onChanged={onLinked} />
+            </div>
             <div className="pt-1">
               <LinkClient contact={contact} onLinked={onLinked} />
             </div>
