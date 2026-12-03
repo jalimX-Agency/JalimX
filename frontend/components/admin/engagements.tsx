@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { Attachments } from "@/components/admin/attachments";
 import { Modal } from "@/components/admin/modal";
@@ -340,6 +340,37 @@ export function Engagements({ client, signalNew }: { client: Client; signalNew?:
  */
 type WorkSection = "tasks" | "details" | "files";
 
+/* Line icons for the section navigation: always next to the label, never
+   alone - an icon reinforces the word, it does not replace it. */
+const NAV_ICON = "h-3.5 w-3.5 shrink-0";
+const iconProps = {
+  viewBox: "0 0 16 16",
+  fill: "none",
+  stroke: "currentColor",
+  strokeWidth: 1.5,
+  strokeLinecap: "round",
+  strokeLinejoin: "round",
+  className: NAV_ICON,
+  "aria-hidden": true,
+} as const;
+const TasksIcon = () => (
+  <svg {...iconProps}>
+    <rect x="1.5" y="1.5" width="13" height="13" rx="2" />
+    <path d="M5 8.2l2 2 4-4.4" />
+  </svg>
+);
+const DetailsIcon = () => (
+  <svg {...iconProps}>
+    <path d="M2.5 2.5h5l6 6-5 5-6-6v-5z" />
+    <circle cx="6" cy="6" r="1.1" fill="currentColor" stroke="none" />
+  </svg>
+);
+const FilesIcon = () => (
+  <svg {...iconProps}>
+    <path d="M2 4.5a1 1 0 0 1 1-1h3.2l1.6 1.8H13a1 1 0 0 1 1 1V11a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V4.5z" />
+  </svg>
+);
+
 function WorkModal({
   client,
   engagement,
@@ -432,7 +463,7 @@ function WorkModal({
           ? [{ label: "Start", run: () => saveStatus("active", "Started.") }]
           : [{ label: "Reopen", run: () => saveStatus("active", "Running again.") }];
 
-  const navItem = (key: WorkSection, label: string, meta?: string) => {
+  const navItem = (key: WorkSection, label: string, icon: ReactNode, meta?: string) => {
     const active = section === key;
     return (
       <button
@@ -443,13 +474,14 @@ function WorkModal({
           setSection(key);
           setNavOpen(false);
         }}
-        className={`flex w-full items-baseline justify-between gap-3 border-b border-[var(--hairline)] border-l-2 px-3 py-2.5 text-left text-sm transition-colors ${
+        className={`flex w-full items-center gap-2.5 border-b border-[var(--hairline)] border-l-2 px-3 py-2.5 text-left text-sm transition-colors ${
           active
-            ? "border-l-[var(--link)] bg-[var(--ink-wash)] font-medium text-[var(--fg)]"
+            ? "border-l-[var(--link)] bg-[var(--panel)] font-medium text-[var(--fg)]"
             : "border-l-transparent text-[var(--fg-dim)] hover:text-[var(--fg)]"
         }`}
       >
-        <span>{label}</span>
+        <span className={active ? "text-[var(--link)]" : undefined}>{icon}</span>
+        <span className="min-w-0 flex-1">{label}</span>
         {meta && (
           <span
             className={`shrink-0 font-mono text-[0.6rem] uppercase tracking-[0.12em] ${
@@ -463,52 +495,17 @@ function WorkModal({
     );
   };
 
+  /* The sidebar is the section navigation only: what the work is lives
+     in the navbar above, what it costs and when it started too. */
   const sideNav = (
-    <div className="flex h-full flex-col p-5">
-      <p className="font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
-        Work{kinds ? ` · ${kinds}` : ""}
-      </p>
-      <h3 className="mt-1 font-display text-lg font-semibold tracking-[-0.01em]">
-        {engagement.title}
-      </h3>
-      <span
-        className={`mt-2 inline-flex w-fit rounded-full bg-[var(--ink-wash)] px-2 py-0.5 font-mono text-[0.6rem] uppercase tracking-[0.1em] ${STATUS_TONE[engagement.status]}`}
-      >
-        {STATUS_LABEL[engagement.status]}
-      </span>
-
-      <div className="mt-4 border-t border-[var(--hairline)]">
-        <div className="border-b border-[var(--hairline)] py-2.5">
-          <p className="font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
-            Charging
-          </p>
-          <p className="mt-0.5 text-sm">
-            {[
-              BILLING_LABEL[engagement.billing],
-              engagement.budget !== null
-                ? `${money(engagement.budget, client.currency)}${monthly ? " a month" : ""}`
-                : null,
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-          </p>
-        </div>
-        <div className="border-b border-[var(--hairline)] py-2.5">
-          <p className="font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
-            {monthly ? "Running since" : "Started"}
-          </p>
-          <p className="mt-0.5 text-sm">
-            {engagement.starts_on ? day(engagement.starts_on) : "Not set"}
-          </p>
-        </div>
-      </div>
-
-      <nav aria-label="Work sections" className="mt-4 border-t border-[var(--hairline)]">
-        {navItem("tasks", "Tasks", todo > 0 ? `${todo} left` : undefined)}
-        {navItem("details", "Details and price")}
+    <div className="flex h-full flex-col p-4">
+      <nav aria-label="Work sections" className="border-t border-[var(--hairline)]">
+        {navItem("tasks", "Tasks", <TasksIcon />, todo > 0 ? `${todo} left` : undefined)}
+        {navItem("details", "Details and price", <DetailsIcon />)}
         {navItem(
           "files",
           "Files",
+          <FilesIcon />,
           engagement.attachments.length ? String(engagement.attachments.length) : undefined,
         )}
       </nav>
@@ -540,8 +537,50 @@ function WorkModal({
     </div>
   );
 
+  const charging = [
+    BILLING_LABEL[engagement.billing],
+    engagement.budget !== null
+      ? `${money(engagement.budget, client.currency)}${monthly ? " a month" : ""}`
+      : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const started = engagement.starts_on ? day(engagement.starts_on) : "Not set";
+
   return (
     <div className="relative flex h-full flex-col sm:h-[min(42rem,calc(100dvh-4rem))]">
+      {/* The desktop navbar: what this work is, its price and its dates,
+          full width above the two areas below. */}
+      <div className="hidden items-center gap-4 border-b border-[var(--hairline)] px-6 py-3 sm:flex">
+        <div className="min-w-0">
+          <p className="font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+            Work{kinds ? ` · ${kinds}` : ""}
+          </p>
+          <h3 className="mt-0.5 flex items-center gap-2.5 font-display text-lg font-semibold tracking-[-0.01em]">
+            <span className="truncate">{engagement.title}</span>
+            <span
+              className={`shrink-0 rounded-full bg-[var(--color-ink-wash)] px-2 py-0.5 font-mono text-[0.6rem] font-normal uppercase tracking-[0.1em] ${STATUS_TONE[engagement.status]}`}
+            >
+              {STATUS_LABEL[engagement.status]}
+            </span>
+          </h3>
+        </div>
+        <div className="ml-auto flex shrink-0 gap-7">
+          <span>
+            <span className="block font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+              Charging
+            </span>
+            <span className="mt-0.5 block text-sm tabular-nums">{charging}</span>
+          </span>
+          <span>
+            <span className="block font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+              {monthly ? "Running since" : "Started"}
+            </span>
+            <span className="mt-0.5 block text-sm text-[var(--fg-dim)]">{started}</span>
+          </span>
+        </div>
+      </div>
+
       {/* The phone top bar: sections behind a drawer, close always here. */}
       <div className="flex items-center gap-3 border-b border-[var(--hairline)] px-4 py-3 sm:hidden">
         <button
@@ -554,7 +593,7 @@ function WorkModal({
         </button>
         <span className="min-w-0 flex-1 truncate text-sm font-medium">{engagement.title}</span>
         <span
-          className={`shrink-0 rounded-full bg-[var(--ink-wash)] px-2 py-0.5 font-mono text-[0.6rem] uppercase tracking-[0.1em] ${STATUS_TONE[engagement.status]}`}
+          className={`shrink-0 rounded-full bg-[var(--color-ink-wash)] px-2 py-0.5 font-mono text-[0.6rem] uppercase tracking-[0.1em] ${STATUS_TONE[engagement.status]}`}
         >
           {STATUS_LABEL[engagement.status]}
         </span>
@@ -568,12 +607,17 @@ function WorkModal({
         </button>
       </div>
 
+      {/* The phone's fact line: the navbar's facts, one quiet row. */}
+      <p className="border-b border-[var(--hairline)] px-4 py-1.5 font-mono text-[0.6rem] uppercase tracking-[0.1em] text-[var(--fg-faint)] sm:hidden">
+        {charging} · {monthly ? "Running since" : "Started"} {started}
+      </p>
+
       <div className="relative flex min-h-0 flex-1">
-        <aside className="hidden w-60 shrink-0 overflow-y-auto border-r border-[var(--hairline)] sm:block">
+        <aside className="hidden w-56 shrink-0 overflow-y-auto border-r border-[var(--hairline)] bg-[var(--color-ink-wash)] sm:block">
           {sideNav}
         </aside>
 
-        <div className="min-w-0 flex-1 overflow-y-auto px-5 py-5 sm:px-6">
+        <div className="min-w-0 flex-1 overflow-y-auto bg-[var(--ground)] px-5 py-5 sm:px-6">
           {section === "tasks" && (
             <>
               <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
@@ -627,7 +671,7 @@ function WorkModal({
               className="absolute inset-0 bg-[color-mix(in_oklab,var(--ground)_45%,transparent)]"
               onClick={() => setNavOpen(false)}
             />
-            <div className="absolute inset-y-0 left-0 w-[85%] overflow-y-auto border-r border-[var(--hairline)] bg-[var(--panel)]">
+            <div className="absolute inset-y-0 left-0 w-[85%] overflow-y-auto border-r border-[var(--hairline)] bg-[var(--color-ink-wash)]">
               <div className="border-b border-[var(--hairline)] px-4 py-3">
                 <button
                   type="button"
