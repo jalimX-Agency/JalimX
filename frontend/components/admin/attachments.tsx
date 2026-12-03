@@ -142,12 +142,11 @@ export function Attachments({
           No files yet.
         </p>
       ) : (
-        <ul className="mt-5 border border-[var(--hairline)] bg-[var(--panel)]">
+        /* Cards in two columns on the wide panel: a file you can read at
+           a glance, not a row stretched thin across the room. */
+        <ul className="mt-5 grid gap-3 xl:grid-cols-2">
           {files.map((file) => (
-            <li
-              key={file.id}
-              className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--hairline)] px-4 py-3 text-sm last:border-b-0"
-            >
+            <li key={file.id} className="border border-[var(--hairline)] bg-[var(--panel)] px-4 py-3">
               <span className="flex min-w-0 items-baseline gap-3">
                 <span className="w-16 shrink-0 font-mono text-[0.6rem] uppercase tracking-[0.12em] text-[var(--fg-faint)]">
                   {KIND_LABEL[file.kind]}
@@ -162,12 +161,12 @@ export function Attachments({
                   }
                   target="_blank"
                   rel="noreferrer"
-                  className="truncate text-[var(--link)] underline-offset-4 hover:underline"
+                  className="truncate text-sm text-[var(--link)] underline-offset-4 hover:underline"
                 >
                   {file.name}
                 </a>
               </span>
-              <span className="flex shrink-0 items-baseline gap-4 text-xs">
+              <span className="mt-2 flex items-baseline gap-4 border-t border-[var(--hairline)] pt-2 text-xs">
                 <span className="tabular-nums text-[var(--fg-faint)]">{size(file.size)}</span>
                 {file.viewable && (
                   <a

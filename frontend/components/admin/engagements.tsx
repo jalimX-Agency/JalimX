@@ -281,6 +281,7 @@ export function Engagements({ client, signalNew }: { client: Client; signalNew?:
         onClose={() => setOpen(null)}
         label={open === "new" ? "New work" : (opened?.title ?? "Work")}
         wide
+        huge={open !== "new"}
       >
         {open === "new" ? (
           <div>
@@ -312,6 +313,7 @@ export function Engagements({ client, signalNew }: { client: Client; signalNew?:
               client={client}
               engagement={opened}
               types={types}
+              onClose={() => setOpen(null)}
               onChanged={(next) => setRows((r) => r.map((x) => (x.id === next.id ? next : x)))}
               onDeleted={async () => {
                 await admin.removeEngagement(opened.id);
@@ -326,21 +328,36 @@ export function Engagements({ client, signalNew }: { client: Client; signalNew?:
   );
 }
 
-/** The dialog for one piece of work: tasks first, the form folded. */
+/**
+ * The dialog for one piece of work, with a sidebar that is the section
+ * navigation: Tasks, Details and price, Files. The sidebar also carries
+ * what is always true about the work — its name, status, price, dates —
+ * and the state actions, so the wide panel only ever holds one section.
+ *
+ * On a phone the dialog is the whole screen: the sections live behind a
+ * drawer, the close stays in the top bar, and the panel shows one
+ * section at a time, same as desktop.
+ */
+type WorkSection = "tasks" | "details" | "files";
+
 function WorkModal({
   client,
   engagement,
   types,
+  onClose,
   onChanged,
   onDeleted,
 }: {
   client: Client;
   engagement: Engagement;
   types: WorkType[];
+  onClose: () => void;
   onChanged: (next: Engagement) => void;
   onDeleted: () => Promise<void>;
 }) {
   const [busy, setBusy] = useState(false);
+  const [section, setSection] = useState<WorkSection>("tasks");
+  const [navOpen, setNavOpen] = useState(false);
   const tasksRef = useRef<HTMLDivElement>(null);
   const ask = useConfirm();
   const toast = useToast();
@@ -396,164 +413,237 @@ function WorkModal({
   }
 
   const kinds = engagement.work_types.map((t) => t.name).join(", ");
+  const todo = openTasks(engagement);
+  const monthly = engagement.billing === "monthly";
+
+  /* The moves the work can make from where it stands now. */
+  const stateActions: { label: string; run: () => void }[] =
+    engagement.status === "active"
+      ? [
+          { label: "Pause", run: () => saveStatus("paused", "Paused.") },
+          { label: "Mark done", run: () => saveStatus("done", "Marked done.") },
+        ]
+      : engagement.status === "paused"
+        ? [
+            { label: "Resume", run: () => saveStatus("active", "Running again.") },
+            { label: "Mark done", run: () => saveStatus("done", "Marked done.") },
+          ]
+        : engagement.status === "planned"
+          ? [{ label: "Start", run: () => saveStatus("active", "Started.") }]
+          : [{ label: "Reopen", run: () => saveStatus("active", "Running again.") }];
+
+  const navItem = (key: WorkSection, label: string, meta?: string) => {
+    const active = section === key;
+    return (
+      <button
+        key={key}
+        type="button"
+        aria-current={active ? "page" : undefined}
+        onClick={() => {
+          setSection(key);
+          setNavOpen(false);
+        }}
+        className={`flex w-full items-baseline justify-between gap-3 border-b border-[var(--hairline)] border-l-2 px-3 py-2.5 text-left text-sm transition-colors ${
+          active
+            ? "border-l-[var(--link)] bg-[var(--ink-wash)] font-medium text-[var(--fg)]"
+            : "border-l-transparent text-[var(--fg-dim)] hover:text-[var(--fg)]"
+        }`}
+      >
+        <span>{label}</span>
+        {meta && (
+          <span
+            className={`shrink-0 font-mono text-[0.6rem] uppercase tracking-[0.12em] ${
+              active ? "text-[var(--link)]" : "text-[var(--fg-faint)]"
+            }`}
+          >
+            {meta}
+          </span>
+        )}
+      </button>
+    );
+  };
+
+  const sideNav = (
+    <div className="flex h-full flex-col p-5">
+      <p className="font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+        Work{kinds ? ` · ${kinds}` : ""}
+      </p>
+      <h3 className="mt-1 font-display text-lg font-semibold tracking-[-0.01em]">
+        {engagement.title}
+      </h3>
+      <span
+        className={`mt-2 inline-flex w-fit rounded-full bg-[var(--ink-wash)] px-2 py-0.5 font-mono text-[0.6rem] uppercase tracking-[0.1em] ${STATUS_TONE[engagement.status]}`}
+      >
+        {STATUS_LABEL[engagement.status]}
+      </span>
+
+      <div className="mt-4 border-t border-[var(--hairline)]">
+        <div className="border-b border-[var(--hairline)] py-2.5">
+          <p className="font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+            Charging
+          </p>
+          <p className="mt-0.5 text-sm">
+            {[
+              BILLING_LABEL[engagement.billing],
+              engagement.budget !== null
+                ? `${money(engagement.budget, client.currency)}${monthly ? " a month" : ""}`
+                : null,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+        </div>
+        <div className="border-b border-[var(--hairline)] py-2.5">
+          <p className="font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+            {monthly ? "Running since" : "Started"}
+          </p>
+          <p className="mt-0.5 text-sm">
+            {engagement.starts_on ? day(engagement.starts_on) : "Not set"}
+          </p>
+        </div>
+      </div>
+
+      <nav aria-label="Work sections" className="mt-4 border-t border-[var(--hairline)]">
+        {navItem("tasks", "Tasks", todo > 0 ? `${todo} left` : undefined)}
+        {navItem("details", "Details and price")}
+        {navItem(
+          "files",
+          "Files",
+          engagement.attachments.length ? String(engagement.attachments.length) : undefined,
+        )}
+      </nav>
+
+      <div className="mt-4 space-y-2">
+        {stateActions.map((a) => (
+          <button
+            key={a.label}
+            type="button"
+            disabled={busy}
+            className={`${ACT} w-full`}
+            onClick={a.run}
+          >
+            {a.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="mt-auto pt-6">
+        <button
+          type="button"
+          disabled={busy}
+          onClick={remove}
+          className="text-xs text-[var(--fg-faint)] hover:text-[var(--color-signal)]"
+        >
+          Delete this work
+        </button>
+      </div>
+    </div>
+  );
 
   return (
-    <div>
-      <div className="max-h-[calc(100dvh-10rem)] overflow-y-auto px-6 pt-6 pb-4">
-        <p className="font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
-          Work{kinds ? ` · ${kinds}` : ""}
-        </p>
-        <h3 className="mt-1 flex flex-wrap items-center gap-3 font-display text-xl font-semibold tracking-[-0.01em]">
-          {engagement.title}
-          <span
-            className={`rounded-full bg-[var(--ink-wash)] px-2 py-0.5 font-mono text-[0.6rem] font-normal uppercase tracking-[0.1em] ${STATUS_TONE[engagement.status]}`}
-          >
-            {STATUS_LABEL[engagement.status]}
-          </span>
-        </h3>
-        <p className="mt-1 text-sm text-[var(--fg-dim)]">
-          {[
-            BILLING_LABEL[engagement.billing],
-            engagement.budget !== null
-              ? `${money(engagement.budget, client.currency)}${engagement.billing === "monthly" ? " a month" : ""}`
-              : null,
-            engagement.billing === "monthly"
-              ? engagement.starts_on
-                ? `running since ${day(engagement.starts_on)}`
-                : null
-              : engagement.starts_on
-                ? `started ${day(engagement.starts_on)}`
-                : null,
-          ]
-            .filter(Boolean)
-            .join(" · ")}
-        </p>
+    <div className="relative flex h-full flex-col sm:h-[min(42rem,calc(100dvh-4rem))]">
+      {/* The phone top bar: sections behind a drawer, close always here. */}
+      <div className="flex items-center gap-3 border-b border-[var(--hairline)] px-4 py-3 sm:hidden">
+        <button
+          type="button"
+          onClick={() => setNavOpen(true)}
+          aria-expanded={navOpen}
+          className="rounded-md border border-[var(--hairline)] px-2.5 py-1.5 font-mono text-[0.6rem] uppercase tracking-[0.12em] text-[var(--fg-dim)]"
+        >
+          ☰ Sections
+        </button>
+        <span className="min-w-0 flex-1 truncate text-sm font-medium">{engagement.title}</span>
+        <span
+          className={`shrink-0 rounded-full bg-[var(--ink-wash)] px-2 py-0.5 font-mono text-[0.6rem] uppercase tracking-[0.1em] ${STATUS_TONE[engagement.status]}`}
+        >
+          {STATUS_LABEL[engagement.status]}
+        </span>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close"
+          className="shrink-0 rounded-md border border-[var(--hairline)] px-2.5 py-1.5 text-sm leading-none text-[var(--fg-dim)] hover:text-[var(--fg)]"
+        >
+          ✕
+        </button>
+      </div>
 
-        <p className="mt-4 text-sm leading-relaxed">
-          <span className="font-medium">{sentence.head}</span>
-          {sentence.tail ? <span className="text-[var(--fg-dim)]"> {sentence.tail}</span> : null}
-        </p>
+      <div className="relative flex min-h-0 flex-1">
+        <aside className="hidden w-60 shrink-0 overflow-y-auto border-r border-[var(--hairline)] sm:block">
+          {sideNav}
+        </aside>
 
-        <div className="mt-4 flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            className={ACT_PRIMARY}
-            onClick={() => tasksRef.current?.querySelector("input")?.focus()}
-          >
-            + Add a task
-          </button>
-          <button type="button" disabled={busy} className={ACT} onClick={newInvoice}>
-            New invoice for this work
-          </button>
-          {engagement.status === "active" && (
+        <div className="min-w-0 flex-1 overflow-y-auto px-5 py-5 sm:px-6">
+          {section === "tasks" && (
             <>
-              <button
-                type="button"
-                disabled={busy}
-                className={ACT}
-                onClick={() => saveStatus("paused", "Paused.")}
-              >
-                Pause
-              </button>
-              <button
-                type="button"
-                disabled={busy}
-                className={ACT}
-                onClick={() => saveStatus("done", "Marked done.")}
-              >
-                Mark done
-              </button>
+              <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+                <p className="text-sm leading-relaxed">
+                  <span className="font-medium">{sentence.head}</span>
+                  {sentence.tail ? (
+                    <span className="text-[var(--fg-dim)]"> {sentence.tail}</span>
+                  ) : null}
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    className={ACT_PRIMARY}
+                    onClick={() => tasksRef.current?.querySelector("input")?.focus()}
+                  >
+                    + Add a task
+                  </button>
+                  <button type="button" disabled={busy} className={ACT} onClick={newInvoice}>
+                    New invoice for this work
+                  </button>
+                </div>
+              </div>
+              <div ref={tasksRef} className="mt-4">
+                <Tasks engagement={engagement} onChanged={onChanged} />
+              </div>
             </>
           )}
-          {engagement.status === "paused" && (
-            <>
-              <button
-                type="button"
-                disabled={busy}
-                className={ACT}
-                onClick={() => saveStatus("active", "Running again.")}
-              >
-                Resume
-              </button>
-              <button
-                type="button"
-                disabled={busy}
-                className={ACT}
-                onClick={() => saveStatus("done", "Marked done.")}
-              >
-                Mark done
-              </button>
-            </>
-          )}
-          {engagement.status === "planned" && (
-            <button
-              type="button"
-              disabled={busy}
-              className={ACT}
-              onClick={() => saveStatus("active", "Started.")}
-            >
-              Start
-            </button>
-          )}
-          {(engagement.status === "done" || engagement.status === "cancelled") && (
-            <button
-              type="button"
-              disabled={busy}
-              className={ACT}
-              onClick={() => saveStatus("active", "Running again.")}
-            >
-              Reopen
-            </button>
-          )}
-        </div>
 
-        <p className="mt-5 font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
-          Tasks
-        </p>
-        <div ref={tasksRef} className="mt-2">
-          <Tasks engagement={engagement} onChanged={onChanged} />
-        </div>
-
-        <details className="mt-5 border-t border-[var(--hairline)] pt-3">
-          <summary className="cursor-pointer text-sm text-[var(--fg-dim)] hover:text-[var(--fg)]">
-            Details and price
-          </summary>
-          <div className="mt-4">
+          {section === "details" && (
             <DetailsForm
               client={client}
               types={types}
               engagement={engagement}
               value={inputFrom(engagement)}
+              wide
               onChanged={onChanged}
               onSave={async (input) => {
                 onChanged(await admin.updateEngagement(engagement.id, input));
               }}
             />
-          </div>
-        </details>
+          )}
 
-        <details className="mt-4 border-t border-[var(--hairline)] pt-3">
-          <summary className="cursor-pointer text-sm text-[var(--fg-dim)] hover:text-[var(--fg)]">
-            Files ({engagement.attachments.length})
-          </summary>
-          <div className="mt-3">
-            <Attachments engagement={engagement} onChanged={onChanged} />
-          </div>
-        </details>
-
-        <div className="mt-4 flex items-center justify-between gap-3">
-          <button
-            type="button"
-            disabled={busy}
-            onClick={remove}
-            className="text-xs text-[var(--fg-faint)] hover:text-[var(--color-signal)]"
-          >
-            Delete this work
-          </button>
-          <span />
+          {section === "files" && <Attachments engagement={engagement} onChanged={onChanged} />}
         </div>
+
+        {/* The phone's section drawer: the same sidebar over the panel,
+            under the top bar, whose close stays reachable. */}
+        {navOpen && (
+          <div className="absolute inset-0 z-10 sm:hidden">
+            <div
+              className="absolute inset-0 bg-[color-mix(in_oklab,var(--ground)_45%,transparent)]"
+              onClick={() => setNavOpen(false)}
+            />
+            <div className="absolute inset-y-0 left-0 w-[85%] overflow-y-auto border-r border-[var(--hairline)] bg-[var(--panel)]">
+              <div className="border-b border-[var(--hairline)] px-4 py-3">
+                <button
+                  type="button"
+                  onClick={() => setNavOpen(false)}
+                  className="font-mono text-[0.66rem] uppercase tracking-[0.12em] text-[var(--link)]"
+                >
+                  ← Back
+                </button>
+              </div>
+              {sideNav}
+            </div>
+          </div>
+        )}
       </div>
-      <p className="border-t border-[var(--hairline)] px-6 py-3 font-mono text-[0.6rem] uppercase tracking-[0.12em] text-[var(--fg-faint)]">
+
+      <p className="hidden border-t border-[var(--hairline)] px-6 py-3 font-mono text-[0.6rem] uppercase tracking-[0.12em] text-[var(--fg-faint)] sm:block">
         Esc closes
       </p>
     </div>
@@ -572,6 +662,7 @@ function DetailsForm({
   onSave,
   onCancel,
   onChanged,
+  wide,
 }: {
   client: Client;
   types: WorkType[];
@@ -580,6 +671,8 @@ function DetailsForm({
   onSave: (input: EngagementInput) => Promise<void>;
   onCancel?: () => void;
   onChanged?: (next: Engagement) => void;
+  /** In the wide dialog panel the fields spread over three columns. */
+  wide?: boolean;
 }) {
   const [input, setInput] = useState<EngagementInput>(value);
   const [errors, setErrors] = useState<Record<string, string[]>>({});
@@ -621,7 +714,7 @@ function DetailsForm({
 
   return (
     <div>
-      <div className="grid gap-5 sm:grid-cols-2">
+      <div className={`grid gap-5 sm:grid-cols-2 ${wide ? "lg:grid-cols-3" : ""}`}>
         <Field label="What is it" hint="A name you would say on the phone" error={err("title")}>
           <input
             className="admin-input"
@@ -648,7 +741,7 @@ function DetailsForm({
           </select>
         </Field>
 
-        <div className="sm:col-span-2">
+        <div className={`sm:col-span-2 ${wide ? "lg:col-span-3" : ""}`}>
           <span className="mb-1.5 block font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
             Kind of work
           </span>
@@ -766,7 +859,7 @@ function DetailsForm({
           </Field>
         )}
 
-        <div className="sm:col-span-2">
+        <div className={`sm:col-span-2 ${wide ? "lg:col-span-3" : ""}`}>
           <Field label="What it covers" hint="Only you see this" error={err("description")}>
             <textarea
               rows={3}

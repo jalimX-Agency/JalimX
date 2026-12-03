@@ -15,12 +15,15 @@ export function Modal({
   label,
   children,
   wide,
+  huge,
 }: {
   open: boolean;
   onClose: () => void;
   label: string;
   children: React.ReactNode;
   wide?: boolean;
+  /** Full screen on a phone, a large 64rem stage on desktop. */
+  huge?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
 
@@ -49,11 +52,21 @@ export function Modal({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className={`m-auto max-h-[calc(100dvh-2rem)] ${
-        wide ? "w-[min(40rem,calc(100vw-2rem))]" : "w-[min(28rem,calc(100vw-2rem))]"
-      } overflow-y-auto rounded-[6px] border border-[var(--hairline)] bg-[var(--panel)] p-0 text-[var(--fg)] shadow-[0_24px_60px_-20px_rgb(0_0_0/0.45)] backdrop:bg-[color-mix(in_oklab,var(--ground)_30%,transparent)] backdrop:backdrop-blur-[3px]`}
+      className={`m-auto ${
+        huge
+          ? "h-[100dvh] max-h-none w-[100vw] rounded-none sm:h-auto sm:max-h-[calc(100dvh-2rem)] sm:w-[min(64rem,calc(100vw-2rem))] sm:rounded-[6px]"
+          : `max-h-[calc(100dvh-2rem)] ${
+              wide ? "w-[min(40rem,calc(100vw-2rem))]" : "w-[min(28rem,calc(100vw-2rem))]"
+            } overflow-y-auto rounded-[6px]`
+      } border border-[var(--hairline)] bg-[var(--panel)] p-0 text-[var(--fg)] shadow-[0_24px_60px_-20px_rgb(0_0_0/0.45)] backdrop:bg-[color-mix(in_oklab,var(--ground)_30%,transparent)] backdrop:backdrop-blur-[3px]`}
     >
-      {open && <div className="rounded-t-[5px] border-t-2 border-[var(--link)]">{children}</div>}
+      {open && (
+        <div
+          className={`rounded-t-[5px] border-t-2 border-[var(--link)] ${huge ? "h-full" : ""}`}
+        >
+          {children}
+        </div>
+      )}
     </dialog>
   );
 }
