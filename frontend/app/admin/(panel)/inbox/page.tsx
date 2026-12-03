@@ -295,10 +295,10 @@ export default function InboxPage() {
   ];
 
   return (
-    <div className="-mx-4 -my-8 flex h-[calc(100dvh-3.5rem)] min-h-[30rem] flex-col md:-mx-8 md:-my-10 md:h-dvh lg:-mx-12">
+    <div className="-mx-4 -my-8 flex h-[calc(100dvh-3.5rem)] min-h-[30rem] flex-col overflow-x-clip md:-mx-8 md:-my-10 md:h-dvh lg:-mx-12">
       <div className="grid min-h-0 flex-1 border-b border-[var(--hairline)] bg-[var(--panel)] lg:grid-cols-[20rem_minmax(0,1fr)_17rem]">
         {/* The list. On a phone it gives way to the open conversation. */}
-        <aside className={`flex min-h-0 flex-col border-[var(--hairline)] lg:border-r ${openId ? "hidden lg:flex" : ""}`}>
+        <aside className={`flex min-h-0 min-w-0 flex-col border-[var(--hairline)] lg:border-r ${openId ? "hidden lg:flex" : ""}`}>
           <div className="flex items-baseline justify-between px-4 pt-3.5">
             <p className="text-sm font-semibold">Inbox</p>
             <p className="font-mono text-[0.6rem] uppercase tracking-[0.12em] tabular-nums text-[var(--fg-faint)]">
@@ -401,7 +401,7 @@ export default function InboxPage() {
           </div>
         </aside>
 
-        <section className={`min-h-0 ${openId ? "flex" : "hidden lg:flex"} flex-col`}>
+        <section className={`min-h-0 min-w-0 ${openId ? "flex" : "hidden lg:flex"} flex-col`}>
           {openId ? (
             <Thread
               key={openId}
@@ -1796,7 +1796,7 @@ function ClientRail({ contact, onLinked }: { contact: InboxContact | null; onLin
   }
 
   return (
-    <aside className="hidden min-h-0 overflow-y-auto border-l border-[var(--hairline)] lg:block">
+    <aside className="hidden min-h-0 min-w-0 overflow-y-auto border-l border-[var(--hairline)] lg:block">
       {!contact ? (
         <p className="px-5 py-8 text-sm text-[var(--fg-faint)]">Open a conversation to see who it is.</p>
       ) : contact.is_self ? (
@@ -1878,9 +1878,9 @@ function ClientRail({ contact, onLinked }: { contact: InboxContact | null; onLin
 /* Loading: the shape of the page, not a spinner. */
 function InboxSkeleton() {
   return (
-    <div className="-mx-4 -my-8 flex h-[calc(100dvh-3.5rem)] min-h-[30rem] flex-col md:-mx-8 md:-my-10 md:h-dvh lg:-mx-12" aria-busy="true">
+    <div className="-mx-4 -my-8 flex h-[calc(100dvh-3.5rem)] min-h-[30rem] flex-col overflow-x-clip md:-mx-8 md:-my-10 md:h-dvh lg:-mx-12" aria-busy="true">
       <div className="grid min-h-0 flex-1 border-b border-[var(--hairline)] bg-[var(--panel)] lg:grid-cols-[20rem_minmax(0,1fr)_17rem]">
-        <aside className="flex min-h-0 flex-col border-[var(--hairline)] lg:border-r">
+        <aside className="flex min-h-0 min-w-0 flex-col border-[var(--hairline)] lg:border-r">
           <div className="px-4 pt-3.5">
             <Block className="h-4 w-16" />
           </div>
@@ -1905,7 +1905,7 @@ function InboxSkeleton() {
             ))}
           </div>
         </aside>
-        <section className="hidden min-h-0 flex-col lg:flex">
+        <section className="hidden min-h-0 min-w-0 flex-col lg:flex">
           <div className="border-b border-[var(--hairline)] px-3 py-2.5">
             <Block className="h-9 w-64" />
           </div>
