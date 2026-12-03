@@ -14,7 +14,11 @@ return [
     */
 
     // invite/accept: a team invite sets the password and signs in, like login.
-    'paths' => ['api/*', 'sanctum/csrf-cookie', 'login', 'logout', 'invite/accept'],
+    // whatsapp/media + whatsapp/avatar: the voice player decodes the audio in
+    // the browser, and that fetch crosses from the dashboard's origin to this
+    // one, so without these paths the browser blocks it and the player falls
+    // back to a guessed wave and a 0:00 duration.
+    'paths' => ['api/*', 'sanctum/csrf-cookie', 'login', 'logout', 'invite/accept', 'whatsapp/media/*', 'whatsapp/avatar/*'],
 
     'allowed_methods' => ['*'],
 
