@@ -366,25 +366,56 @@ http.createServer(async (req, res) => {
 
   if (path.match(/^\/whatsapp\/media\/\d+$/)) {
     // iOS Safari has no ogg/opus: the player asks for ?format=aac and the
-    // real backend transcodes with ffmpeg; mirror that here.
+    // real backend transcodes with ffmpeg; mirror that here. Byte ranges
+    // too: Safari refuses audio served without 206 support.
+    let bytes, mime;
     if (url.searchParams.get("format") === "aac") {
       const cache = "/tmp/mock-voice-aac.m4a";
       if (!existsSync(cache)) {
         execSync(`ffmpeg -y -v error -i ${new URL("./mock-voice.ogg", import.meta.url).pathname} -c:a aac -b:a 64k -movflags +faststart ${cache}`);
       }
-      res.writeHead(200, {
-        "Content-Type": "audio/mp4",
-        "Access-Control-Allow-Origin": "http://localhost:3200",
-        "Access-Control-Allow-Credentials": "true",
-      });
-      return res.end(readFileSync(cache));
+      bytes = readFileSync(cache);
+      mime = "audio/mp4";
+    } else {
+      bytes = demoVoice;
+      mime = "audio/ogg";
     }
-    res.writeHead(200, {
-      "Content-Type": "audio/ogg",
+    const cors = {
       "Access-Control-Allow-Origin": "http://localhost:3200",
       "Access-Control-Allow-Credentials": "true",
+      "Access-Control-Expose-Headers": "Content-Range,Accept-Ranges,Content-Length",
+    };
+    const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? "");
+    if (m) {
+      let start, end;
+      if (m[1] === "" && m[2] !== "") {
+        start = Math.max(0, bytes.length - Number(m[2]));
+        end = bytes.length - 1;
+      } else {
+        start = Number(m[1]);
+        end = m[2] === "" ? bytes.length - 1 : Math.min(Number(m[2]), bytes.length - 1);
+      }
+      if (start < bytes.length && start <= end) {
+        const slice = bytes.subarray(start, end + 1);
+        res.writeHead(206, {
+          "Content-Type": mime,
+          "Accept-Ranges": "bytes",
+          "Content-Range": `bytes ${start}-${end}/${bytes.length}`,
+          "Content-Length": slice.length,
+          ...cors,
+        });
+        return res.end(slice);
+      }
+      res.writeHead(416, { "Content-Range": `bytes */${bytes.length}`, ...cors });
+      return res.end();
+    }
+    res.writeHead(200, {
+      "Content-Type": mime,
+      "Accept-Ranges": "bytes",
+      "Content-Length": bytes.length,
+      ...cors,
     });
-    return res.end(demoVoice);
+    return res.end(bytes);
   }
   const avatarGet = path.match(/^\/whatsapp\/avatar\/(\d+)$/);
   if (avatarGet) {

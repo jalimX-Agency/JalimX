@@ -448,7 +448,7 @@ class InboxController extends Controller
         // iOS Safari cannot decode ogg/opus voice notes; it asks for an AAC
         // copy instead, transcoded once and kept next to the original.
         if ($request->query('format') === 'aac' && str_starts_with($mime, 'audio/ogg')) {
-            return $this->mediaAac($message, $stored);
+            return $this->mediaAac($request, $message, $stored);
         }
 
         // Pictures, sound and video are shown in the page; anything else is
@@ -456,7 +456,7 @@ class InboxController extends Controller
         $inline = preg_match('#^(image/(jpeg|png|webp|gif)|audio/|video/)#', $mime) === 1;
         $name = str_replace('"', '', $message->media_name ?: "whatsapp-{$message->id}");
 
-        return response(Crypt::decryptString($stored), 200, [
+        return $this->ranged($request, Crypt::decryptString($stored), [
             'Content-Type' => $inline ? $mime : 'application/octet-stream',
             'Content-Disposition' => ($inline ? 'inline' : 'attachment').'; filename="'.$name.'"',
             'X-Content-Type-Options' => 'nosniff',
@@ -466,11 +466,50 @@ class InboxController extends Controller
     }
 
     /**
+     * Stored bytes with byte-range support. Safari's media stack probes
+     * every audio file with a Range header and refuses to play a plain 200,
+     * which is why voice notes stayed silent on the iPhone while the wave
+     * (a plain fetch) already worked.
+     *
+     * @param  array<string, string>  $headers
+     */
+    private function ranged(Request $request, string $bytes, array $headers): Response
+    {
+        $size = strlen($bytes);
+        $headers = array_merge($headers, ['Accept-Ranges' => 'bytes']);
+
+        if (preg_match('/^bytes=(\d*)-(\d*)$/', (string) $request->header('Range'), $m) === 1) {
+            if ($m[1] === '' && $m[2] !== '') {
+                // Suffix range: the last N bytes.
+                $start = max(0, $size - (int) $m[2]);
+                $end = $size - 1;
+            } else {
+                $start = (int) $m[1];
+                $end = $m[2] === '' ? $size - 1 : min((int) $m[2], $size - 1);
+            }
+            if ($start < $size && $start <= $end) {
+                $slice = substr($bytes, $start, $end - $start + 1);
+
+                return response($slice, 206, array_merge($headers, [
+                    'Content-Range' => "bytes {$start}-{$end}/{$size}",
+                    'Content-Length' => (string) strlen($slice),
+                ]));
+            }
+
+            return response('', 416, ['Content-Range' => "bytes */{$size}"]);
+        }
+
+        return response($bytes, 200, array_merge($headers, [
+            'Content-Length' => (string) $size,
+        ]));
+    }
+
+    /**
      * The same voice note as AAC in an m4a, for browsers without ogg/opus
      * (iOS Safari). Transcoded with ffmpeg on first ask, stored encrypted
      * like the original, and served from that copy from then on.
      */
-    private function mediaAac(WhatsAppMessage $message, string $stored): Response
+    private function mediaAac(Request $request, WhatsAppMessage $message, string $stored): Response
     {
         $cachePath = $message->media_path.'-aac';
 
@@ -503,7 +542,7 @@ class InboxController extends Controller
             Storage::disk('files')->put($cachePath, $cached);
         }
 
-        return response(Crypt::decryptString($cached), 200, [
+        return $this->ranged($request, Crypt::decryptString($cached), [
             'Content-Type' => 'audio/mp4',
             'Content-Disposition' => 'inline; filename="whatsapp-'.$message->id.'.m4a"',
             'X-Content-Type-Options' => 'nosniff',

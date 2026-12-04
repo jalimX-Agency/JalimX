@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { useInboxPulse } from "@/components/admin/inbox-pulse";
@@ -513,12 +514,18 @@ function RowMenu({
   onFollow,
   onLater,
   onDone,
+  extraItems = [],
+  alwaysVisible = false,
 }: {
   c: InboxContact;
   onPin?: () => void;
   onFollow?: () => void;
   onLater?: () => void;
   onDone?: () => void;
+  /** Page-specific entries (linking a client from the thread header), after the state actions. */
+  extraItems?: { label: string; run: () => void; icon: React.ReactNode }[];
+  /** Rows reveal the button on hover; a header has no row hover, so it stays visible. */
+  alwaysVisible?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<{ top: number; right: number } | null>(null);
@@ -545,6 +552,7 @@ function RowMenu({
       on: !!c.resolved,
       icon: c.resolved ? <UndoIcon /> : <CheckIcon />,
     });
+  for (const ex of extraItems) items.push({ ...ex, on: false });
 
   const close = (backToTrigger = false) => {
     setOpen(false);
@@ -625,7 +633,9 @@ function RowMenu({
         className={`relative flex h-6 w-6 items-center justify-center rounded-[5px] border leading-none transition-opacity before:absolute before:-inset-2.5 before:content-[""] lg:before:-inset-1 ${
           open
             ? "border-[var(--fg)] text-[var(--fg)] opacity-100"
-            : "border-[var(--hairline)] bg-[var(--panel)] text-[var(--fg-faint)] opacity-0 hover:border-[var(--fg)] hover:text-[var(--fg)] focus-visible:opacity-100 group-hover:opacity-100 focus-within:opacity-100 max-lg:opacity-100"
+            : `border-[var(--hairline)] bg-[var(--panel)] text-[var(--fg-faint)] hover:border-[var(--fg)] hover:text-[var(--fg)] focus-visible:opacity-100 ${
+                alwaysVisible ? "opacity-100" : "opacity-0 group-hover:opacity-100 focus-within:opacity-100 max-lg:opacity-100"
+              }`
         }`}
       >
         <EllipsisIcon />
@@ -1103,20 +1113,32 @@ function MediaViewer({ message, onClose }: { message: InboxMessage | null; onClo
 }
 
 /** Link the number to a client, or change which one. Shared by the header (phone) and the rail. */
-function LinkClient({ contact, onLinked }: { contact: InboxContact; onLinked: (c: InboxContact) => void }) {
-  const [linking, setLinking] = useState(false);
+function LinkClient({
+  contact,
+  onLinked,
+  defaultOpen = false,
+  onCancel,
+}: {
+  contact: InboxContact;
+  onLinked: (c: InboxContact) => void;
+  /** Start already open (inside the header's dialog, where there is no collapsed row). */
+  defaultOpen?: boolean;
+  onCancel?: () => void;
+}) {
+  const [linking, setLinking] = useState(defaultOpen);
   const [clients, setClients] = useState<Client[] | null>(null);
   const [busy, setBusy] = useState(false);
 
+  useEffect(() => {
+    if (!linking || clients) return;
+    admin
+      .clients()
+      .then(setClients)
+      .catch(() => setClients([]));
+  }, [linking, clients]);
+
   async function startLinking() {
     setLinking(true);
-    if (!clients) {
-      try {
-        setClients(await admin.clients());
-      } catch {
-        setClients([]);
-      }
-    }
   }
 
   async function link(clientId: number | null) {
@@ -1148,7 +1170,7 @@ function LinkClient({ contact, onLinked }: { contact: InboxContact; onLinked: (c
         </select>
         <button
           type="button"
-          onClick={() => setLinking(false)}
+          onClick={() => (onCancel ? onCancel() : setLinking(false))}
           className="text-xs text-[var(--fg-dim)] hover:text-[var(--fg)]"
         >
           Cancel
@@ -1190,27 +1212,22 @@ function ThreadHeader({
 }) {
   const windowOpen = !!contact.reply_until && new Date(contact.reply_until).getTime() > Date.now();
   const later = snoozed(contact);
-
-  const action = (active: boolean) =>
-    `flex h-11 w-11 flex-none items-center justify-center rounded-[6px] border text-[0.8rem] sm:h-8 sm:w-8 ${
-      active
-        ? "border-[var(--color-signal)] bg-[var(--color-signal-wash)] text-[var(--color-signal-dim)]"
-        : "border-[var(--hairline)] text-[var(--fg-dim)] hover:border-[var(--fg)] hover:text-[var(--fg)]"
-    }`;
+  const [linkOpen, setLinkOpen] = useState(false);
+  const router = useRouter();
 
   return (
-    <header className="border-b border-[var(--hairline)] px-3 py-2.5">
-      <div className="flex flex-wrap items-center gap-3">
+    <header className="border-b border-[var(--hairline)] px-3 py-2">
+      <div className="flex items-center gap-2.5">
         <button
           type="button"
           onClick={onBack}
           aria-label="Back to the list"
-          className="flex h-8 w-8 flex-none items-center justify-center rounded-[6px] border border-[var(--hairline)] text-sm text-[var(--fg-dim)] hover:border-[var(--fg)] hover:text-[var(--fg)] lg:hidden"
+          className="-ml-1.5 flex h-11 w-11 flex-none items-center justify-center rounded-[6px] text-[var(--fg-dim)] hover:bg-[color-mix(in_oklab,var(--fg)_5%,transparent)] hover:text-[var(--fg)] sm:h-8 sm:w-8 lg:hidden"
         >
-          ←
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M19 12H5" /><path d="M11 18l-6-6 6-6" /></svg>
         </button>
-        <Avatar c={contact} />
-        <div className="min-w-0 flex-1">
+        <Avatar c={contact} size="h-8 w-8" />
+        <div className="min-w-0 flex-1 leading-tight">
           <p className="flex items-center gap-2 text-sm font-medium">
             <span className="truncate">{who(contact)}</span>
             {contact.client && (
@@ -1221,7 +1238,7 @@ function ThreadHeader({
           </p>
           <p className="truncate text-xs tabular-nums text-[var(--fg-faint)]">
             +{contact.wa_id}
-            {contact.name && contact.name !== who(contact) ? ` · ${contact.name} on WhatsApp` : ""}
+            {contact.name && contact.name !== who(contact) ? ` · ${contact.name}` : ""}
           </p>
         </div>
         {!contact.is_self && (
@@ -1246,43 +1263,44 @@ function ThreadHeader({
           </span>
         )}
         {!contact.is_self && (
-          <div className="flex flex-none items-center gap-1.5 max-sm:order-last max-sm:basis-full max-sm:justify-end">
-            <button
-              type="button"
-              onClick={onFollow}
-              title={contact.follow_up ? "Following up · clear" : "Follow up"}
-              aria-label={contact.follow_up ? "Clear follow up" : "Follow up"}
-              className={action(!!contact.follow_up)}
-            >
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 21V4" /><path d="M6 4.5h11l-2.5 3.75L17 12H6" /></svg>
-            </button>
-            <button
-              type="button"
-              onClick={onLater}
-              title={later ? "Snoozed · back in the list now" : "Later · back tomorrow 9:00"}
-              aria-label={later ? "Back in the list now" : "Later"}
-              className={action(later)}
-            >
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3.5 2"/></svg>
-            </button>
-            <button
-              type="button"
-              onClick={onDone}
-              title={contact.resolved ? "Done · move back to the list" : "Done"}
-              aria-label={contact.resolved ? "Move back to the list" : "Done"}
-              className={action(!!contact.resolved)}
-            >
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4.5 12.5l5 5 10-11" /></svg>
-            </button>
-          </div>
+          <RowMenu
+            c={contact}
+            onFollow={onFollow}
+            onLater={onLater}
+            onDone={onDone}
+            alwaysVisible
+            extraItems={[
+              {
+                label: contact.client ? "Open client" : "Link to a client",
+                run: () => {
+                  if (contact.client) router.push(`/admin/clients/${contact.client.id}`);
+                  else setLinkOpen(true);
+                },
+                icon: (
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10 14a5 5 0 0 0 7.1 0l2.4-2.4a5 5 0 0 0-7.1-7.1L11 5.9" /><path d="M14 10a5 5 0 0 0-7.1 0l-2.4 2.4a5 5 0 0 0 7.1 7.1L13 18.1" /></svg>
+                ),
+              },
+            ]}
+          />
         )}
       </div>
-      {/* Linking lives in the rail on a wide screen; on a phone it is here. */}
-      {!contact.is_self && (
-        <div className="mt-2 lg:hidden">
-          <LinkClient contact={contact} onLinked={onLinked} />
+      <Modal open={linkOpen} onClose={() => setLinkOpen(false)} label={`Link ${who(contact)} to a client`}>
+        <div className="p-5">
+          <p className="mb-1 text-sm font-medium">Link to a client</p>
+          <p className="mb-4 text-xs text-[var(--fg-dim)]">
+            Pick the client this number belongs to. Their open tasks and last invoice show in the rail.
+          </p>
+          <LinkClient
+            contact={contact}
+            defaultOpen
+            onCancel={() => setLinkOpen(false)}
+            onLinked={(c) => {
+              onLinked(c);
+              setLinkOpen(false);
+            }}
+          />
         </div>
-      )}
+      </Modal>
     </header>
   );
 }

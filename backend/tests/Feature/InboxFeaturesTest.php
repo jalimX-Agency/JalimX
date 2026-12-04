@@ -249,4 +249,40 @@ class InboxFeaturesTest extends TestCase
         $send = collect($seen)->first(fn ($r) => str_ends_with($r->url(), '/messages'));
         $this->assertArrayNotHasKey('voice', $send['audio']);
     }
+
+    public function test_media_is_served_with_byte_ranges_for_safari(): void
+    {
+        // Safari's media stack probes every audio file with a Range header
+        // and refuses to play a plain 200; voice notes stayed silent on the
+        // iPhone until this endpoint learned 206.
+        Storage::fake('files');
+        $bytes = random_bytes(100);
+        Storage::disk('files')->put('wa/voice-1.ogg', \Illuminate\Support\Facades\Crypt::encryptString($bytes));
+        $c = $this->contact();
+        $m = WhatsAppMessage::create(['contact_id' => $c->id, 'wamid' => 'w'.uniqid(), 'direction' => 'in', 'type' => 'audio', 'media_path' => 'wa/voice-1.ogg', 'media_mime' => 'audio/ogg; codecs=opus', 'media_size' => 100, 'status' => 'received', 'sent_at' => now()]);
+        $user = User::factory()->owner()->create();
+
+        $full = $this->actingAs($user)->get('/whatsapp/media/'.$m->id);
+        $full->assertOk()
+            ->assertHeader('Accept-Ranges', 'bytes')
+            ->assertHeader('Content-Length', '100');
+        $this->assertSame($bytes, $full->getContent());
+
+        $head = $this->actingAs($user)->get('/whatsapp/media/'.$m->id, ['Range' => 'bytes=0-1']);
+        $head->assertStatus(206)
+            ->assertHeader('Content-Range', 'bytes 0-1/100')
+            ->assertHeader('Accept-Ranges', 'bytes');
+        $this->assertSame(substr($bytes, 0, 2), $head->getContent());
+
+        $tail = $this->actingAs($user)->get('/whatsapp/media/'.$m->id, ['Range' => 'bytes=90-']);
+        $tail->assertStatus(206)->assertHeader('Content-Range', 'bytes 90-99/100');
+        $this->assertSame(substr($bytes, 90), $tail->getContent());
+
+        $suffix = $this->actingAs($user)->get('/whatsapp/media/'.$m->id, ['Range' => 'bytes=-10']);
+        $suffix->assertStatus(206)->assertHeader('Content-Range', 'bytes 90-99/100');
+
+        $this->actingAs($user)->get('/whatsapp/media/'.$m->id, ['Range' => 'bytes=200-'])
+            ->assertStatus(416)
+            ->assertHeader('Content-Range', 'bytes */100');
+    }
 }
