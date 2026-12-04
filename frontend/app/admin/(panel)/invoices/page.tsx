@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { useAdminUser } from "@/app/admin/(panel)/layout";
+import { useConfirm } from "@/components/admin/confirm";
+import { useToast } from "@/components/admin/toast";
 import { ClientPickerModal } from "@/components/admin/client-picker-modal";
 import { MoneyTabs } from "@/components/admin/money-tabs";
 import { QuickInvoiceModal } from "@/components/admin/quick-invoice-modal";
@@ -126,10 +128,10 @@ export default function InvoicesPage() {
 
       {s && (
         <div className={`mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4 ${loading ? "opacity-60" : ""}`}>
-          <Kpi label="Owed" value={s.owed} note={`${s.owed_count} open`} />
-          <Kpi label="Late" value={s.late} note={`${s.late_count} past due`} hot={s.late_count > 0} />
-          <Kpi label="Paid this month" value={s.paid_month} note={`${s.paid_month_count} ${s.paid_month_count === 1 ? "invoice" : "invoices"}`} />
-          <Kpi label="Drafts" value={s.drafts} note={`${s.draft_count} not sent`} />
+          <Kpi label="Owed" value={s.owed} note={`${s.owed_count} open`} on={status === "owed"} onPick={() => setStatus(status === "owed" ? "all" : "owed")} />
+          <Kpi label="Late" value={s.late} note={`${s.late_count} past due`} hot={s.late_count > 0} on={status === "late"} onPick={() => setStatus(status === "late" ? "all" : "late")} />
+          <Kpi label="Paid this month" value={s.paid_month} note={`${s.paid_month_count} ${s.paid_month_count === 1 ? "invoice" : "invoices"}`} on={status === "paid"} onPick={() => setStatus(status === "paid" ? "all" : "paid")} />
+          <Kpi label="Drafts" value={s.drafts} note={`${s.draft_count} not sent`} on={status === "draft"} onPick={() => setStatus(status === "draft" ? "all" : "draft")} />
         </div>
       )}
 
@@ -227,7 +229,7 @@ export default function InvoicesPage() {
           ) : (
             <ul>
               {list.data.map((r) => (
-                <Row key={r.id} r={r} />
+                <Row key={r.id} r={r} mayManage={mayManage} onChanged={reload} />
               ))}
             </ul>
           )}
@@ -240,42 +242,86 @@ export default function InvoicesPage() {
   );
 }
 
-function Kpi({ label, value, note, hot }: { label: string; value: string; note: string; hot?: boolean }) {
+function Kpi({
+  label,
+  value,
+  note,
+  hot,
+  on,
+  onPick,
+}: {
+  label: string;
+  value: string;
+  note: string;
+  hot?: boolean;
+  on: boolean;
+  onPick: () => void;
+}) {
   return (
-    <div className={`rounded-[6px] border bg-[var(--panel)] p-4 ${hot ? "border-[var(--color-signal)]" : "border-[var(--hairline)]"}`}>
-      <p className="text-xs text-[var(--fg-faint)]">{label}</p>
-      <p className="mt-1.5 font-display text-2xl font-bold tabular-nums">
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={onPick}
+      className={`min-h-11 rounded-[6px] border bg-[var(--panel)] p-4 text-left transition-colors hover:border-[var(--fg)] ${
+        on ? "border-[var(--link)] bg-[var(--color-jx-wash)]" : hot ? "border-[var(--color-signal)]" : "border-[var(--hairline)]"
+      }`}
+    >
+      <span className="block text-xs text-[var(--fg-faint)]">{label}</span>
+      <span className="mt-1.5 block font-display text-2xl font-bold tabular-nums">
         {whole(Number(value))} <small className="font-mono text-xs font-medium text-[var(--fg-faint)]">MAD</small>
-      </p>
-      <p className={`mt-0.5 font-mono text-xs tabular-nums ${hot ? "text-[var(--color-signal-dim)]" : "text-[var(--fg-faint)]"}`}>{note}</p>
-    </div>
+      </span>
+      <span className={`mt-0.5 block font-mono text-xs tabular-nums ${hot ? "text-[var(--color-signal-dim)]" : "text-[var(--fg-faint)]"}`}>{note}</span>
+    </button>
   );
 }
 
-function Row({ r }: { r: InvoiceRow }) {
+/** Whole days from today to a date (negative when it has passed). */
+function daysTo(d: string): number {
+  const t = new Date();
+  const a = Date.UTC(t.getFullYear(), t.getMonth(), t.getDate());
+  const [y, m, dd] = d.split("-").map(Number);
+  return Math.round((Date.UTC(y, m - 1, dd) - a) / 86_400_000);
+}
+
+function dueNote(r: InvoiceRow): { text: string; late: boolean } | null {
+  if (!r.due_date || (r.state !== "waiting" && r.state !== "late")) return null;
+  const n = daysTo(r.due_date);
+  if (n < 0) return { text: `due ${day(r.due_date)} · ${-n} ${-n === 1 ? "day" : "days"} late`, late: true };
+  if (n === 0) return { text: `due ${day(r.due_date)} · today`, late: false };
+  return { text: `due ${day(r.due_date)} · in ${n} ${n === 1 ? "day" : "days"}`, late: false };
+}
+
+function Row({ r, mayManage, onChanged }: { r: InvoiceRow; mayManage: boolean; onChanged: () => void }) {
+  const toast = useToast();
+  const ask = useConfirm();
+  const [busy, setBusy] = useState(false);
   const st = STATE[r.state];
   const noClient = !r.client_id;
   const who = noClient ? r.bill_to || "" : r.client || "";
-  const sub = [
-    r.subject,
-    r.state === "late" ? `${r.days_late} days late` : r.due_date && r.state === "waiting" ? `due ${day(r.due_date)}` : day(r.issue_date),
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  const due = dueNote(r);
+  const issued = [r.subject, day(r.issue_date)].filter(Boolean).join(" · ");
+  const href = noClient ? admin.documentPdf(r.id) : `/admin/clients/${r.client_id}`;
   const body = (
     <>
       <span className="min-w-0 flex-1">
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span className="font-mono text-sm font-medium">{r.number ?? "Draft"}</span>
           <span className={`rounded-[4px] border px-1.5 text-xs ${st.cls}`}>{st.label}</span>
+        </span>
+        <span className="mt-0.5 flex items-center gap-2">
+          <span className="truncate text-sm">{who}</span>
           {noClient && (
-            <span className="rounded-[4px] border border-dashed border-[var(--fg-faint)] px-1.5 text-xs text-[var(--fg-dim)]">
+            <span className="shrink-0 rounded-[4px] border border-dashed border-[var(--fg-faint)] px-1.5 text-xs text-[var(--fg-dim)]">
               No client
             </span>
           )}
         </span>
-        <span className="mt-0.5 block truncate text-sm">{who}</span>
-        <span className="block truncate text-xs text-[var(--fg-faint)]">{sub}</span>
+        <span className="block truncate text-xs text-[var(--fg-faint)]">{issued}</span>
+        {due && (
+          <span className={`block text-xs ${due.late ? "font-medium text-[var(--color-signal-dim)]" : "text-[var(--fg-dim)]"}`}>
+            {due.text}
+          </span>
+        )}
       </span>
       <span className="shrink-0 text-right">
         <span className="block font-display text-base font-bold tabular-nums">
@@ -287,18 +333,69 @@ function Row({ r }: { r: InvoiceRow }) {
       </span>
     </>
   );
-  const cls = "flex min-h-16 items-center justify-between gap-4 px-4 py-2.5 hover:bg-[var(--color-ink-wash)]";
+  const linkCls = "flex min-h-16 min-w-0 flex-1 items-center justify-between gap-4 px-4 py-2.5 hover:bg-[var(--color-ink-wash)]";
+
+  async function remind() {
+    const ok = await ask({
+      title: `Remind ${r.client ?? "the client"} on WhatsApp?`,
+      body: `A payment reminder for ${r.number} goes out now.`,
+      confirmLabel: "Send reminder",
+    });
+    if (!ok) return;
+    setBusy(true);
+    try {
+      await admin.remindDocument(r.id);
+      toast.success("Reminder sent on WhatsApp.");
+      onChanged();
+    } catch (e) {
+      toast.error(e, "Could not send the reminder.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // One next step per row, the one that fits its state.
+  const BTN = "inline-flex min-h-11 items-center justify-center rounded-[6px] border px-3.5 text-sm font-medium";
+  let next: React.ReactNode = null;
+  if (noClient) {
+    if (r.state !== "cancelled")
+      next = (
+        <a href={href} target="_blank" rel="noreferrer" className={`${BTN} border-[var(--hairline)] bg-[var(--panel)]`}>
+          PDF
+        </a>
+      );
+  } else if (r.state === "late" && mayManage) {
+    next = (
+      <button type="button" onClick={remind} disabled={busy} className={`${BTN} border-[var(--color-signal)] bg-[var(--color-signal-wash)] text-[var(--color-signal-dim)] disabled:opacity-60`}>
+        {busy ? "…" : "Remind"}
+      </button>
+    );
+  } else if (r.state === "waiting" && mayManage) {
+    next = (
+      <Link href={href} className={`${BTN} border-[var(--hairline)] bg-[var(--panel)]`}>
+        Record payment
+      </Link>
+    );
+  } else if (r.state === "draft") {
+    next = (
+      <Link href={href} className={`${BTN} border-[var(--hairline)] bg-[var(--panel)]`}>
+        Open
+      </Link>
+    );
+  }
+
   return (
-    <li className="border-b border-[var(--hairline)] last:border-b-0">
+    <li className="flex flex-col border-b border-[var(--hairline)] last:border-b-0 sm:flex-row sm:items-center">
       {noClient ? (
-        <a href={admin.documentPdf(r.id)} target="_blank" rel="noreferrer" className={cls} aria-label={`Open PDF of ${r.number ?? "draft"}`}>
+        <a href={href} target="_blank" rel="noreferrer" className={linkCls} aria-label={`Open PDF of ${r.number ?? "draft"}`}>
           {body}
         </a>
       ) : (
-        <Link href={`/admin/clients/${r.client_id}`} className={cls}>
+        <Link href={href} className={linkCls}>
           {body}
         </Link>
       )}
+      {next && <div className="px-4 pb-3 sm:w-40 sm:shrink-0 sm:px-0 sm:pr-4 sm:pb-0 [&>*]:w-full">{next}</div>}
     </li>
   );
 }

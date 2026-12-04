@@ -758,14 +758,14 @@ http.createServer(async (req, res) => {
     const q = (url.searchParams.get("q") || "").toLowerCase();
     const all = demoInvoices;
     const pick = (r) =>
-      (st === "all" || r.state === st || (st === "quotes" && r.state === "quote") || (st === "credit_notes" && r.state === "credit_note")) &&
+      (st === "all" || (st === "owed" && (r.state === "late" || r.state === "waiting")) || r.state === st || (st === "quotes" && r.state === "quote") || (st === "credit_notes" && r.state === "credit_note")) &&
       (cid === null || cid === "" || String(r.client_id ?? 0) === cid) &&
       (!q || `${r.number} ${r.client} ${r.bill_to} ${r.subject}`.toLowerCase().includes(q));
     const n = (f) => all.filter(f).length;
     const sum = (f) => all.filter(f).reduce((a, r) => a + Number(r.balance), 0).toFixed(2);
     return json(res, 200, {
       data: all.filter(pick),
-      meta: { total: all.filter(pick).length, counts: { all: all.length, late: n((r) => r.state === "late"), waiting: n((r) => r.state === "waiting"), paid: n((r) => r.state === "paid"), draft: n((r) => r.state === "draft"), quotes: n((r) => r.state === "quote"), credit_notes: n((r) => r.state === "credit_note") } },
+      meta: { total: all.filter(pick).length, counts: { all: all.length, owed: n((r) => r.state === "late" || r.state === "waiting"), late: n((r) => r.state === "late"), waiting: n((r) => r.state === "waiting"), paid: n((r) => r.state === "paid"), draft: n((r) => r.state === "draft"), quotes: n((r) => r.state === "quote"), credit_notes: n((r) => r.state === "credit_note") } },
       summary: { currency: "MAD", owed: sum((r) => r.state === "late" || r.state === "waiting"), owed_count: n((r) => r.state === "late" || r.state === "waiting"), late: sum((r) => r.state === "late"), late_count: n((r) => r.state === "late"), paid_month: "10400.00", paid_month_count: 1, drafts: "3000.00", draft_count: 1 },
     });
   }

@@ -25,7 +25,7 @@ class InvoiceListController extends Controller
     public function index(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'status' => ['nullable', 'in:all,late,waiting,paid,draft,quotes,credit_notes'],
+            'status' => ['nullable', 'in:all,owed,late,waiting,paid,draft,quotes,credit_notes'],
             'client_id' => ['nullable', 'integer', 'min:0'],
             'from' => ['nullable', 'date'],
             'to' => ['nullable', 'date'],
@@ -55,6 +55,7 @@ class InvoiceListController extends Controller
 
         $counts = [
             'all' => $rows->count(),
+            'owed' => $rows->whereIn('state', ['late', 'waiting'])->count(),
             'late' => $rows->where('state', 'late')->count(),
             'waiting' => $rows->where('state', 'waiting')->count(),
             'paid' => $rows->where('state', 'paid')->count(),
@@ -68,6 +69,7 @@ class InvoiceListController extends Controller
             'quotes' => $rows->where('type', 'quote'),
             'credit_notes' => $rows->where('type', 'credit_note'),
             'all' => $rows,
+            'owed' => $rows->whereIn('state', ['late', 'waiting']),
             default => $rows->where('state', $status),
         };
 

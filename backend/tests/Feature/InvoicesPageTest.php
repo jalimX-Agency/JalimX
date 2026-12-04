@@ -156,6 +156,10 @@ class InvoicesPageTest extends TestCase
         $this->assertCount(1, $late->json('data'));
         $this->assertSame(2, $late->json('meta.counts.all'));
 
+        $owed = $this->getJson('/api/v1/admin/documents?status=owed')->assertOk();
+        $this->assertSame($owed->json('meta.counts.owed'), count($owed->json('data')));
+        $this->assertGreaterThanOrEqual(1, count($owed->json('data')));
+
         $none = $this->getJson('/api/v1/admin/documents?client_id=0')->assertOk();
         $this->assertCount(1, $none->json('data'));
         $this->assertNull($none->json('data.0.client_id'));

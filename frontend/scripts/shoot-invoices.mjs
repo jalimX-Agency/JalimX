@@ -11,6 +11,9 @@ async function run(name, vp, mobile) {
   await p.goto("http://localhost:3200/admin/invoices", { waitUntil: "networkidle" });
   await p.waitForTimeout(1500); await p.locator("button[aria-label=Dismiss]").click({timeout:3000}).catch(()=>{}); await p.waitForTimeout(300);
   await p.screenshot({ path: `/downloads/inv-${name}-list.png`, fullPage: !mobile }); if (mobile) { await p.evaluate(() => window.scrollTo(0, 700)); await p.waitForTimeout(300); await p.screenshot({ path: `/downloads/inv-${name}-rows.png` }); await p.evaluate(() => window.scrollTo(0, 0)); }
+  await p.locator("button[aria-pressed]", { hasText: /^Late/ }).first().click(); await p.waitForTimeout(700);
+  await p.screenshot({ path: `/downloads/inv-${name}-latefilter.png` });
+  await p.locator("button[aria-pressed]", { hasText: /^Late/ }).first().click(); await p.waitForTimeout(500);
   await p.locator("button:visible", { hasText: /quick invoice/i }).first().click();
   await p.waitForTimeout(500);
   await p.locator('input[placeholder="Name or company"]').fill("Walk-in customer (demo)");

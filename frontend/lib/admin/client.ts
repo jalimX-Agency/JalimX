@@ -512,7 +512,7 @@ export type ReportLine = {
 };
 
 export type InvoiceState = "late" | "waiting" | "paid" | "draft" | "quote" | "credit_note" | "cancelled";
-export type InvoiceFilter = "all" | "late" | "waiting" | "paid" | "draft" | "quotes" | "credit_notes";
+export type InvoiceFilter = "all" | "owed" | "late" | "waiting" | "paid" | "draft" | "quotes" | "credit_notes";
 
 /** One line of the Invoices page: a quote, invoice or credit note, with or without a client. */
 export type InvoiceRow = {
