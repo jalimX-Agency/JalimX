@@ -898,6 +898,8 @@ function Thread({
 }) {
   const toast = useToast();
   const [viewing, setViewing] = useState<InboxMessage | null>(null);
+  // On a phone nothing hangs under the messages; tapping one opens its single action.
+  const [active, setActive] = useState<number | null>(null);
   const [contact, setContact] = useState<InboxContact | null>(initial);
   // Changes made in the rail (a new photo, a linked client) land through
   // the list; take them in without waiting for the next pulse.
@@ -1047,7 +1049,15 @@ function Thread({
           <div className="mx-auto flex max-w-3xl flex-col gap-1.5">
             {rows.map(({ m, day }) => {
               return (
-                <div key={m.id} data-mid={m.id} className={`group flex flex-col ${m.id === focusId ? "[&_.bub]:ring-2 [&_.bub]:ring-[var(--color-signal)]" : ""}`}>
+                <div
+                  key={m.id}
+                  data-mid={m.id}
+                  onClick={(e) => {
+                    if ((e.target as HTMLElement).closest("button,a,audio,video,input,textarea,[role=slider]")) return;
+                    setActive((cur) => (cur === m.id ? null : m.id));
+                  }}
+                  className={`group flex flex-col ${m.id === focusId ? "[&_.bub]:ring-2 [&_.bub]:ring-[var(--color-signal)]" : ""}`}
+                >
                   {day && (
                     <p className="my-3 self-center rounded border border-[var(--hairline)] bg-[var(--panel)] px-2.5 py-1 font-mono text-[0.58rem] uppercase tracking-[0.12em] text-[var(--fg-dim)]">
                       {day}
@@ -1059,17 +1069,23 @@ function Thread({
                     reactions={m.wamid ? (reactions.get(m.wamid) ?? []) : []}
                     onView={setViewing}
                   />
-                  {m.type !== "reaction" && m.type !== "note" && (
-                    <p className={`mt-1.5 flex gap-3 font-mono text-[0.56rem] uppercase tracking-[0.12em] opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 max-sm:opacity-100 ${m.direction === "out" ? "justify-end" : ""}`}>
-                      <button type="button" onClick={() => makeTask(m)} className="text-[var(--link)] hover:underline">
-                        Make a task
+                  {m.type !== "reaction" && m.type !== "note" && m.id > 0 && (
+                    <p
+                      className={`mt-1 font-mono text-[0.58rem] uppercase tracking-[0.12em] sm:opacity-0 sm:transition-opacity sm:group-hover:opacity-100 sm:focus-within:opacity-100 ${
+                        m.direction === "out" ? "text-right" : ""
+                      } ${active === m.id ? "" : "max-sm:hidden"}`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActive(null);
+                          void makeTask(m);
+                        }}
+                        className="inline-flex min-h-11 items-center gap-1.5 px-1 text-[var(--link)] hover:underline sm:min-h-6"
+                      >
+                        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                        Make a task from this
                       </button>
-                      {contact && !contact.follow_up && (
-                        <button type="button" onClick={() => onFollow(contact).then(refresh)} className="inline-flex items-center gap-1.5 text-[var(--link)] hover:underline">
-                          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 21V4" /><path d="M6 4.5h11l-2.5 3.75L17 12H6" /></svg>
-                          Follow up
-                        </button>
-                      )}
                     </p>
                   )}
                 </div>
@@ -1937,10 +1953,10 @@ function Composer({
                 className="admin-input max-h-40 min-h-[2.75rem] flex-1 resize-y text-base disabled:opacity-50 sm:min-h-[2.5rem] sm:text-[0.9rem]"
                 placeholder={
                   mode === "note"
-                    ? "Write an internal note — it is never sent"
+                    ? "Internal note, never sent"
                     : isVoice
                       ? "A voice note goes without text"
-                      : "Write a reply, or type / for a saved answer"
+                      : "Write a reply…"
                 }
                 aria-label={mode === "note" ? "Internal note" : "Reply"}
                 value={text}
