@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
 import { useConfirm } from "@/components/admin/confirm";
@@ -1267,9 +1268,16 @@ export function Tasks({
   const toast = useToast();
   const [showDone, setShowDone] = useState(false);
   const [openId, setOpenId] = useState<number | null>(null);
+  const [statusFilter, setStatusFilter] = useState<TaskStatus | null>(null);
 
   const tasks = sortTasks(engagement.tasks);
-  const open = tasks.filter((t) => !t.done_at);
+  const counts = TASK_STATUSES.map((s) => ({
+    s,
+    n: tasks.filter((t) => (t.done_at ? "done" : t.status) === s).length,
+  }));
+  const open = tasks.filter(
+    (t) => !t.done_at && (!statusFilter || t.status === statusFilter),
+  );
   const done = tasks.filter((t) => t.done_at);
   const opened = tasks.find((t) => t.id === openId) ?? null;
 
@@ -1327,6 +1335,60 @@ export function Tasks({
         />
         {engagement.tasks.length > 0 && <SaveAsTemplate engagement={engagement} />}
       </div>
+
+      {tasks.length > 1 && (
+        <div className="mt-5">
+          <div
+            role="img"
+            aria-label={`${counts[3].n} of ${tasks.length} done`}
+            className="flex h-1.5 overflow-hidden border border-[var(--hairline)] bg-[var(--panel)]"
+          >
+            {counts.map(({ s, n }) => (
+              <span
+                key={s}
+                style={{ width: `${(n / tasks.length) * 100}%` }}
+                className={
+                  s === "done"
+                    ? "bg-[var(--fg)]"
+                    : s === "doing"
+                      ? "bg-[var(--link)]"
+                      : s === "waiting"
+                        ? "bg-[#c98a1b]"
+                        : "bg-transparent"
+                }
+              />
+            ))}
+          </div>
+          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+            {counts
+              .filter(({ s }) => s !== "done")
+              .map(({ s, n }) => (
+                <button
+                  key={s}
+                  type="button"
+                  aria-pressed={statusFilter === s}
+                  onClick={() => setStatusFilter(statusFilter === s ? null : s)}
+                  className={`min-h-9 border px-2.5 font-mono text-[0.62rem] uppercase tracking-[0.12em] md:min-h-6 ${
+                    statusFilter === s
+                      ? "border-[var(--fg)] bg-[var(--fg)] text-[var(--paper)]"
+                      : "border-[var(--hairline)] text-[var(--fg-dim)]"
+                  }`}
+                >
+                  {STATUS_LABEL[s]} {n}
+                </button>
+              ))}
+            <span className="ml-auto font-mono text-[0.62rem] text-[var(--fg-faint)]">
+              {counts[3].n}/{tasks.length} done
+            </span>
+            <Link
+              href="/admin/calendar"
+              className="inline-flex min-h-9 items-center border border-[var(--hairline)] px-2.5 font-mono text-[0.62rem] uppercase tracking-[0.12em] text-[var(--link)] md:min-h-6"
+            >
+              Open in calendar
+            </Link>
+          </div>
+        </div>
+      )}
 
       {open.length === 0 && done.length === 0 ? (
         <p className="mt-6 border border-dashed border-[var(--hairline)] px-5 py-10 text-center text-sm text-[var(--fg-faint)]">

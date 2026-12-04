@@ -1142,6 +1142,7 @@ export function prefetch(href: string): void {
   const run: Record<string, () => Promise<unknown>> = {
     "/admin": () => admin.overview(),
     "/admin/tasks": () => admin.tasks(),
+    "/admin/calendar": () => admin.tasks(),
     "/admin/inbox": () => admin.inbox(),
     "/admin/clients": () => admin.clients(),
   };
