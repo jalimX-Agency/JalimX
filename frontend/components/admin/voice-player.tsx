@@ -33,6 +33,9 @@ export function VoicePlayer({ src: rawSrc, mine = false }: { src: string; mine?:
   const [current, setCurrent] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [rate, setRate] = useState(1);
+  // Set when the file itself will not load or play (a failed range probe, an
+  // unreadable codec): the button turns signal orange and a tap tries again.
+  const [broken, setBroken] = useState(false);
 
   // iOS Safari cannot decode ogg/opus, the format WhatsApp voice notes
   // arrive in; the backend hands those browsers an AAC copy of the same
@@ -59,15 +62,24 @@ export function VoicePlayer({ src: rawSrc, mine = false }: { src: string; mine?:
       setPlaying(false);
       setCurrent(0);
     };
+    const onError = () => {
+      // MEDIA_ERR_* codes: 1 aborted, 2 network, 3 decode, 4 source not
+      // supported. Logged so a silent failure keeps its evidence.
+      console.warn("voice note failed to load", src, a.error?.code, a.error?.message);
+      setPlaying(false);
+      setBroken(true);
+    };
     a.addEventListener("loadedmetadata", onMeta);
     a.addEventListener("timeupdate", onTime);
     a.addEventListener("ended", onEnd);
+    a.addEventListener("error", onError);
     audioRef.current = a;
     return () => {
       a.pause();
       a.removeEventListener("loadedmetadata", onMeta);
       a.removeEventListener("timeupdate", onTime);
       a.removeEventListener("ended", onEnd);
+      a.removeEventListener("error", onError);
       audioRef.current = null;
     };
   }, [src]);
@@ -116,8 +128,16 @@ export function VoicePlayer({ src: rawSrc, mine = false }: { src: string; mine?:
     const a = audioRef.current;
     if (!a) return;
     if (a.paused) {
+      setBroken(false);
       a.playbackRate = rate;
-      void a.play().then(() => setPlaying(true)).catch(() => {});
+      void a
+        .play()
+        .then(() => setPlaying(true))
+        .catch((err: unknown) => {
+          console.warn("voice note play() rejected", err);
+          setPlaying(false);
+          setBroken(true);
+        });
     } else {
       a.pause();
       setPlaying(false);
@@ -157,8 +177,11 @@ export function VoicePlayer({ src: rawSrc, mine = false }: { src: string; mine?:
       <button
         type="button"
         onClick={toggle}
-        aria-label={playing ? "Pause" : "Play"}
-        className="flex h-11 w-11 flex-none items-center justify-center rounded-full bg-[var(--link)] text-white sm:h-9 sm:w-9"
+        aria-label={broken ? "This voice note would not play, tap to try again" : playing ? "Pause" : "Play"}
+        title={broken ? "This voice note would not play, tap to try again" : undefined}
+        className={`flex h-11 w-11 flex-none items-center justify-center rounded-full text-white sm:h-9 sm:w-9 ${
+          broken ? "bg-[var(--color-signal)]" : "bg-[var(--link)]"
+        }`}
       >
         {playing ? (
           <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="4" width="5" height="16" rx="1"/><rect x="14" y="4" width="5" height="16" rx="1"/></svg>
