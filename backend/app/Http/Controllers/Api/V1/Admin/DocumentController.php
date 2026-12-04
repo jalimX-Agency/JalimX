@@ -97,6 +97,78 @@ class DocumentController extends Controller
     }
 
     /**
+     * A quick invoice: billed to a name typed on the spot, no client record.
+     *
+     * Written and issued in one go, because the point is a PDF now. It takes
+     * the next number in the same sequence as every other invoice, so the
+     * numbering has no gap and no second series.
+     */
+    public function storeQuick(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'bill_to.name' => ['required', 'string', 'max:190'],
+            'bill_to.address' => ['nullable', 'string', 'max:500'],
+            'bill_to.ice' => ['nullable', 'string', 'max:40'],
+            'subject' => ['nullable', 'string', 'max:190'],
+            'issue_date' => ['nullable', 'date'],
+            'items' => ['required', 'array', 'min:1', 'max:60'],
+            'items.*.description' => ['required', 'string', 'max:500'],
+            'items.*.quantity' => ['required', 'numeric', 'gt:0', 'max:99999'],
+            'items.*.unit_price' => ['required', 'numeric', 'min:0', 'max:99999999.99'],
+        ], [], [
+            'bill_to.name' => 'name',
+            'items.*.description' => 'line',
+            'items.*.unit_price' => 'price',
+        ]);
+
+        $profile = BillingProfile::current();
+        $issued = isset($data['issue_date']) ? Carbon::parse($data['issue_date']) : now();
+
+        $document = DB::transaction(function () use ($data, $profile, $issued) {
+            $document = Document::create([
+                'client_id' => null,
+                'type' => 'invoice',
+                'status' => 'sent',
+                'issue_date' => $issued->toDateString(),
+                'due_date' => $issued->copy()->addDays(30)->toDateString(),
+                'currency' => 'MAD',
+                'tva_rate' => $profile['tva_rate'],
+                'subject' => $data['subject'] ?? null,
+                'terms' => $profile['payment_terms'] ?: null,
+            ]);
+
+            foreach (array_values($data['items']) as $position => $item) {
+                $document->items()->create([
+                    'position' => $position,
+                    'description' => $item['description'],
+                    'quantity' => $item['quantity'],
+                    'unit_price' => $item['unit_price'],
+                ]);
+            }
+
+            $billTo = $data['bill_to'];
+            $document->bill_to = [
+                'name' => trim($billTo['name']),
+                'contact_name' => null,
+                'address' => filled($billTo['address'] ?? null) ? trim($billTo['address']) : null,
+                'city' => null,
+                'country' => null,
+                'ice' => filled($billTo['ice'] ?? null) ? trim($billTo['ice']) : null,
+                'email' => null,
+            ];
+            $document->issued_by = $profile;
+            $document->save();
+            $document->assignNumber();
+
+            return $document;
+        });
+
+        return response()->json([
+            'data' => new DocumentResource($document->fresh()->load('items', 'payments')),
+        ], 201);
+    }
+
+    /**
      * The whole document, lines included: the editor holds one form, and
      * sending it a line at a time would let a half-saved invoice exist.
      */
@@ -205,6 +277,12 @@ class DocumentController extends Controller
 
         $client = $document->client;
 
+        if (! $client) {
+            throw ValidationException::withMessages([
+                'document' => 'A document with no client is issued when it is created.',
+            ]);
+        }
+
         if ($document->type === 'credit_note') {
             $this->refuseOverCredit($document);
         }
@@ -255,6 +333,13 @@ class DocumentController extends Controller
         }
 
         $document->load('client');
+
+        if (! $document->client) {
+            throw ValidationException::withMessages([
+                'document' => 'This invoice has no client to copy details from.',
+            ]);
+        }
+
         $document->bill_to = Document::billToFor($document->client);
         $document->save();
 
@@ -458,6 +543,8 @@ class DocumentController extends Controller
      */
     public function correct(Document $document): JsonResponse
     {
+        $this->refuseWithoutClient($document);
+
         [$note, $copy] = DB::transaction(function () use ($document) {
             $note = $this->makeCreditNote($document, null, 'Correction');
 
@@ -513,6 +600,7 @@ class DocumentController extends Controller
             ]);
         }
         $invoice->load('items', 'client');
+        $this->refuseWithoutClient($invoice);
 
         $note = $invoice->client->documents()->create([
             'type' => 'credit_note',
@@ -633,5 +721,15 @@ class DocumentController extends Controller
         throw ValidationException::withMessages([
             'status' => 'This has been issued. Cancel it and write a new one instead.',
         ]);
+    }
+
+    /** A quick invoice has nobody to write a correction to: cancel it instead. */
+    private function refuseWithoutClient(Document $document): void
+    {
+        if ($document->client_id === null) {
+            throw ValidationException::withMessages([
+                'document' => 'This invoice has no client. Cancel it and write a new one.',
+            ]);
+        }
     }
 }

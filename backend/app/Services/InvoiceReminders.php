@@ -34,6 +34,7 @@ class InvoiceReminders
         return Document::query()
             ->where('type', 'invoice')
             ->where('status', 'sent')
+            ->whereNotNull('client_id')
             ->whereNotNull('due_date')
             ->whereDate('due_date', '<=', $now->copy()->subDays($first)->toDateString())
             ->where('reminder_count', '<', $max)

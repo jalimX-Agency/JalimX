@@ -51,6 +51,12 @@ class InvoicingController extends Controller
     {
         $document->loadMissing('items', 'payments');
 
+        if ($document->client_id === null) {
+            throw ValidationException::withMessages([
+                'document' => 'A quick invoice has no client to remind.',
+            ]);
+        }
+
         if ($document->type !== 'invoice' || $document->status !== 'sent' || $document->balanceCentimes() <= 0) {
             throw ValidationException::withMessages([
                 'document' => 'Only an issued invoice that still has something to pay can be chased.',

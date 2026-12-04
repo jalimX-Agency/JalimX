@@ -51,7 +51,9 @@ class ReportController extends Controller
             ->whereIn('type', ['invoice', 'credit_note'])
             ->where('status', 'sent')
             ->whereBetween('issue_date', [$from->toDateString(), $to->toDateString()])
-            ->when($request->query('client_id'), fn ($q, $id) => $q->where('client_id', $id))
+            ->when($request->filled('client_id'), fn ($q) => (string) $request->query('client_id') === '0'
+                ? $q->whereNull('client_id')
+                : $q->where('client_id', (int) $request->query('client_id')))
             ->with('items', 'client:id,name');
     }
 
@@ -62,7 +64,9 @@ class ReportController extends Controller
             ->whereHas('document', fn ($q) => ClientScope::apply($q, $request->user())
                 ->where('type', 'invoice')
                 ->where('status', '!=', 'cancelled')
-                ->when($request->query('client_id'), fn ($q2, $id) => $q2->where('client_id', $id)))
+                ->when($request->filled('client_id'), fn ($q2) => (string) $request->query('client_id') === '0'
+                    ? $q2->whereNull('client_id')
+                    : $q2->where('client_id', (int) $request->query('client_id'))))
             ->with('document.items');
     }
 
@@ -251,7 +255,7 @@ class ReportController extends Controller
             ],
             'expenses' => $this->expenseBlock($from, $to),
             'by_month' => $flatten($months, fn ($m) => ['month' => $m])->sortBy('month')->values(),
-            'by_client' => $flatten($clients, fn ($id) => ['client_id' => (int) $id, 'client' => (string) ($names[$id] ?? '')])
+            'by_client' => $flatten($clients, fn ($id) => ['client_id' => (int) $id, 'client' => $id === '' ? '' : (string) ($names[$id] ?? '')])
                 ->sortBy('client')->values(),
         ]]);
     }
