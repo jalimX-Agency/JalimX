@@ -363,6 +363,7 @@ export default function InboxPage() {
                           onFollow={() => toggleFollow(c)}
                           onDone={() => toggleDone(c)}
                           onPin={() => togglePin(c)}
+                          onLater={() => toggleLater(c)}
                         />
                       ))}
                     </ul>
@@ -381,6 +382,7 @@ export default function InboxPage() {
                       onFollow={() => toggleFollow(c)}
                       onDone={() => toggleDone(c)}
                       onPin={() => togglePin(c)}
+                      onLater={() => toggleLater(c)}
                     />
                   ))}
                 </ul>
@@ -434,6 +436,119 @@ export default function InboxPage() {
   );
 }
 
+/* A conversation row's actions, tucked behind one quiet button. The menu
+   says each action in words and marks what is already on; it is positioned
+   fixed so the list's own scrolling box never clips it, and any scroll,
+   resize, Escape or click elsewhere closes it. */
+function RowMenu({
+  c,
+  onPin,
+  onFollow,
+  onLater,
+  onDone,
+}: {
+  c: InboxContact;
+  onPin?: () => void;
+  onFollow?: () => void;
+  onLater?: () => void;
+  onDone?: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState<{ top: number; right: number } | null>(null);
+  const wrapRef = useRef<HTMLSpanElement | null>(null);
+
+  const later = snoozed(c);
+  const items: { label: string; run: () => void; on: boolean }[] = [];
+  if (onPin) items.push({ label: c.pinned ? "Unpin" : "Pin to the top", run: onPin, on: c.pinned });
+  if (onFollow)
+    items.push({ label: c.follow_up ? "Clear follow up" : "Follow up", run: onFollow, on: !!c.follow_up });
+  if (onLater)
+    items.push({ label: later ? "Back in the list now" : "Later · back tomorrow 9:00", run: onLater, on: later });
+  if (onDone)
+    items.push({ label: c.resolved ? "Move back to the list" : "Done", run: onDone, on: !!c.resolved });
+
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: MouseEvent) => {
+      if (wrapRef.current && e.target instanceof Node && !wrapRef.current.contains(e.target)) setOpen(false);
+    };
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    const settle = () => setOpen(false);
+    document.addEventListener("mousedown", away);
+    document.addEventListener("keydown", key);
+    window.addEventListener("scroll", settle, true);
+    window.addEventListener("resize", settle);
+    return () => {
+      document.removeEventListener("mousedown", away);
+      document.removeEventListener("keydown", key);
+      window.removeEventListener("scroll", settle, true);
+      window.removeEventListener("resize", settle);
+    };
+  }, [open]);
+
+  const show = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (open) {
+      setOpen(false);
+      return;
+    }
+    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const height = items.length * 34 + 10;
+    const below = rect.bottom + 6 + height <= window.innerHeight;
+    setPos({
+      top: below ? rect.bottom + 6 : Math.max(8, rect.top - 6 - height),
+      right: Math.max(8, window.innerWidth - rect.right),
+    });
+    setOpen(true);
+  };
+
+  return (
+    <span ref={wrapRef} className="flex-none">
+      <button
+        type="button"
+        onClick={show}
+        title="More actions"
+        aria-label="More actions"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        className={`flex h-6 w-6 items-center justify-center rounded-[5px] border text-[0.8rem] leading-none transition-opacity ${
+          open
+            ? "border-[var(--fg)] text-[var(--fg)] opacity-100"
+            : "border-[var(--hairline)] bg-[var(--panel)] text-[var(--fg-faint)] opacity-0 hover:border-[var(--fg)] hover:text-[var(--fg)] group-hover:opacity-100 focus-within:opacity-100 max-lg:opacity-100"
+        }`}
+      >
+        ⋯
+      </button>
+      {open && pos && (
+        <span
+          role="menu"
+          className="fixed z-40 block min-w-44 overflow-hidden rounded-[6px] border border-[var(--hairline)] bg-[var(--panel)] shadow-[0_2px_10px_rgb(0_0_0/0.10)]"
+          style={{ top: pos.top, right: pos.right }}
+        >
+          {items.map((it) => (
+            <button
+              key={it.label}
+              type="button"
+              role="menuitem"
+              onClick={(e) => {
+                e.stopPropagation();
+                setOpen(false);
+                it.run();
+              }}
+              className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm hover:bg-[color-mix(in_oklab,var(--fg)_5%,transparent)]"
+            >
+              <span>{it.label}</span>
+              {it.on && <span className="text-[var(--link)]">✓</span>}
+            </button>
+          ))}
+        </span>
+      )}
+    </span>
+  );
+}
+
 function ConversationRow({
   c,
   active,
@@ -441,6 +556,7 @@ function ConversationRow({
   onFollow,
   onDone,
   onPin,
+  onLater,
   system,
 }: {
   c: InboxContact;
@@ -449,6 +565,7 @@ function ConversationRow({
   onFollow?: () => void;
   onDone?: () => void;
   onPin?: () => void;
+  onLater?: () => void;
   system?: boolean;
 }) {
   const open = !!c.reply_until && new Date(c.reply_until).getTime() > Date.now();
@@ -504,63 +621,8 @@ function ConversationRow({
               {c.last?.direction === "out" && "You: "}
               {c.last?.body || (c.last ? (TYPE_LABEL[c.last.type] ?? "") : "")}
             </span>
-            {(onFollow || onDone || onPin) && (
-              <span className="flex flex-none items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 max-lg:opacity-100">
-                {onPin && (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onPin();
-                    }}
-                    title={c.pinned ? "Unpin" : "Pin to the top"}
-                    aria-label={c.pinned ? "Unpin" : "Pin to the top"}
-                    className={`flex h-6 w-6 items-center justify-center rounded-[5px] border text-[0.6rem] ${
-                      c.pinned
-                        ? "border-[var(--link)] bg-[color-mix(in_oklab,var(--link)_10%,transparent)] text-[var(--link)]"
-                        : "border-[var(--hairline)] bg-[var(--panel)] text-[var(--fg-faint)] hover:border-[var(--fg)] hover:text-[var(--fg)]"
-                    }`}
-                  >
-                    📌
-                  </button>
-                )}
-                {onFollow && (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onFollow();
-                    }}
-                    title={c.follow_up ? "Clear follow up" : "Follow up"}
-                    aria-label={c.follow_up ? "Clear follow up" : "Follow up"}
-                    className={`flex h-6 w-6 items-center justify-center rounded-[5px] border text-[0.66rem] ${
-                      c.follow_up
-                        ? "border-[var(--color-signal)] bg-[var(--color-signal-wash)] text-[var(--color-signal-dim)]"
-                        : "border-[var(--hairline)] bg-[var(--panel)] text-[var(--fg-faint)] hover:border-[var(--fg)] hover:text-[var(--fg)]"
-                    }`}
-                  >
-                    ⚑
-                  </button>
-                )}
-                {onDone && (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onDone();
-                    }}
-                    title={c.resolved ? "Move back to the list" : "Done"}
-                    aria-label={c.resolved ? "Move back to the list" : "Done"}
-                    className={`flex h-6 w-6 items-center justify-center rounded-[5px] border text-[0.66rem] ${
-                      c.resolved
-                        ? "border-[var(--fg)] bg-[var(--fg)] text-[var(--ground)]"
-                        : "border-[var(--hairline)] bg-[var(--panel)] text-[var(--fg-faint)] hover:border-[var(--fg)] hover:text-[var(--fg)]"
-                    }`}
-                  >
-                    ✓
-                  </button>
-                )}
-              </span>
+            {(onFollow || onDone || onPin || onLater) && (
+              <RowMenu c={c} onPin={onPin} onFollow={onFollow} onLater={onLater} onDone={onDone} />
             )}
             {c.unread > 0 && (
               <span className="min-w-[1.1rem] shrink-0 rounded-full bg-[var(--link)] px-1.5 text-center font-mono text-[0.58rem] leading-[1.05rem] tabular-nums text-white">
