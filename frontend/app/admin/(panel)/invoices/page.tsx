@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { useAdminUser } from "@/app/admin/(panel)/layout";
@@ -8,6 +9,7 @@ import { useConfirm } from "@/components/admin/confirm";
 import { useToast } from "@/components/admin/toast";
 import { ClientPickerModal } from "@/components/admin/client-picker-modal";
 import { MoneyTabs } from "@/components/admin/money-tabs";
+import { MenuIcons, RowMenu, type RowMenuItem } from "@/components/admin/row-menu";
 import { QuickInvoiceModal } from "@/components/admin/quick-invoice-modal";
 import { PanelsSkeleton } from "@/components/admin/skeleton";
 import {
@@ -294,13 +296,14 @@ function dueNote(r: InvoiceRow): { text: string; late: boolean } | null {
 function Row({ r, mayManage, onChanged }: { r: InvoiceRow; mayManage: boolean; onChanged: () => void }) {
   const toast = useToast();
   const ask = useConfirm();
-  const [busy, setBusy] = useState(false);
+  const router = useRouter();
   const st = STATE[r.state];
   const noClient = !r.client_id;
   const who = noClient ? r.bill_to || "" : r.client || "";
   const due = dueNote(r);
   const issued = [r.subject, day(r.issue_date)].filter(Boolean).join(" · ");
-  const href = noClient ? admin.documentPdf(r.id) : `/admin/clients/${r.client_id}`;
+  const href0 = admin.documentPdf(r.id);
+  const href = noClient ? href0 : `/admin/clients/${r.client_id}`;
   const body = (
     <>
       <span className="min-w-0 flex-1">
@@ -324,16 +327,16 @@ function Row({ r, mayManage, onChanged }: { r: InvoiceRow; mayManage: boolean; o
         )}
       </span>
       <span className="shrink-0 text-right">
-        <span className="block font-display text-base font-bold tabular-nums">
+        <span className="block font-display text-[0.95rem] font-bold tabular-nums sm:text-base">
           {amount(r.total)} <small className="font-mono text-xs font-medium text-[var(--fg-faint)]">{r.currency}</small>
         </span>
         {Number(r.balance) > 0 && r.state !== "draft" && r.state !== "quote" && (
-          <span className="block font-mono text-xs tabular-nums text-[var(--fg-faint)]">{amount(r.balance)} left</span>
+          <span className="hidden font-mono text-xs tabular-nums text-[var(--fg-faint)] sm:block">{amount(r.balance)} left</span>
         )}
       </span>
     </>
   );
-  const linkCls = "flex min-h-16 min-w-0 flex-1 items-center justify-between gap-4 px-4 py-2.5 hover:bg-[var(--color-ink-wash)]";
+  const linkCls = "flex min-h-16 min-w-0 flex-1 items-center justify-between gap-3 px-3 py-2.5 sm:px-4 hover:bg-[var(--color-ink-wash)]";
 
   async function remind() {
     const ok = await ask({
@@ -342,50 +345,39 @@ function Row({ r, mayManage, onChanged }: { r: InvoiceRow; mayManage: boolean; o
       confirmLabel: "Send reminder",
     });
     if (!ok) return;
-    setBusy(true);
     try {
       await admin.remindDocument(r.id);
       toast.success("Reminder sent on WhatsApp.");
       onChanged();
     } catch (e) {
       toast.error(e, "Could not send the reminder.");
-    } finally {
-      setBusy(false);
     }
   }
 
-  // One next step per row, the one that fits its state.
-  const BTN = "inline-flex min-h-11 items-center justify-center rounded-[6px] border px-3.5 text-sm font-medium";
-  let next: React.ReactNode = null;
+  // The row's actions in one menu, the one that fits its state first.
+  const items: RowMenuItem[] = [];
+  const pdf: RowMenuItem = { label: "Open PDF", icon: MenuIcons.file, run: () => window.open(href0, "_blank", "noopener") };
+  const client: RowMenuItem = { label: "Open client", icon: MenuIcons.open, run: () => router.push(`/admin/clients/${r.client_id}`) };
+  const pay: RowMenuItem = { label: "Record payment", icon: MenuIcons.coins, run: () => router.push(`/admin/clients/${r.client_id}`) };
+  const nudge: RowMenuItem = { label: "Remind on WhatsApp", icon: MenuIcons.bell, run: remind, hot: r.state === "late" };
   if (noClient) {
-    if (r.state !== "cancelled")
-      next = (
-        <a href={href} target="_blank" rel="noreferrer" className={`${BTN} border-[var(--hairline)] bg-[var(--panel)]`}>
-          PDF
-        </a>
-      );
-  } else if (r.state === "late" && mayManage) {
-    next = (
-      <button type="button" onClick={remind} disabled={busy} className={`${BTN} border-[var(--color-signal)] bg-[var(--color-signal-wash)] text-[var(--color-signal-dim)] disabled:opacity-60`}>
-        {busy ? "…" : "Remind"}
-      </button>
-    );
-  } else if (r.state === "waiting" && mayManage) {
-    next = (
-      <Link href={href} className={`${BTN} border-[var(--hairline)] bg-[var(--panel)]`}>
-        Record payment
-      </Link>
-    );
+    if (r.state !== "cancelled") items.push(pdf);
+  } else if (r.state === "late") {
+    if (mayManage) items.push({ ...nudge }, pay);
+    items.push(client, pdf);
+  } else if (r.state === "waiting") {
+    if (mayManage) items.push(pay, { ...nudge, hot: false });
+    items.push(client, pdf);
   } else if (r.state === "draft") {
-    next = (
-      <Link href={href} className={`${BTN} border-[var(--hairline)] bg-[var(--panel)]`}>
-        Open
-      </Link>
-    );
+    items.push({ ...client, label: "Open draft" });
+  } else if (r.state === "paid" || r.state === "credit_note") {
+    items.push(pdf, client);
+  } else {
+    items.push(client, pdf);
   }
 
   return (
-    <li className="flex flex-col border-b border-[var(--hairline)] last:border-b-0 sm:flex-row sm:items-center">
+    <li className="flex items-center gap-1 border-b border-[var(--hairline)] pr-2 sm:pr-3 last:border-b-0">
       {noClient ? (
         <a href={href} target="_blank" rel="noreferrer" className={linkCls} aria-label={`Open PDF of ${r.number ?? "draft"}`}>
           {body}
@@ -395,7 +387,7 @@ function Row({ r, mayManage, onChanged }: { r: InvoiceRow; mayManage: boolean; o
           {body}
         </Link>
       )}
-      {next && <div className="px-4 pb-3 sm:w-40 sm:shrink-0 sm:px-0 sm:pr-4 sm:pb-0 [&>*]:w-full">{next}</div>}
+      {items.length > 0 && <RowMenu items={items} label={`Actions for ${r.number ?? "draft"}`} />}
     </li>
   );
 }

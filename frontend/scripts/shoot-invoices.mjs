@@ -11,6 +11,10 @@ async function run(name, vp, mobile) {
   await p.goto("http://localhost:3200/admin/invoices", { waitUntil: "networkidle" });
   await p.waitForTimeout(1500); await p.locator("button[aria-label=Dismiss]").click({timeout:3000}).catch(()=>{}); await p.waitForTimeout(300);
   await p.screenshot({ path: `/downloads/inv-${name}-list.png`, fullPage: !mobile }); if (mobile) { await p.evaluate(() => window.scrollTo(0, 700)); await p.waitForTimeout(300); await p.screenshot({ path: `/downloads/inv-${name}-rows.png` }); await p.evaluate(() => window.scrollTo(0, 0)); }
+  await p.locator("button[aria-label^='Actions for FAC-2026-0044']").first().scrollIntoViewIfNeeded();
+  await p.locator("button[aria-label^='Actions for FAC-2026-0041']").first().click(); await p.waitForTimeout(400);
+  await p.screenshot({ path: `/downloads/inv-${name}-menu.png` });
+  await p.keyboard.press("Escape"); await p.waitForTimeout(200);
   await p.locator("button[aria-pressed]", { hasText: /^Late/ }).first().click(); await p.waitForTimeout(700);
   await p.screenshot({ path: `/downloads/inv-${name}-latefilter.png` });
   await p.locator("button[aria-pressed]", { hasText: /^Late/ }).first().click(); await p.waitForTimeout(500);
