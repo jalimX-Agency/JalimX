@@ -1348,6 +1348,9 @@ function ThreadHeader({
   );
 }
 
+/** What a voice note still going out can do: try again, or be taken off the screen. Keyed by its temporary id. */
+const pendingActions = new Map<number, { retry: () => void; remove: () => void }>();
+
 function Ticks({ status }: { status: string }) {
   if (status === "failed") return <span className="text-[var(--color-signal)]">⚠</span>;
   if (status === "sending") return <span className="opacity-60">…</span>;
@@ -1368,7 +1371,7 @@ function Bubble({
   onView: (m: InboxMessage) => void;
 }) {
   const mine = m.direction === "out";
-  const url = m.media?.available ? admin.inboxMedia(m.id) : null;
+  const url = m.local?.url ?? (m.media?.available ? admin.inboxMedia(m.id) : null);
 
   // An internal note is ours, but it never left the building: signal orange,
   // and it says so, so nobody mistakes it for a sent message.
@@ -1418,7 +1421,21 @@ function Bubble({
               <Formatted text={m.body} />
             </p>
           )}
-          {m.error && <p className="mt-1 text-xs text-[var(--color-signal)]">{m.error}</p>}
+          {m.local && m.status === "sending" && (
+            <p className="mt-1 text-xs text-[var(--fg-faint)]">Sending in the background. You can keep working.</p>
+          )}
+          {m.local && m.status === "failed" && (
+            <p className="mt-1 flex flex-wrap items-center gap-x-4 text-xs text-[var(--color-signal)]">
+              <span>{m.error ?? "It was not sent."}</span>
+              <button type="button" onClick={() => pendingActions.get(m.id)?.retry()} className="inline-flex min-h-11 items-center font-mono sm:min-h-6 uppercase tracking-[0.1em] text-[var(--link)] hover:underline">
+                Retry
+              </button>
+              <button type="button" onClick={() => pendingActions.get(m.id)?.remove()} className="inline-flex min-h-11 items-center font-mono sm:min-h-6 uppercase tracking-[0.1em] text-[var(--fg-faint)] hover:text-[var(--color-signal)]">
+                Remove
+              </button>
+            </p>
+          )}
+          {!m.local && m.error && <p className="mt-1 text-xs text-[var(--color-signal)]">{m.error}</p>}
           <p
             className={`mt-1 flex items-center gap-1.5 text-[0.62rem] tabular-nums text-[var(--fg-faint)] ${
               mine ? "justify-end" : "justify-start"
@@ -1608,6 +1625,8 @@ function Composer({
   const recorder = useRef<MediaRecorder | null>(null);
   const chunks = useRef<Blob[]>([]);
   const cancelled = useRef(false);
+  const live = useRef(contact.id);
+  live.current = contact.id;
   const [now, setNow] = useState(() => Date.now());
 
   // The countdown moves on its own.
@@ -1672,8 +1691,8 @@ function Composer({
     recorder.current?.stop();
   }
 
-  /** The words as a bubble, marked as still going. Only for plain text: files and voice wait for the server. */
-  const pending = (body: string, type: "text" | "note"): InboxMessage => ({
+  /** The words as a bubble, marked as still going. Plain files still wait for the server; a voice note goes out in the background (sendVoice). */
+  const pending = (body: string, type: "text" | "note" | "audio"): InboxMessage => ({
     id: -Date.now(),
     wamid: null,
     direction: "out",
@@ -1684,13 +1703,60 @@ function Composer({
     status: "sending",
     error: null,
     context_wamid: null,
-    source: type === "text" ? "reply" : null,
+    source: type === "note" ? null : "reply",
     document_id: null,
     sent_at: new Date().toISOString(),
   });
 
+  /**
+   * A voice note goes on screen at once, playable from the recording itself,
+   * and the upload, the conversion and the send finish behind it. The box is
+   * free again. If it fails, the note stays with Retry and Remove.
+   */
+  function sendVoice(f: File, url: string) {
+    const contactId = contact.id;
+    const temp: InboxMessage = {
+      ...pending("", "audio"),
+      media: { available: true, mime: f.type, name: f.name, size: f.size },
+      local: { url },
+    };
+    const here = () => live.current === contactId;
+    const run = async () => {
+      if (here()) onPending({ ...temp, status: "sending", error: null });
+      try {
+        const sent = await admin.inboxReply(contactId, "", f);
+        pendingActions.delete(temp.id);
+        URL.revokeObjectURL(url);
+        if (here()) {
+          onDiscard(temp.id);
+          onSent(sent);
+        }
+      } catch (e) {
+        const why = e instanceof Error && e.message && !/fetch|network/i.test(e.message) ? e.message : "It was not sent. Check the connection.";
+        if (here()) onPending({ ...temp, status: "failed", error: why });
+        else toast.error(e, "A voice note was not sent.");
+      }
+    };
+    pendingActions.set(temp.id, {
+      retry: () => void run(),
+      remove: () => {
+        pendingActions.delete(temp.id);
+        URL.revokeObjectURL(url);
+        onDiscard(temp.id);
+      },
+    });
+    // The recording moves into the thread; the box lets go of it without freeing its URL.
+    setFile(null);
+    setVoiceUrl(null);
+    void run();
+  }
+
   async function send() {
     if (busy || (!text.trim() && !file)) return;
+    if (file && isVoice && voiceUrl) {
+      sendVoice(file, voiceUrl);
+      return;
+    }
     const words = isVoice ? "" : text.trim();
     // Plain text shows at once and the box is free again; the send finishes behind it.
     const quickPath = !file && !!words;

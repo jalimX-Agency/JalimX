@@ -1,0 +1,20 @@
+import { chromium } from "playwright";
+const b = await chromium.launch({ executablePath: "/usr/bin/google-chrome", args: ["--no-sandbox"] });
+const p = await b.newPage({ viewport: { width: 390, height: 844 } });
+p.on("console", (m) => { if (m.type() === "error") console.log("PAGE ERR:", m.text().slice(0, 300)); });
+p.on("pageerror", (e) => console.log("PAGEEXCEPTION:", String(e).slice(0, 300)));
+await p.goto("http://localhost:3200/admin/login", { waitUntil: "networkidle" });
+await p.fill('input[type="email"]', "jalimxagency@gmail.com");
+await p.fill('input[type="password"]', "demo-password");
+await p.click('button[type="submit"]');
+await p.waitForURL("**/admin**", { timeout: 15000 });
+await p.goto("http://localhost:3200/admin/inbox", { waitUntil: "networkidle" });
+await p.waitForTimeout(2500);
+await p.getByText("Atlas Trek Co.").first().click();
+await p.waitForTimeout(2500);
+const hdr = await p.evaluate(() => {
+  const h = document.querySelector("header");
+  return h ? h.outerHTML.slice(0, 400) : "NO HEADER";
+});
+console.log(hdr);
+await b.close();
