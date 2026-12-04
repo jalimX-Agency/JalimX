@@ -646,6 +646,8 @@ export type InboxMessage = {
   source: string | null;
   document_id: number | null;
   sent_at: string;
+  /** Only on a note still being sent from this browser: the recording itself, so it plays before the server has it. */
+  local?: { url: string };
 };
 
 /** A saved answer, inserted in the composer by typing /shortcut. */

@@ -1,0 +1,21 @@
+import { chromium } from "playwright";
+const b = await chromium.launch({ executablePath: "/usr/bin/google-chrome", args: ["--no-sandbox"] });
+const p = await b.newPage({ viewport: { width: 1440, height: 950 } });
+p.on("console", (m) => { if (m.type() === "error") console.log("PAGE ERR:", m.text().slice(0, 200)); });
+await p.goto("http://localhost:3200/admin/login", { waitUntil: "networkidle" });
+await p.fill('input[type="email"]', "jalimxagency@gmail.com");
+await p.fill('input[type="password"]', "demo-password");
+await p.click('button[type="submit"]');
+await p.waitForURL("**/admin**", { timeout: 15000 });
+await p.goto("http://localhost:3200/admin/inbox", { waitUntil: "networkidle" });
+await p.waitForTimeout(2500);
+const trigger = p.getByRole("button", { name: "More actions", exact: true }).nth(1);
+await trigger.focus();
+await p.keyboard.press("Enter");
+await p.waitForTimeout(500);
+const info = await p.evaluate(() => {
+  const el = document.activeElement;
+  return { tag: el?.tagName, role: el?.getAttribute("role"), text: el?.textContent?.slice(0, 40), menuCount: document.querySelectorAll('[role="menuitem"]').length };
+});
+console.log(JSON.stringify(info));
+await b.close();

@@ -1,0 +1,18 @@
+import { chromium } from "playwright";
+const b = await chromium.launch({ executablePath: "/usr/bin/google-chrome", args: ["--no-sandbox"] });
+const p = await b.newPage({ viewport: { width: 1440, height: 950 } });
+await p.goto("http://localhost:3200/admin/login", { waitUntil: "networkidle" });
+await p.fill('input[type="email"]', "jalimxagency@gmail.com");
+await p.fill('input[type="password"]', "demo-password");
+await p.click('button[type="submit"]');
+await p.waitForURL("**/admin**", { timeout: 15000 });
+await p.goto("http://localhost:3200/admin/inbox", { waitUntil: "networkidle" });
+await p.waitForTimeout(2500);
+const row = p.getByRole("button", { name: /Atlas Trek Co\./ }).first();
+await row.focus();
+await p.keyboard.press("Enter");
+await p.waitForTimeout(1200);
+const opened = await p.evaluate(() => !!document.querySelector("textarea[aria-label=\"Reply\"]"));
+console.log("row Enter opens conversation:", opened);
+await b.close();
+process.exit(opened ? 0 : 1);
