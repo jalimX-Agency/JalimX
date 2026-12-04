@@ -334,3 +334,14 @@
 @media (prefers-reduced-motion: reduce) {
   .admin-toast { animation: none; }
 }
+
+/* Perceived-performance rule: a skeleton that shows for under ~300 ms is a
+   flash, not help. Hold it back that long; fast answers never show it. */
+@keyframes admin-skel-late {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.admin-skel-late {
+  opacity: 0;
+  animation: admin-skel-late 120ms linear 300ms forwards;
+}

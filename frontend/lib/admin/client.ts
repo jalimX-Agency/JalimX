@@ -965,11 +965,73 @@ async function parse<T>(res: Response): Promise<T> {
   return body as T;
 }
 
+/*
+ * What the last answers were, kept in memory for this tab only.
+ *
+ * Every call crosses an ocean, so a page that remembers what it showed last
+ * time can paint at once and refresh quietly behind it. Anything written
+ * clears the lot, and so does signing out: a remembered answer is never
+ * older than the last change made from here, and never outlives the session.
+ */
+const memo = new Map<string, { at: number; value: unknown }>();
+const MEMO_MAX_AGE = 5 * 60_000;
+
+/** The last answer under this key, or null when there is none worth showing. */
+export function peek<T>(key: string): T | null {
+  const hit = memo.get(key);
+  return hit && Date.now() - hit.at < MEMO_MAX_AGE ? (hit.value as T) : null;
+}
+
+/* The same question already on its way is not asked twice: a page opened
+ * while its prefetch is still travelling joins it. */
+const inflight = new Map<string, Promise<unknown>>();
+
+function remember<T>(key: string, load: () => Promise<T>): Promise<T> {
+  const pending = inflight.get(key);
+  if (pending) return pending as Promise<T>;
+  const run = load().then(
+    (value) => {
+      if (inflight.get(key) === run) {
+        inflight.delete(key);
+        memo.set(key, { at: Date.now(), value });
+      }
+      return value;
+    },
+    (error) => {
+      if (inflight.get(key) === run) inflight.delete(key);
+      throw error;
+    },
+  );
+  inflight.set(key, run);
+  return run;
+}
+
+/** Asks again for a page's data a moment before the person opens it. */
+const asked = new Map<string, number>();
+export function prefetch(href: string): void {
+  const run: Record<string, () => Promise<unknown>> = {
+    "/admin": () => admin.overview(),
+    "/admin/tasks": () => admin.tasks(),
+    "/admin/inbox": () => admin.inbox(),
+    "/admin/clients": () => admin.clients(),
+  };
+  const load = run[href];
+  if (!load) return;
+  // Not again within 20 seconds, whatever the pointer does.
+  if (Date.now() - (asked.get(href) ?? 0) < 20_000) return;
+  asked.set(href, Date.now());
+  load().catch(() => {});
+}
+
 export async function request<T>(
   path: string,
   init: RequestInit = {},
 ): Promise<T> {
   const write = init.method && init.method !== "GET";
+  if (write) {
+    memo.clear();
+    inflight.clear();
+  }
   if (write && !xsrf()) await csrf();
 
   const res = await fetch(`${API}${path}`, {
@@ -996,15 +1058,17 @@ export const admin = {
    * into empty ones here so the page simply leaves them out.
    */
   overview: () =>
-    request<{ data: Overview }>("/api/v1/admin/overview").then(({ data: o }) => ({
-      ...o,
-      money: o.money ?? [],
-      unbilled: o.unbilled ?? [],
-      overdue: o.overdue ?? [],
-      drafts: o.drafts ?? [],
-      tasks: o.tasks ?? [],
-      leads: o.leads ?? { unread: 0, recent: [] },
-    })),
+    remember("overview", () =>
+      request<{ data: Overview }>("/api/v1/admin/overview").then(({ data: o }) => ({
+        ...o,
+        money: o.money ?? [],
+        unbilled: o.unbilled ?? [],
+        overdue: o.overdue ?? [],
+        drafts: o.drafts ?? [],
+        tasks: o.tasks ?? [],
+        leads: o.leads ?? { unread: 0, recent: [] },
+      })),
+    ),
 
   /**
    * remember: Laravel's "remember me" cookie, which signs the person back in
@@ -1092,8 +1156,10 @@ export const admin = {
     ),
 
   clients: (q?: string) =>
-    request<{ data: Client[] }>(`/api/v1/admin/clients${q ? `?q=${encodeURIComponent(q)}` : ""}`).then(
-      (r) => r.data,
+    remember(`clients:${q ?? ""}`, () =>
+      request<{ data: Client[] }>(`/api/v1/admin/clients${q ? `?q=${encodeURIComponent(q)}` : ""}`).then(
+        (r) => r.data,
+      ),
     ),
 
   client: (id: number | string) =>
@@ -1195,7 +1261,7 @@ export const admin = {
     request(`/api/v1/admin/credentials/${id}`, { method: "DELETE" }),
 
   tasks: () =>
-    request<{ data: Task[]; links: TaskLinks }>("/api/v1/admin/tasks"),
+    remember("tasks", () => request<{ data: Task[]; links: TaskLinks }>("/api/v1/admin/tasks")),
 
   /** With an engagement id it goes under that work; otherwise as sent. */
   createTask: (engagementId: number | null, input: TaskInput & { title: string }) =>
@@ -1304,7 +1370,7 @@ export const admin = {
     ).then((r) => r.data),
 
   inbox: () =>
-    request<{ data: InboxContact[]; unread: number }>("/api/v1/admin/inbox"),
+    remember("inbox", () => request<{ data: InboxContact[]; unread: number }>("/api/v1/admin/inbox")),
 
   /** Whether anything happened in the inbox; answered from cache, asked often. */
   inboxPulse: () =>

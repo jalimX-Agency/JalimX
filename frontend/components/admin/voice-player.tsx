@@ -28,6 +28,10 @@ function fallbackPeaks(seed: string): number[] {
 
 export function VoicePlayer({ src: rawSrc, mine = false }: { src: string; mine?: boolean }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const host = useRef<HTMLDivElement>(null);
+  // A note is fetched and decoded for its wave only once it is on screen:
+  // a long conversation holds many, and each one is a trip to the server.
+  const [seen, setSeen] = useState(() => typeof IntersectionObserver === "undefined");
   const [peaks, setPeaks] = useState<number[] | null>(null);
   const [duration, setDuration] = useState(0);
   const [current, setCurrent] = useState(0);
@@ -48,10 +52,26 @@ export function VoicePlayer({ src: rawSrc, mine = false }: { src: string; mine?:
     return rawSrc + (rawSrc.includes("?") ? "&" : "?") + "format=aac";
   }, [rawSrc]);
 
+  useEffect(() => {
+    const el = host.current;
+    if (!el || seen) return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setSeen(true);
+          io.disconnect();
+        }
+      },
+      { rootMargin: "200px" },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [seen]);
+
   // One hidden audio element does the playing; everything visible is ours.
   useEffect(() => {
     const a = new Audio();
-    a.preload = "metadata";
+    a.preload = seen ? "metadata" : "none";
     a.src = src;
     // Only a first hint: the decoded wave carries the real length, and a
     // late metadata event must not overwrite it with an estimate.
@@ -82,10 +102,11 @@ export function VoicePlayer({ src: rawSrc, mine = false }: { src: string; mine?:
       a.removeEventListener("error", onError);
       audioRef.current = null;
     };
-  }, [src]);
+  }, [src, seen]);
 
   // The real waveform, decoded in the background.
   useEffect(() => {
+    if (!seen) return;
     let live = true;
     (async () => {
       try {
@@ -122,7 +143,7 @@ export function VoicePlayer({ src: rawSrc, mine = false }: { src: string; mine?:
     return () => {
       live = false;
     };
-  }, [src]);
+  }, [src, seen]);
 
   function toggle() {
     const a = audioRef.current;
@@ -170,6 +191,7 @@ export function VoicePlayer({ src: rawSrc, mine = false }: { src: string; mine?:
   // speaker is also the speed toggle, so nothing on the pill is dead.
   return (
     <div
+      ref={host}
       className={`flex w-72 max-w-full items-center gap-2.5 rounded-full py-2 pl-2 pr-3.5 shadow-[0_2px_8px_rgb(0_0_0/0.10)] ${
         mine ? "bg-[color-mix(in_oklab,var(--link)_8%,var(--ground))]" : "bg-[var(--ground)]"
       }`}

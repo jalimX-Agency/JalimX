@@ -21,6 +21,7 @@ import { useAdminUser } from "@/app/admin/(panel)/layout";
 import {
   admin,
   isSignedOut,
+  peek,
   type InvoicingSettings,
   type MoneyKind,
   type Overview,
@@ -46,7 +47,7 @@ export default function OverviewPage() {
   const user = useAdminUser();
   const toast = useToast();
   const ask = useConfirm();
-  const [data, setData] = useState<Overview | null>(null);
+  const [data, setData] = useState<Overview | null>(() => peek<Overview>("overview"));
   const [error, setError] = useState<string | null>(null);
   const [scheduler, setScheduler] = useState<SchedulerStatus | null>(null);
   const [automation, setAutomation] = useState<InvoicingSettings | null>(null);

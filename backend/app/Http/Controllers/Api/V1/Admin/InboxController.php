@@ -403,7 +403,8 @@ class InboxController extends Controller
         $code = 1;
         @exec('ffmpeg -y -loglevel error -i '.escapeshellarg($in).' -vn -map_metadata -1 -fflags +bitexact -ac 1 -ar 16000 -c:a libopus -b:a 24k -vbr on -frame_duration 20 -application voip -avoid_negative_ts make_zero -f ogg '.escapeshellarg($out).' 2>&1', $log, $code);
         $ok = $code === 0 && is_file($out) && filesize($out) > 0;
-        $converted = $ok ? (string) file_get_contents($out) : null;
+        // Same sound, packed the way WhatsApp's own notes are, so 1.5x and 2x playback stays smooth.
+        $converted = $ok ? \App\Support\OpusRepack::toCode3((string) file_get_contents($out)) : null;
         @unlink($in);
         @unlink($out);
 

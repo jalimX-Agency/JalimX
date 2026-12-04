@@ -21,7 +21,7 @@ export function Block({ className = "" }: { className?: string }) {
 /** Heading, sentence, and whatever the page puts under them. */
 export function PageSkeleton({ children }: { children?: React.ReactNode }) {
   return (
-    <div aria-hidden="true" className="max-w-5xl">
+    <div aria-hidden="true" className="admin-skel-late max-w-5xl">
       <Block className="h-2.5 w-16" />
       <Block className="mt-4 h-8 w-52" />
       <Block className="mt-4 h-3.5 w-full max-w-[42ch]" />
