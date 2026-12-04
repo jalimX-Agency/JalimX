@@ -158,7 +158,7 @@ export function VoicePlayer({ src: rawSrc, mine = false }: { src: string; mine?:
         type="button"
         onClick={toggle}
         aria-label={playing ? "Pause" : "Play"}
-        className="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-[var(--link)] text-white"
+        className="flex h-11 w-11 flex-none items-center justify-center rounded-full bg-[var(--link)] text-white sm:h-9 sm:w-9"
       >
         {playing ? (
           <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="4" width="5" height="16" rx="1"/><rect x="14" y="4" width="5" height="16" rx="1"/></svg>
@@ -196,7 +196,7 @@ export function VoicePlayer({ src: rawSrc, mine = false }: { src: string; mine?:
         onClick={cycleRate}
         aria-label={`Playback speed ${rate}x, tap to change`}
         title={`Speed ${rate}×, tap to change`}
-        className={`flex h-6 w-6 flex-none items-center justify-center rounded-full hover:bg-[var(--color-ink-wash)] ${
+        className={`relative flex h-6 w-6 flex-none items-center justify-center rounded-full before:absolute before:-inset-2.5 before:content-[""] hover:bg-[var(--color-ink-wash)] ${
           rate === 1 ? "text-[var(--fg-dim)]" : "text-[var(--link)]"
         }`}
       >
