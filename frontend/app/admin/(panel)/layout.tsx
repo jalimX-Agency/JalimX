@@ -48,7 +48,7 @@ const NAV: { group: string; items: { href: string; label: string; permission?: s
       { href: "/admin/inbox", label: "Inbox", permission: "inbox.view" },
       { href: "/admin/leads", label: "Leads", permission: "leads.view" },
       { href: "/admin/clients", label: "Clients", permission: "clients.view" },
-      { href: "/admin/reports", label: "Reports", permission: "money.view" },
+      { href: "/admin/invoices", label: "Money", permission: "money.view" },
     ],
   },
   {
@@ -158,7 +158,9 @@ export default function PanelLayout({ children }: { children: React.ReactNode })
                       ? pathname === "/admin"
                       : item.href.startsWith("/admin/settings")
                         ? pathname.startsWith("/admin/settings")
-                        : pathname.startsWith(item.href);
+                        : item.href === "/admin/invoices"
+                          ? pathname.startsWith("/admin/invoices") || pathname.startsWith("/admin/reports")
+                          : pathname.startsWith(item.href);
                   return (
                     <Link
                       key={item.href}

@@ -28,6 +28,9 @@ class PaymentWhatsAppController extends Controller
 
         $document = $payment->document()->with('client', 'items', 'payments')->firstOrFail();
         $client = $document->client;
+        if (! $client) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['payment' => 'This invoice has no client to send to.']);
+        }
         $to = ClientMessenger::number($data['to'] ?? null, $client->phone);
 
         $currency = (string) $document->currency;

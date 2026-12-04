@@ -71,7 +71,7 @@ export function ReportLinesModal({
             {rows.map((r) => (
               <li key={r.id} className="border-b border-[var(--hairline)] last:border-b-0">
                 <Link
-                  href={`/admin/clients/${r.client_id}`}
+                  href={r.client_id ? `/admin/clients/${r.client_id}` : "/admin/invoices"}
                   className="flex min-h-14 items-center justify-between gap-4 py-2 hover:bg-[var(--color-ink-wash)]"
                 >
                   <span className="min-w-0">
@@ -84,7 +84,7 @@ export function ReportLinesModal({
                       )}
                     </span>
                     <span className="block truncate text-xs text-[var(--fg-faint)]">
-                      {day(r.issue_date)} · {r.client}
+                      {day(r.issue_date)} · {r.client || "No client"}
                     </span>
                   </span>
                   <span className="shrink-0 text-right">

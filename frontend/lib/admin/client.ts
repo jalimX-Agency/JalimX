@@ -503,12 +503,57 @@ export type ReportLine = {
   id: number;
   number: string | null;
   type: string;
-  client_id: number;
+  client_id: number | null;
   client: string;
   issue_date: string | null;
   currency: string;
   total: string;
   balance: string;
+};
+
+export type InvoiceState = "late" | "waiting" | "paid" | "draft" | "quote" | "credit_note" | "cancelled";
+export type InvoiceFilter = "all" | "late" | "waiting" | "paid" | "draft" | "quotes" | "credit_notes";
+
+/** One line of the Invoices page: a quote, invoice or credit note, with or without a client. */
+export type InvoiceRow = {
+  id: number;
+  number: string | null;
+  type: "quote" | "invoice" | "credit_note";
+  status: string;
+  state: InvoiceState;
+  client_id: number | null;
+  client: string | null;
+  /** The typed name on an invoice that has no client. */
+  bill_to: string | null;
+  subject: string | null;
+  issue_date: string | null;
+  due_date: string | null;
+  days_late: number;
+  currency: string;
+  total: string;
+  balance: string;
+};
+
+export type InvoiceList = {
+  data: InvoiceRow[];
+  meta: { total: number; counts: Record<InvoiceFilter, number> };
+  summary: {
+    currency: string;
+    owed: string;
+    owed_count: number;
+    late: string;
+    late_count: number;
+    paid_month: string;
+    paid_month_count: number;
+    drafts: string;
+    draft_count: number;
+  };
+};
+
+export type QuickInvoiceInput = {
+  bill_to: { name: string; address: string | null; ice: string | null };
+  subject: string | null;
+  items: { description: string; quantity: number; unit_price: number }[];
 };
 
 /** What the draft editor sends back. */
@@ -1666,8 +1711,20 @@ export const admin = {
     request<{ data: ReportLine[] }>(
       `/api/v1/admin/reports/documents?from=${from}&to=${to}${
         filter.month ? `&month=${filter.month}` : ""
-      }${filter.clientId ? `&client_id=${filter.clientId}` : ""}`,
+      }${filter.clientId !== undefined && filter.clientId !== null ? `&client_id=${filter.clientId}` : ""}`,
     ).then((r) => r.data),
+
+  invoices: (f: { status: InvoiceFilter; q: string; clientId: string; from: string; to: string }) =>
+    request<InvoiceList>(
+      `/api/v1/admin/documents?status=${f.status}${f.q ? `&q=${encodeURIComponent(f.q)}` : ""}${
+        f.clientId ? `&client_id=${f.clientId}` : ""
+      }${f.from ? `&from=${f.from}` : ""}${f.to ? `&to=${f.to}` : ""}`,
+    ),
+  createQuickInvoice: (input: QuickInvoiceInput) =>
+    request<{ data: BillingDocument }>("/api/v1/admin/documents", {
+      method: "POST",
+      body: JSON.stringify(input),
+    }).then((r) => r.data),
 
   expenses: (from: string, to: string, category: string) =>
     request<{ data: Expense[]; meta: { total: number } }>(

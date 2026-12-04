@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { useAdminUser } from "@/app/admin/(panel)/layout";
 import { useConfirm } from "@/components/admin/confirm";
@@ -53,6 +53,21 @@ export default function ClientPage() {
   const [loginSignal, setLoginSignal] = useState(0);
   const [docSignal, setDocSignal] = useState<{ type: DocumentType; n: number }>({ type: "invoice", n: 0 });
   const [reminding, setReminding] = useState(false);
+
+  /* The Money page's "+ Invoice" arrives here with ?new=invoice: open the new invoice at once. */
+  const deepLinked = useRef(false);
+  useEffect(() => {
+    if (!client || deepLinked.current) return;
+    deepLinked.current = true;
+    if (new URLSearchParams(window.location.search).get("new") === "invoice") {
+      window.history.replaceState(null, "", window.location.pathname);
+      const t = setTimeout(() => {
+        setTab("Money");
+        setDocSignal((s) => ({ type: "invoice", n: s.n + 1 }));
+      }, 0);
+      return () => clearTimeout(t);
+    }
+  }, [client]);
   const ask = useConfirm();
   const toast = useToast();
 

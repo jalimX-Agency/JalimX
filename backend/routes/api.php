@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\V1\Admin\DocumentController;
 use App\Http\Controllers\Api\V1\Admin\DocumentWhatsAppController;
 use App\Http\Controllers\Api\V1\Admin\EngagementController as AdminEngagementController;
 use App\Http\Controllers\Api\V1\Admin\InboxController;
+use App\Http\Controllers\Api\V1\Admin\InvoiceListController;
 use App\Http\Controllers\Api\V1\Admin\InvoicingController;
 use App\Http\Controllers\Api\V1\Admin\LeadController as AdminLeadController;
 use App\Http\Controllers\Api\V1\Admin\LeadReplyController;
@@ -345,6 +346,11 @@ Route::prefix('v1')->group(function () {
              * their own id. Issued ones are not editable and not deletable -
              * only paid, accepted, declined or cancelled.
              */
+            Route::get('/documents', [InvoiceListController::class, 'index'])
+                ->middleware('can:money.view');
+            // Billed to a typed name, no client record: written and issued at once.
+            Route::post('/documents', [DocumentController::class, 'storeQuick'])
+                ->middleware('can:money.manage');
             Route::post('/clients/{client}/documents', [DocumentController::class, 'store'])
                 ->middleware('can:money.manage');
             Route::put('/documents/{document}', [DocumentController::class, 'update'])

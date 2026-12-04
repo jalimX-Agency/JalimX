@@ -35,6 +35,9 @@ class DocumentWhatsAppController extends Controller
         }
 
         $client = $document->client;
+        if (! $client) {
+            throw ValidationException::withMessages(['document' => 'A quick invoice has no client to send to. Open the PDF and send it yourself.']);
+        }
         $to = ClientMessenger::number($data['to'] ?? null, $client->phone);
 
         $due = $document->balanceCentimes();

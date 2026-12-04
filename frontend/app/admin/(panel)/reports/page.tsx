@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 import { useAdminUser } from "@/app/admin/(panel)/layout";
+import { MoneyTabs } from "@/components/admin/money-tabs";
 import { ExpenseModal } from "@/components/admin/expense-modal";
 import { ReportLinesModal, type LinesTarget } from "@/components/admin/report-lines-modal";
 import { PanelsSkeleton } from "@/components/admin/skeleton";
@@ -161,6 +162,7 @@ export default function ReportsPage() {
 
   return (
     <div className={loading && report ? "pb-24 sm:pb-8" : "pb-24 sm:pb-8"}>
+      <MoneyTabs />
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-semibold tracking-tight">Reports</h1>
@@ -379,10 +381,10 @@ export default function ReportsPage() {
                   {report.by_client.map((row) => (
                     <Line
                       key={`${row.client_id}-${row.currency}`}
-                      title={row.client}
+                      title={row.client || "No client"}
                       billed={`${cents(row.billed)} ${row.currency}`}
                       collected={`${cents(row.collected)} ${row.currency}`}
-                      onOpen={() => setLines({ title: row.client, clientId: row.client_id })}
+                      onOpen={() => setLines({ title: row.client || "No client", clientId: row.client_id })}
                     />
                   ))}
                 </ul>

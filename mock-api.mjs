@@ -18,6 +18,15 @@ const demoExpenses = [
   { id: 4, title: "Freelance editor", spent_on: "2026-11-28", amount: "3200.00", tva_rate: "0", tva: "0.00", net: "3200.00", tva_deductible: true, category: "contractors", category_label: "Contractors", note: null, repeats: false },
 ];
 
+const demoInvoices = [
+  { id: 1, number: "FAC-2026-0041", type: "invoice", status: "sent", state: "late", client_id: 1, client: "Client A (demo)", bill_to: null, subject: "Monthly retainer", issue_date: "2026-10-20", due_date: "2026-11-19", days_late: 15, currency: "MAD", total: "12000.00", balance: "4000.00" },
+  { id: 2, number: "FAC-2026-0042", type: "invoice", status: "sent", state: "paid", client_id: 2, client: "Client B (demo)", bill_to: null, subject: "Brand shoot", issue_date: "2026-12-01", due_date: "2026-12-31", days_late: 0, currency: "MAD", total: "10400.00", balance: "0.00" },
+  { id: 4, number: "FAC-2026-0044", type: "invoice", status: "sent", state: "waiting", client_id: 3, client: "Client C (demo)", bill_to: null, subject: "Website phase 2", issue_date: "2026-12-02", due_date: "2026-12-30", days_late: 0, currency: "MAD", total: "8000.00", balance: "8000.00" },
+  { id: 5, number: "FAC-2026-0045", type: "invoice", status: "sent", state: "waiting", client_id: null, client: null, bill_to: "Walk-in customer (demo)", subject: "One-off design", issue_date: "2026-12-03", due_date: "2026-12-30", days_late: 0, currency: "MAD", total: "1500.00", balance: "1500.00" },
+  { id: 6, number: null, type: "invoice", status: "draft", state: "draft", client_id: 1, client: "Client A (demo)", bill_to: null, subject: "Extra reels", issue_date: null, due_date: null, days_late: 0, currency: "MAD", total: "3000.00", balance: "3000.00" },
+  { id: 3, number: "AV-2026-0003", type: "credit_note", status: "sent", state: "credit_note", client_id: 3, client: "Client C (demo)", bill_to: null, subject: null, issue_date: "2026-12-06", due_date: null, days_late: 0, currency: "MAD", total: "-1000.00", balance: "0.00" },
+];
+
 const user = {
   id: 1,
   name: "Mohamed Jalim",
@@ -741,6 +750,38 @@ http.createServer(async (req, res) => {
       { id: 2, number: "FAC-2026-0042", type: "invoice", client_id: 2, client: "Client B (demo)", issue_date: "2026-12-04", currency: "MAD", total: "10400.00", balance: "0.00" },
       { id: 3, number: "AV-2026-0003", type: "credit_note", client_id: 3, client: "Client C (demo)", issue_date: "2026-12-06", currency: "MAD", total: "-1000.00", balance: "0.00" },
     ] });
+  }
+  // Invoices page, demo rows only.
+  if (path === "/api/v1/admin/documents" && req.method === "GET") {
+    const st = url.searchParams.get("status") || "all";
+    const cid = url.searchParams.get("client_id");
+    const q = (url.searchParams.get("q") || "").toLowerCase();
+    const all = demoInvoices;
+    const pick = (r) =>
+      (st === "all" || r.state === st || (st === "quotes" && r.state === "quote") || (st === "credit_notes" && r.state === "credit_note")) &&
+      (cid === null || cid === "" || String(r.client_id ?? 0) === cid) &&
+      (!q || `${r.number} ${r.client} ${r.bill_to} ${r.subject}`.toLowerCase().includes(q));
+    const n = (f) => all.filter(f).length;
+    const sum = (f) => all.filter(f).reduce((a, r) => a + Number(r.balance), 0).toFixed(2);
+    return json(res, 200, {
+      data: all.filter(pick),
+      meta: { total: all.filter(pick).length, counts: { all: all.length, late: n((r) => r.state === "late"), waiting: n((r) => r.state === "waiting"), paid: n((r) => r.state === "paid"), draft: n((r) => r.state === "draft"), quotes: n((r) => r.state === "quote"), credit_notes: n((r) => r.state === "credit_note") } },
+      summary: { currency: "MAD", owed: sum((r) => r.state === "late" || r.state === "waiting"), owed_count: n((r) => r.state === "late" || r.state === "waiting"), late: sum((r) => r.state === "late"), late_count: n((r) => r.state === "late"), paid_month: "10400.00", paid_month_count: 1, drafts: "3000.00", draft_count: 1 },
+    });
+  }
+  if (path === "/api/v1/admin/documents" && req.method === "POST") {
+    let body = "";
+    for await (const chunk of req) body += chunk;
+    const input = JSON.parse(body || "{}");
+    const errors = {};
+    if (!input.bill_to?.name) errors["bill_to.name"] = ["Write who the invoice is for."];
+    if (!input.items?.length) errors.items = ["Add at least one line."];
+    if (Object.keys(errors).length) return json(res, 422, { message: "Invalid", errors });
+    const total = input.items.reduce((a, i) => a + i.quantity * i.unit_price, 0);
+    const id = 100 + demoInvoices.length;
+    const number = `FAC-2026-${String(50 + demoInvoices.length).padStart(4, "0")}`;
+    demoInvoices.unshift({ id, number, type: "invoice", status: "sent", state: "waiting", client_id: null, client: null, bill_to: input.bill_to.name, subject: input.subject, issue_date: today0(), due_date: today0(), days_late: 0, currency: "MAD", total: total.toFixed(2), balance: total.toFixed(2) });
+    return json(res, 201, { data: { id, number, totals: { total: total.toFixed(2) } } });
   }
   if (path === "/api/v1/admin/expenses" && req.method === "GET") {
     const cat = url.searchParams.get("category");
