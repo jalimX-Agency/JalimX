@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 
 import { JxMark } from "@/components/brand/logo";
 import { ConfirmProvider } from "@/components/admin/confirm";
@@ -63,6 +63,18 @@ export default function PanelLayout({ children }: { children: React.ReactNode })
   const [user, setUser] = useState<User | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [unread, setUnread] = useState(0);
+  // On a phone the menu scrolls sideways; a fade on the right edge says there is more, and goes at the end.
+  const navRef = useRef<HTMLElement>(null);
+  const [moreRight, setMoreRight] = useState(false);
+  const measureMore = (el: HTMLElement) => setMoreRight(el.scrollWidth - el.clientWidth - el.scrollLeft > 4);
+  useEffect(() => {
+    const el = navRef.current;
+    if (!el) return;
+    measureMore(el);
+    const ro = new ResizeObserver(() => measureMore(el));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [user]);
 
 
   useEffect(() => {
@@ -114,7 +126,13 @@ export default function PanelLayout({ children }: { children: React.ReactNode })
           {/* Group headings only exist from md up: the phone bar is one
               scrolling row, where a label per group costs more room than the
               grouping is worth. */}
-          <nav className="flex min-w-0 gap-px overflow-x-auto py-2 md:flex-col md:gap-0 md:overflow-visible md:p-3">
+          <nav
+            ref={navRef}
+            onScroll={(e) => measureMore(e.currentTarget)}
+            className={`flex min-w-0 gap-px overflow-x-auto py-2 md:flex-col md:gap-0 md:overflow-visible md:p-3 ${
+              moreRight ? "max-md:[mask-image:linear-gradient(to_right,#000_calc(100%-36px),transparent)]" : ""
+            }`}
+          >
             {NAV.map((section) => {
               // Settings opens the first settings page this person may use.
               const firstSettings = allowedSettings(user?.permissions)[0]?.items[0]?.href;
