@@ -313,6 +313,8 @@ export type BillingDocument = {
   credit_for_id?: number | null;
   /** Written by the monthly generator, not by a person. */
   auto_generated?: boolean;
+  created_by?: number | null;
+  created_by_name?: string | null;
   reminders_sent?: number;
   last_reminded_at?: string | null;
   currency: string;
@@ -1600,6 +1602,8 @@ export const admin = {
       preset?: "deposit" | "balance" | "full" | "month";
       /** Which month a retainer's invoice covers. */
       period?: string;
+      /** Sent again after the duplicate warning was accepted. */
+      confirm_duplicate?: boolean;
     },
   ) =>
     request<{ data: BillingDocument }>(`/api/v1/admin/clients/${clientId}/documents`, {

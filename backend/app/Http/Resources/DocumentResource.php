@@ -29,6 +29,8 @@ class DocumentResource extends JsonResource
             'engagement_id' => $this->engagement_id,
             'credit_for_id' => $this->credit_for_id,
             'auto_generated' => (bool) $this->auto_generated,
+            'created_by' => $this->created_by,
+            'created_by_name' => $this->whenLoaded('creator', fn () => $this->creator?->name),
             'credit_for_number' => $this->whenLoaded('creditFor', fn () => $this->creditFor?->number),
             'type' => (string) $this->type,
             'status' => (string) $this->status,

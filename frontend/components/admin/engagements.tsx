@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Attachments } from "@/components/admin/attachments";
 import { Modal } from "@/components/admin/modal";
 import { useConfirm } from "@/components/admin/confirm";
+import { createDocumentGuarded } from "@/components/admin/guarded-create";
 import { Field } from "@/components/admin/fields";
 import { Tasks, sortTasks } from "@/components/admin/tasks";
 import { useToast } from "@/components/admin/toast";
@@ -409,11 +410,12 @@ function WorkModal({
   async function newInvoice() {
     setBusy(true);
     try {
-      await admin.createDocument(client.id, {
+      const made = await createDocumentGuarded(ask, client.id, {
         type: "invoice",
         engagement_id: engagement.id,
         preset: engagement.billing === "monthly" ? "month" : "full",
       });
+      if (!made) return;
       toast.success("Draft invoice made - finish and issue it from the Money tab.");
     } catch (e) {
       toast.error(e, "Could not start the invoice.");

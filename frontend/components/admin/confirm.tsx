@@ -27,7 +27,7 @@ export type ConfirmOptions = {
   tone?: "danger" | "default";
 };
 
-type Ask = (options: ConfirmOptions) => Promise<boolean>;
+export type Ask = (options: ConfirmOptions) => Promise<boolean>;
 
 const ConfirmContext = createContext<Ask | null>(null);
 

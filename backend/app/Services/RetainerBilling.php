@@ -109,14 +109,69 @@ class RetainerBilling
      */
     public static function billedKeys(?Collection $engagementIds = null): Collection
     {
+        $invoices = Document::query()
+            ->where('type', 'invoice')
+            ->where('status', '!=', 'cancelled')
+            ->whereNotNull('engagement_id')
+            ->when($engagementIds, fn ($q) => $q->whereIn('engagement_id', $engagementIds))
+            ->get(['engagement_id', 'period', 'issue_date', 'due_date']);
+
+        $engagements = Engagement::query()
+            ->whereIn('id', $invoices->pluck('engagement_id')->unique())
+            ->get()
+            ->keyBy('id');
+
+        $keys = [];
+
+        foreach ($invoices as $invoice) {
+            if ($invoice->period) {
+                $keys[$invoice->engagement_id.'|'.$invoice->period->toDateString()] = true;
+            }
+
+            // Invoices written before the month key changed carry the old
+            // key. They are still the same cycle: same dates.
+            $engagement = $engagements->get($invoice->engagement_id);
+            if ($engagement && $invoice->issue_date) {
+                $base = $invoice->issue_date->copy()->startOfMonth();
+
+                foreach ([-1, 0, 1, 2] as $shift) {
+                    $month = $base->copy()->addMonthsNoOverflow($shift);
+                    if (self::sameCycle($engagement, $month, $invoice)) {
+                        $keys[$invoice->engagement_id.'|'.$month->toDateString()] = true;
+                    }
+                }
+            }
+        }
+
+        return collect($keys);
+    }
+
+    /** True when the invoice carries the dates of this month's cycle. */
+    public static function sameCycle(Engagement $retainer, Carbon $month, Document $invoice): bool
+    {
+        $cycle = $retainer->billingCycle($month->copy()->startOfMonth());
+
+        return $invoice->issue_date
+            && $invoice->due_date
+            && $invoice->issue_date->toDateString() === $cycle['start']->toDateString()
+            && $invoice->due_date->toDateString() === $cycle['due']->toDateString();
+    }
+
+    /**
+     * The live invoice already covering this month of a retainer, if any:
+     * same month key, or same dates.
+     */
+    public static function existingFor(Engagement $retainer, Carbon $month): ?Document
+    {
+        $month = $month->copy()->startOfMonth();
+
         return Document::query()
             ->where('type', 'invoice')
-            ->whereNotNull('period')
             ->where('status', '!=', 'cancelled')
-            ->when($engagementIds, fn ($q) => $q->whereIn('engagement_id', $engagementIds))
-            ->get(['engagement_id', 'period'])
-            ->map(fn (Document $d) => $d->engagement_id.'|'.$d->period->toDateString())
-            ->flip();
+            ->where('engagement_id', $retainer->id)
+            ->get()
+            ->first(fn (Document $d) => ($d->period && $d->period->isSameDay($month))
+                || self::sameCycle($retainer, $month, $d));
     }
 
     /**
@@ -136,6 +191,7 @@ class RetainerBilling
                 'engagement_id' => $retainer->id,
                 'status' => 'draft',
                 'auto_generated' => $auto,
+                'created_by' => $auto ? null : auth()->id(),
                 'period' => $month->toDateString(),
                 'issue_date' => $cycle['start']->toDateString(),
                 'due_date' => $cycle['due']->toDateString(),

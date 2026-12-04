@@ -44,6 +44,8 @@ class DocumentController extends Controller
             'preset' => ['nullable', Rule::in(['deposit', 'balance', 'full', 'month'])],
             // Which month a retainer invoice covers, as any date inside it.
             'period' => ['nullable', 'date'],
+            // Sent again after the person saw the duplicate warning.
+            'confirm_duplicate' => ['nullable', 'boolean'],
         ]);
 
         $profile = BillingProfile::current();
@@ -64,13 +66,28 @@ class DocumentController extends Controller
         $cycle = ($data['preset'] ?? null) === 'month' && $engagement && $period
             ? $engagement->billingCycle($period)
             : null;
+
+        // One invoice per cycle. A second one is a decision, not an accident.
+        if ($cycle && $data['type'] === 'invoice' && ! ($data['confirm_duplicate'] ?? false)) {
+            $existing = RetainerBilling::existingFor($engagement, $period);
+
+            if ($existing) {
+                return response()->json([
+                    'message' => 'An invoice for these dates already exists.',
+                    'code' => 'duplicate_cycle',
+                    'existing' => ['id' => $existing->id, 'number' => $existing->number, 'status' => $existing->status],
+                ], 422);
+            }
+        }
+
         $issueDate = $cycle ? $cycle['start'] : now();
         $dueDate = $cycle ? $cycle['due'] : now()->addDays(30);
 
-        $document = DB::transaction(function () use ($client, $data, $engagement, $profile, $period, $cycle, $issueDate, $dueDate) {
+        $document = DB::transaction(function () use ($request, $client, $data, $engagement, $profile, $period, $cycle, $issueDate, $dueDate) {
             $document = $client->documents()->create([
                 'type' => $data['type'],
                 'engagement_id' => $engagement?->id,
+                'created_by' => $request->user()?->id,
                 'status' => 'draft',
                 'period' => $period?->toDateString(),
                 'issue_date' => $issueDate->toDateString(),
@@ -92,7 +109,7 @@ class DocumentController extends Controller
         });
 
         return response()->json([
-            'data' => new DocumentResource($document->load('items', 'payments')),
+            'data' => new DocumentResource($document->load('items', 'payments', 'creator')),
         ], 201);
     }
 
@@ -124,9 +141,10 @@ class DocumentController extends Controller
         $profile = BillingProfile::current();
         $issued = isset($data['issue_date']) ? Carbon::parse($data['issue_date']) : now();
 
-        $document = DB::transaction(function () use ($data, $profile, $issued) {
+        $document = DB::transaction(function () use ($request, $data, $profile, $issued) {
             $document = Document::create([
                 'client_id' => null,
+                'created_by' => $request->user()?->id,
                 'type' => 'invoice',
                 'status' => 'sent',
                 'issue_date' => $issued->toDateString(),

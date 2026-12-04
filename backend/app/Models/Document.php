@@ -28,7 +28,7 @@ class Document extends Model
     public const DISCOUNT_TYPES = ['percent', 'amount'];
 
     protected $fillable = [
-        'client_id', 'engagement_id', 'credit_for_id', 'auto_generated', 'type', 'status',
+        'client_id', 'engagement_id', 'credit_for_id', 'auto_generated', 'created_by', 'type', 'status',
         'issue_date', 'due_date', 'period', 'currency', 'tva_rate',
         'discount_type', 'discount_value', 'discount_label',
         'subject', 'notes', 'terms',
@@ -52,6 +52,11 @@ class Document extends Model
     public function client(): BelongsTo
     {
         return $this->belongsTo(Client::class);
+    }
+
+    public function creator(): BelongsTo
+    {
+        return $this->belongsTo(\App\Models\User::class, 'created_by');
     }
 
     public function engagement(): BelongsTo

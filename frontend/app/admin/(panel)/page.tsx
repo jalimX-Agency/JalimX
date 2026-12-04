@@ -16,6 +16,7 @@ import { ActionButton, Card, Tag } from "@/components/admin/surface";
 import { STATUS_LABEL } from "@/components/admin/lead-status";
 import { PageSkeleton, RowsSkeleton } from "@/components/admin/skeleton";
 import { useConfirm } from "@/components/admin/confirm";
+import { createDocumentGuarded } from "@/components/admin/guarded-create";
 import { useToast } from "@/components/admin/toast";
 import { useAdminUser } from "@/app/admin/(panel)/layout";
 import {
@@ -141,12 +142,13 @@ export default function OverviewPage() {
     )
       return;
     await run(`issue-${row.engagement_id}-${row.period}`, async () => {
-      const doc = await admin.createDocument(row.client_id, {
+      const doc = await createDocumentGuarded(ask, row.client_id, {
         type: "invoice",
         engagement_id: row.engagement_id,
         preset: "month",
         period: row.period,
       });
+      if (!doc) return "Nothing was made.";
       const issued = await admin.issueDocument(doc.id);
       return `Invoice ${issued.number ?? ""} issued for ${row.client}.`;
     });

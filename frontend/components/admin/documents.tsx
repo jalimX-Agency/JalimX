@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { useConfirm } from "@/components/admin/confirm";
+import { createDocumentGuarded } from "@/components/admin/guarded-create";
 import { Field } from "@/components/admin/fields";
 import { Modal } from "@/components/admin/modal";
 import { AmendForm, CreditNoteForm, RevisionHistory } from "@/components/admin/issued-tools";
@@ -187,12 +188,13 @@ export function Documents({
   ) {
     setBusy(true);
     try {
-      const doc = await admin.createDocument(client.id, {
+      const doc = await createDocumentGuarded(ask, client.id, {
         type,
         engagement_id: engagementId,
         preset,
         period,
       });
+      if (!doc) return;
       setRows((r) => [doc, ...r]);
       setStarting(null);
       setOpen(doc.id);

@@ -719,4 +719,60 @@ class InvoicingTest extends TestCase
         // Ending does not lose the months it ran: they are still owed.
         $this->assertContains('2026-12-01', collect(RetainerBilling::months($gone->fresh(), now(), 24))->map(fn ($m) => $m->toDateString())->all());
     }
+
+    /** A day-1 retainer whose November invoice carries the pre-change month key. */
+    private function oldKeyedInvoice(): array
+    {
+        $r = $this->retainer(['starts_on' => '2026-11-01']);
+        $cycle = $r->billingCycle(Carbon::parse('2026-12-01'));
+        $old = $this->invoice(3000, [
+            'engagement_id' => $r->id,
+            'period' => '2026-11-01',
+            'issue_date' => $cycle['start']->toDateString(),
+            'due_date' => $cycle['due']->toDateString(),
+        ]);
+
+        return [$r, $old];
+    }
+
+    public function test_an_invoice_with_the_old_month_key_still_counts_as_billing_its_cycle(): void
+    {
+        [$r] = $this->oldKeyedInvoice();
+
+        $rows = collect($this->getJson('/api/v1/admin/overview')->json('data.unbilled'));
+        $this->assertFalse($rows->contains('period', '2026-12-01'));
+        $this->assertTrue(RetainerBilling::billedKeys()->has($r->id.'|2026-12-01'));
+    }
+
+    public function test_billing_a_cycle_that_already_has_an_invoice_asks_first_and_can_be_confirmed(): void
+    {
+        [$r, $old] = $this->oldKeyedInvoice();
+        $body = ['type' => 'invoice', 'engagement_id' => $r->id, 'preset' => 'month', 'period' => '2026-12-01'];
+
+        $this->postJson("/api/v1/admin/clients/{$this->client->id}/documents", $body)
+            ->assertStatus(422)
+            ->assertJsonPath('code', 'duplicate_cycle')
+            ->assertJsonPath('existing.id', $old->id);
+
+        $res = $this->postJson("/api/v1/admin/clients/{$this->client->id}/documents", $body + ['confirm_duplicate' => true])
+            ->assertCreated();
+        $this->assertNotNull($res->json('data.created_by'));
+    }
+
+    public function test_a_cancelled_invoice_does_not_block_billing_its_cycle(): void
+    {
+        [$r, $old] = $this->oldKeyedInvoice();
+        $this->postJson("/api/v1/admin/documents/{$old->id}/status", ['status' => 'cancelled'])->assertOk();
+
+        $this->postJson("/api/v1/admin/clients/{$this->client->id}/documents", [
+            'type' => 'invoice', 'engagement_id' => $r->id, 'preset' => 'month', 'period' => '2026-12-01',
+        ])->assertCreated();
+    }
+
+    public function test_the_person_who_writes_a_document_is_recorded(): void
+    {
+        $res = $this->postJson("/api/v1/admin/clients/{$this->client->id}/documents", ['type' => 'quote'])->assertCreated();
+        $this->assertSame(auth()->id() ?? \App\Models\User::first()->id, $res->json('data.created_by'));
+        $this->assertNotNull($res->json('data.created_by_name'));
+    }
 }
