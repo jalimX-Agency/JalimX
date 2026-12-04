@@ -10,7 +10,7 @@ import { ToastProvider } from "@/components/admin/toast";
 import { InboxNotice, InboxPulseProvider, useInboxPulseSource } from "@/components/admin/inbox-pulse";
 import { Block } from "@/components/admin/skeleton";
 import { AiAssist } from "@/components/admin/ai-assist";
-import { admin, ApiError, can, type User } from "@/lib/admin/client";
+import { admin, ApiError, can, prefetch, type User } from "@/lib/admin/client";
 import { allowedSettings } from "@/lib/admin/settings-sections";
 
 /**
@@ -145,6 +145,11 @@ export default function PanelLayout({ children }: { children: React.ReactNode })
                     <Link
                       key={item.href}
                       href={item.href}
+                      // The page's data is asked for as the pointer arrives or a
+                      // finger lands, so it is often there by the time of the click.
+                      onPointerEnter={() => prefetch(item.href)}
+                      onTouchStart={() => prefetch(item.href)}
+                      onFocus={() => prefetch(item.href)}
                       className={`shrink-0 px-3 py-2 text-sm transition-colors ${
                         active
                           ? "bg-[color-mix(in_oklab,var(--link)_9%,transparent)] text-[var(--fg)]"

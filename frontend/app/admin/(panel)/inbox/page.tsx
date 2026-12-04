@@ -12,6 +12,7 @@ import { VoicePlayer } from "@/components/admin/voice-player";
 import {
   admin,
   isSignedOut,
+  peek,
   type Client,
   type InboxContact,
   type InboxHit,
@@ -145,7 +146,8 @@ const size = (bytes: number | null) =>
 type Filter = "all" | "unread" | "follow" | "clients" | "unlinked" | "later" | "done";
 
 export default function InboxPage() {
-  const [contacts, setContacts] = useState<InboxContact[] | null>(null);
+  const toast = useToast();
+  const [contacts, setContacts] = useState<InboxContact[] | null>(() => peek<{ data: InboxContact[] }>("inbox")?.data ?? null);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
   const [q, setQ] = useState("");
@@ -233,11 +235,37 @@ export default function InboxPage() {
   const updated = (c: InboxContact) =>
     setContacts((list) => list?.map((x) => (x.id === c.id ? c : x)) ?? list);
 
-  const toggleFollow = async (c: InboxContact) => updated(await admin.inboxFollowUp(c.id, !c.follow_up));
-  const toggleDone = async (c: InboxContact) => updated(await admin.inboxDone(c.id, !c.resolved));
-  const togglePin = async (c: InboxContact) => updated(await admin.inboxPin(c.id, !c.pinned));
-  const toggleLater = async (c: InboxContact) =>
-    updated(await admin.inboxLater(c.id, snoozed(c) ? null : tomorrowNine()));
+  /*
+   * A state change shows at once and is saved behind it. If the server
+   * refuses, the row goes back to how it was and a notice says so.
+   */
+  const change = async (
+    c: InboxContact,
+    patch: Partial<InboxContact>,
+    save: () => Promise<InboxContact>,
+  ): Promise<InboxContact | null> => {
+    setContacts((list) => list?.map((x) => (x.id === c.id ? { ...x, ...patch } : x)) ?? list);
+    try {
+      const saved = await save();
+      updated(saved);
+      return saved;
+    } catch (e) {
+      setContacts((list) => list?.map((x) => (x.id === c.id ? c : x)) ?? list);
+      toast.error(e, "That did not go through. Nothing was changed.");
+      return null;
+    }
+  };
+  const nowIso = () => new Date().toISOString();
+  const toggleFollow = (c: InboxContact) =>
+    change(c, { follow_up: c.follow_up ? null : nowIso() }, () => admin.inboxFollowUp(c.id, !c.follow_up));
+  const toggleDone = (c: InboxContact) =>
+    change(c, { resolved: c.resolved ? null : nowIso() }, () => admin.inboxDone(c.id, !c.resolved));
+  const togglePin = (c: InboxContact) =>
+    change(c, { pinned: !c.pinned }, () => admin.inboxPin(c.id, !c.pinned));
+  const toggleLater = (c: InboxContact) => {
+    const until = snoozed(c) ? null : tomorrowNine();
+    return change(c, { later_until: until }, () => admin.inboxLater(c.id, until));
+  };
 
   if (error && !contacts) {
     return (
@@ -864,9 +892,9 @@ function Thread({
   onBack: () => void;
   onOpened: (c: InboxContact) => void;
   onChanged: () => void;
-  onFollow: (c: InboxContact) => Promise<void>;
-  onDone: (c: InboxContact) => Promise<void>;
-  onLater: (c: InboxContact) => Promise<void>;
+  onFollow: (c: InboxContact) => Promise<InboxContact | null>;
+  onDone: (c: InboxContact) => Promise<InboxContact | null>;
+  onLater: (c: InboxContact) => Promise<InboxContact | null>;
 }) {
   const toast = useToast();
   const [viewing, setViewing] = useState<InboxMessage | null>(null);
@@ -911,8 +939,18 @@ function Thread({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [contactId, version]);
 
-  /** A header action moved the state; the header shows it at once. */
-  const refresh = () => admin.inboxThread(contactId).then((r) => setContact(r.contact));
+  /** A message just typed is on screen before the server has it. */
+  const discard = useCallback((id: number) => {
+    setMessages((list) => list?.filter((m) => m.id !== id) ?? list);
+  }, []);
+
+  /**
+   * A header action moved the state: the header shows it at once (the list
+   * above already did) and takes the server's version when it answers.
+   */
+  const refresh = (saved: InboxContact | null) => {
+    if (saved) setContact(saved);
+  };
 
   // Follow new messages down, unless the person has scrolled up to read.
   const focused = useRef(false);
@@ -985,9 +1023,9 @@ function Thread({
         <ThreadHeader
           contact={contact}
           onBack={onBack}
-          onFollow={() => onFollow(contact).then(refresh)}
-          onDone={() => onDone(contact).then(refresh)}
-          onLater={() => onLater(contact).then(refresh)}
+          onFollow={() => void onFollow(contact).then(refresh)}
+          onDone={() => void onDone(contact).then(refresh)}
+          onLater={() => void onLater(contact).then(refresh)}
           onLinked={(c) => {
             setContact(c);
             onChanged();
@@ -1047,6 +1085,11 @@ function Thread({
           contact={contact}
           quick={quick}
           onQuickChanged={onQuickChanged}
+          onPending={(m) => {
+            stick.current = true;
+            merge([m]);
+          }}
+          onDiscard={discard}
           onSent={(sent) => {
             stick.current = true;
             merge(sent);
@@ -1307,6 +1350,7 @@ function ThreadHeader({
 
 function Ticks({ status }: { status: string }) {
   if (status === "failed") return <span className="text-[var(--color-signal)]">⚠</span>;
+  if (status === "sending") return <span className="opacity-60">…</span>;
   if (status === "read") return <span className="text-[var(--link)]">✓✓</span>;
   if (status === "delivered") return <span>✓✓</span>;
   return <span>✓</span>;
@@ -1541,11 +1585,15 @@ function Composer({
   contact,
   quick,
   onQuickChanged,
+  onPending,
+  onDiscard,
   onSent,
 }: {
   contact: InboxContact;
   quick: QuickReply[];
   onQuickChanged: () => void;
+  onPending: (m: InboxMessage) => void;
+  onDiscard: (id: number) => void;
   onSent: (sent: InboxMessage[]) => void;
 }) {
   const [mode, setMode] = useState<"reply" | "note">("reply");
@@ -1624,33 +1672,69 @@ function Composer({
     recorder.current?.stop();
   }
 
+  /** The words as a bubble, marked as still going. Only for plain text: files and voice wait for the server. */
+  const pending = (body: string, type: "text" | "note"): InboxMessage => ({
+    id: -Date.now(),
+    wamid: null,
+    direction: "out",
+    type,
+    body,
+    media: null,
+    extra: null,
+    status: "sending",
+    error: null,
+    context_wamid: null,
+    source: type === "text" ? "reply" : null,
+    document_id: null,
+    sent_at: new Date().toISOString(),
+  });
+
   async function send() {
     if (busy || (!text.trim() && !file)) return;
-    setBusy(true);
-    try {
-      const sent = await admin.inboxReply(contact.id, isVoice ? "" : text.trim(), file);
+    const words = isVoice ? "" : text.trim();
+    // Plain text shows at once and the box is free again; the send finishes behind it.
+    const quickPath = !file && !!words;
+    const temp = quickPath ? pending(words, "text") : null;
+    if (temp) {
+      onPending(temp);
       setText("");
-      attach(null);
+    } else {
+      setBusy(true);
+    }
+    try {
+      const sent = await admin.inboxReply(contact.id, words, file);
+      if (temp) onDiscard(temp.id);
+      else {
+        setText("");
+        attach(null);
+      }
       onSent(sent);
     } catch (e) {
-      // What was typed stays in the box, to send again.
+      // What was typed goes back in the box, to send again.
+      if (temp) {
+        onDiscard(temp.id);
+        setText(words);
+      }
       toast.error(e, "It was not sent.");
     } finally {
-      setBusy(false);
+      if (!temp) setBusy(false);
     }
   }
 
   async function addNote() {
     if (busy || !text.trim()) return;
-    setBusy(true);
+    const words = text.trim();
+    const temp = pending(words, "note");
+    onPending(temp);
+    setText("");
     try {
-      const sent = await admin.inboxNote(contact.id, text.trim());
-      setText("");
+      const sent = await admin.inboxNote(contact.id, words);
+      onDiscard(temp.id);
       onSent(sent);
     } catch (e) {
+      onDiscard(temp.id);
+      setText(words);
       toast.error(e, "The note was not saved.");
-    } finally {
-      setBusy(false);
     }
   }
 

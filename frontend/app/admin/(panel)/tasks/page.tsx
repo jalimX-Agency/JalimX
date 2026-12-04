@@ -21,6 +21,7 @@ import {
 import {
   admin,
   isSignedOut,
+  peek,
   TASK_STATUSES,
   type Task,
   type TaskLinks,
@@ -61,8 +62,8 @@ function bucket(task: Task): GroupKey {
 }
 
 export default function TasksPage() {
-  const [tasks, setTasks] = useState<Task[] | null>(null);
-  const [links, setLinks] = useState<TaskLinks>([]);
+  const [tasks, setTasks] = useState<Task[] | null>(() => peek<{ data: Task[] }>("tasks")?.data ?? null);
+  const [links, setLinks] = useState<TaskLinks>(() => peek<{ links: TaskLinks }>("tasks")?.links ?? []);
   const [error, setError] = useState<string | null>(null);
   /** A save that failed after the page loaded; the page itself stays. */
   const [view, setView] = useState<View>("list");

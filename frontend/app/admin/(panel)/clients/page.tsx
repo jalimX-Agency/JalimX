@@ -7,7 +7,7 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { NewClientModal } from "@/components/admin/new-client";
 import { RowsSkeleton } from "@/components/admin/skeleton";
 import { Tag } from "@/components/admin/surface";
-import { admin, isSignedOut, type Client } from "@/lib/admin/client";
+import { admin, isSignedOut, peek, type Client } from "@/lib/admin/client";
 
 export default function ClientsPage() {
   // useSearchParams needs a boundary for the static build of /admin.
@@ -22,7 +22,7 @@ function Clients() {
   const router = useRouter();
   const q = useSearchParams().get("q") ?? "";
 
-  const [clients, setClients] = useState<Client[] | null>(null);
+  const [clients, setClients] = useState<Client[] | null>(() => peek<Client[]>(`clients:${q ?? ""}`));
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState(q);
   const [missingIce, setMissingIce] = useState(false);
