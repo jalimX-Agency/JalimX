@@ -11,12 +11,19 @@ const demoVoice = readFileSync(new URL("./mock-voice.ogg", import.meta.url));
 const demoAvatars = new Map();
 const today0 = () => new Date().toISOString().slice(0, 10);
 
+const demoExpenses = [
+  { id: 1, title: "Hosting plan", spent_on: "2026-12-03", amount: "1100.00", tva_rate: "0", tva: "0.00", net: "1100.00", tva_deductible: true, category: "software", category_label: "Software & subscriptions", note: null, repeats: true },
+  { id: 2, title: "Ad campaign, week 48", spent_on: "2026-12-02", amount: "2400.00", tva_rate: "0", tva: "0.00", net: "2400.00", tva_deductible: true, category: "advertising", category_label: "Advertising", note: null, repeats: false },
+  { id: 3, title: "Office rent", spent_on: "2026-12-01", amount: "1500.00", tva_rate: "0", tva: "0.00", net: "1500.00", tva_deductible: true, category: "rent_office", category_label: "Rent & office", note: null, repeats: true },
+  { id: 4, title: "Freelance editor", spent_on: "2026-11-28", amount: "3200.00", tva_rate: "0", tva: "0.00", net: "3200.00", tva_deductible: true, category: "contractors", category_label: "Contractors", note: null, repeats: false },
+];
+
 const user = {
   id: 1,
   name: "Mohamed Jalim",
   email: "jalimxagency@gmail.com",
   roles: ["owner"],
-  permissions: ["money.view", "logins.view", "logins.manage", "logins.reveal", "leads.view", "inbox.view", "inbox.reply", "clients.view", "clients.manage", "tasks.view", "tasks.manage", "ai.use"],
+  permissions: ["money.view", "money.manage", "logins.view", "logins.manage", "logins.reveal", "leads.view", "inbox.view", "inbox.reply", "clients.view", "clients.manage", "tasks.view", "tasks.manage", "ai.use"],
 };
 
 const overview = {
@@ -695,6 +702,65 @@ http.createServer(async (req, res) => {
       pay.whatsapp_sent_at = new Date().toISOString();
     }
     return json(res, 200, { data: { sent_to: "+212600000000", document: doc ?? null } });
+  }
+  // Reports and expenses, all demo figures (MAD).
+  if (path === "/api/v1/admin/reports/revenue") {
+    const from = url.searchParams.get("from") ?? "2026-01-01";
+    const to = url.searchParams.get("to") ?? "2026-12-31";
+    const mockMonths = ["2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12"].filter((m) => m >= from.slice(0, 7) && m <= to.slice(0, 7));
+    const billedBy = { "2026-06": 11000, "2026-07": 16000, "2026-08": 21000, "2026-09": 26000, "2026-10": 15000, "2026-11": 31800, "2026-12": 22400 };
+    const gotBy = { "2026-06": 9000, "2026-07": 14000, "2026-08": 18000, "2026-09": 22000, "2026-10": 12600, "2026-11": 29400, "2026-12": 18000 };
+    const spentBy = { "2026-06": 6000, "2026-07": 7000, "2026-08": 9000, "2026-09": 10000, "2026-10": 17000, "2026-11": 11000, "2026-12": 9500 };
+    const sum = (o) => mockMonths.reduce((n, m) => n + o[m], 0);
+    const f = (n) => n.toFixed(2);
+    const cats = [["software", "Software & subscriptions", 19800, 18], ["advertising", "Advertising", 15300, 14], ["contractors", "Contractors", 12700, 6], ["rent_office", "Rent & office", 9000, 4], ["equipment", "Equipment", 6100, 3], ["travel", "Travel", 3200, 2], ["training", "Training", 2400, 1], ["other", "Other", 2950, 2]];
+    const catTotal = cats.reduce((n, c) => n + c[2], 0);
+    return json(res, 200, { data: {
+      from, to,
+      summary: {
+        currency: "MAD", billed: f(sum(billedBy)), collected: f(sum(gotBy)), expenses: f(sum(spentBy)), registered: false,
+        profit: f(sum(gotBy) - sum(spentBy)), owed: "46300.00", tva_collected: "0.00", tva_paid: "0.00", tva_due: "0.00",
+        previous: { from: "2025-01-01", to: "2025-12-31", billed: f(sum(billedBy) * 0.89), collected: f(sum(gotBy) * 0.93), expenses: f(sum(spentBy) * 0.8) },
+        other_currencies: [],
+      },
+      expenses: {
+        by_month: mockMonths.map((m) => ({ month: m, amount: f(spentBy[m]) })),
+        by_category: cats.map((c) => ({ category: c[0], label: c[1], amount: f(c[2]), count: c[3], share: Math.round((c[2] * 1000) / catTotal) / 10 })),
+      },
+      by_month: mockMonths.map((m) => ({ month: m, currency: "MAD", billed: f(billedBy[m]), collected: f(gotBy[m]) })),
+      by_client: [
+        { client_id: 1, client: "Client A (demo)", currency: "MAD", billed: "48000.00", collected: "36000.00" },
+        { client_id: 2, client: "Client B (demo)", currency: "MAD", billed: "35200.00", collected: "35200.00" },
+        { client_id: 3, client: "Client C (demo)", currency: "MAD", billed: "29400.00", collected: "18100.00" },
+      ],
+    } });
+  }
+  if (path === "/api/v1/admin/reports/documents") {
+    return json(res, 200, { data: [
+      { id: 1, number: "FAC-2026-0041", type: "invoice", client_id: 1, client: "Client A (demo)", issue_date: "2026-12-01", currency: "MAD", total: "12000.00", balance: "4000.00" },
+      { id: 2, number: "FAC-2026-0042", type: "invoice", client_id: 2, client: "Client B (demo)", issue_date: "2026-12-04", currency: "MAD", total: "10400.00", balance: "0.00" },
+      { id: 3, number: "AV-2026-0003", type: "credit_note", client_id: 3, client: "Client C (demo)", issue_date: "2026-12-06", currency: "MAD", total: "-1000.00", balance: "0.00" },
+    ] });
+  }
+  if (path === "/api/v1/admin/expenses" && req.method === "GET") {
+    const cat = url.searchParams.get("category");
+    const rows = demoExpenses.filter((e) => !cat || e.category === cat);
+    return json(res, 200, { data: rows, meta: { total: rows.length } });
+  }
+  if (path === "/api/v1/admin/expenses" && req.method === "POST") {
+    let body = "";
+    for await (const chunk of req) body += chunk;
+    const input = JSON.parse(body || "{}");
+    const errors = {};
+    if (!(Number(input.amount) > 0)) errors.amount = ["The amount must be above zero."];
+    if (!input.category) errors.category = ["Pick a category."];
+    if (Object.keys(errors).length) return json(res, 422, { message: "Invalid", errors });
+    const label = { software: "Software & subscriptions", advertising: "Advertising", contractors: "Contractors", equipment: "Equipment", travel: "Travel", rent_office: "Rent & office", internet_phone: "Internet & phone", taxes_fees: "Taxes & bank fees", training: "Training", other: "Other" }[input.category];
+    const amount = Number(input.amount);
+    const vat = input.tva_rate > 0 ? (amount * input.tva_rate) / (100 + input.tva_rate) : 0;
+    const e = { id: Date.now(), ...input, amount: amount.toFixed(2), tva_rate: String(input.tva_rate), tva: vat.toFixed(2), net: (amount - vat).toFixed(2), category_label: label };
+    demoExpenses.unshift(e);
+    return json(res, 201, { data: e });
   }
   if (path.startsWith("/api/v1/admin/money/")) {
     const kind = path.split("/").pop();

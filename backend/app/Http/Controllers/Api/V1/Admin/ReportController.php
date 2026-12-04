@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\DocumentResource;
 use App\Models\Client;
 use App\Models\Document;
+use App\Models\Expense;
+use App\Support\BillingProfile;
 use App\Models\Payment;
 use App\Support\ClientScope;
 use Illuminate\Http\JsonResponse;
@@ -16,6 +18,10 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 /**
  * What was billed and what came in, by month and by client, with a CSV for
  * the accountant.
+ *
+ * Expenses are the MAD paid out, with the VAT inside each. The headline
+ * figures are in MAD, the currency expenses are kept in; other currencies
+ * stay in the rows below and are flagged.
  *
  * Billed = issued invoices by issue date, less issued credit notes.
  * Collected = payments by the day the money arrived. Cancelled invoices
@@ -57,7 +63,120 @@ class ReportController extends Controller
                 ->where('type', 'invoice')
                 ->where('status', '!=', 'cancelled')
                 ->when($request->query('client_id'), fn ($q2, $id) => $q2->where('client_id', $id)))
-            ->with('document:id,currency,client_id');
+            ->with('document.items');
+    }
+
+    /**
+     * The headline figures for a stretch, in MAD centimes.
+     *
+     * @return array<string, int>
+     */
+    private function totals(Request $request, Carbon $from, Carbon $to): array
+    {
+        $t = ['billed' => 0, 'collected' => 0, 'expenses' => 0, 'tva_collected' => 0, 'tva_paid' => 0];
+
+        foreach ($this->documents($request, $from, $to)->where('currency', 'MAD')->get() as $doc) {
+            $sign = $doc->type === 'credit_note' ? -1 : 1;
+            $t['billed'] += $sign * $doc->totalCentimes();
+        }
+
+        foreach ($this->payments($request, $from, $to)->get() as $payment) {
+            $doc = $payment->document;
+            if (($doc?->currency ?? 'MAD') !== 'MAD') {
+                continue;
+            }
+            $paid = (int) round((float) $payment->amount * 100);
+            $t['collected'] += $paid;
+            // The VAT inside what came in: the invoice's share of VAT, pro rata.
+            $total = $doc?->totalCentimes() ?? 0;
+            if ($total > 0) {
+                $t['tva_collected'] += (int) round($paid * $doc->tvaCentimes() / $total);
+            }
+        }
+
+        $registered = self::registered();
+        foreach (Expense::query()->whereBetween('spent_on', [$from->toDateString(), $to->toDateString()])->get() as $e) {
+            $t['expenses'] += $e->amountCentimes();
+            // Only a VAT-registered business can take VAT off; otherwise it is part of the cost.
+            if ($registered) {
+                $t['tva_paid'] += $e->deductibleTvaCentimes();
+            }
+        }
+
+        return $t;
+    }
+
+    /** VAT registered: the VAT rate in Settings > Invoicing is above zero. */
+    private static function registered(): bool
+    {
+        return (float) (BillingProfile::current()['tva_rate'] ?? 0) > 0;
+    }
+
+    /** What clients still owe now, in MAD centimes: issued invoices, all time. */
+    private function owedNow(Request $request): int
+    {
+        return ClientScope::apply(Document::query(), $request->user())
+            ->where('type', 'invoice')->where('status', 'sent')->where('currency', 'MAD')
+            ->with('items', 'payments')
+            ->get()
+            ->sum(fn (Document $d) => $d->balanceCentimes());
+    }
+
+    /** The money-out side: by month, by category, and the VAT inside it. */
+    private function expenseBlock(Carbon $from, Carbon $to): array
+    {
+        $rows = Expense::query()->whereBetween('spent_on', [$from->toDateString(), $to->toDateString()])->get();
+        $total = $rows->sum(fn (Expense $e) => $e->amountCentimes());
+
+        $months = $rows->groupBy(fn (Expense $e) => $e->spent_on->format('Y-m'))
+            ->map(fn ($g, $m) => ['month' => $m, 'amount' => DocumentResource::amount($g->sum(fn (Expense $e) => $e->amountCentimes()))])
+            ->sortKeys()->values();
+
+        $cats = $rows->groupBy('category')
+            ->map(fn ($g, $c) => [
+                'category' => $c,
+                'label' => Expense::CATEGORIES[$c] ?? $c,
+                'amount' => DocumentResource::amount($g->sum(fn (Expense $e) => $e->amountCentimes())),
+                'cents' => $g->sum(fn (Expense $e) => $e->amountCentimes()),
+                'count' => $g->count(),
+            ])
+            ->sortByDesc('cents')->values()
+            ->map(fn (array $c) => [
+                ...collect($c)->except('cents')->all(),
+                'share' => $total > 0 ? round($c['cents'] * 100 / $total, 1) : 0,
+            ]);
+
+        return ['by_month' => $months, 'by_category' => $cats];
+    }
+
+    /** One line per issued document behind a month or a client. */
+    public function lines(Request $request): JsonResponse
+    {
+        $request->validate(['month' => ['nullable', 'regex:/^\d{4}-\d{2}$/']]);
+        [$from, $to] = $this->range($request);
+        $month = $request->query('month');
+
+        $rows = $this->documents($request, $from, $to)
+            ->when($month, fn ($q, $m) => $q->where('issue_date', '>=', $m.'-01')
+                ->where('issue_date', '<=', Carbon::parse($m.'-01')->endOfMonth()->toDateString()))
+            ->with('payments')
+            ->orderBy('issue_date')->orderBy('id')->get();
+
+        return response()->json(['data' => $rows->map(function (Document $d) {
+            $sign = $d->type === 'credit_note' ? -1 : 1;
+
+            return [
+                'id' => $d->id,
+                'number' => $d->number,
+                'type' => $d->type,
+                'client_id' => $d->client_id,
+                'client' => (string) ($d->client?->name ?? ''),
+                'issue_date' => $d->issue_date?->toDateString(),
+                'currency' => (string) $d->currency,
+                'total' => DocumentResource::amount($sign * $d->totalCentimes()),
+                'balance' => DocumentResource::amount($d->type === 'invoice' ? $d->balanceCentimes() : 0),
+            ];
+        })->values()]);
     }
 
     public function revenue(Request $request): JsonResponse
@@ -96,9 +215,41 @@ class ReportController extends Controller
             ])->values())
             ->values();
 
+        $now = $this->totals($request, $from, $to);
+        $days = (int) $from->copy()->startOfDay()->diffInDays($to->copy()->startOfDay()) + 1;
+        $prevTo = $from->copy()->subDay()->endOfDay();
+        $prevFrom = $prevTo->copy()->subDays($days - 1)->startOfDay();
+        $before = $this->totals($request, $prevFrom, $prevTo);
+        $amt = fn (int $c) => DocumentResource::amount($c);
+
+        $otherCurrencies = collect($months)->flatMap(fn (array $byCurrency) => array_keys($byCurrency))
+            ->reject(fn ($c) => $c === 'MAD')->unique()->values();
+
         return response()->json(['data' => [
             'from' => $from->toDateString(),
             'to' => $to->toDateString(),
+            'summary' => [
+                'currency' => 'MAD',
+                'billed' => $amt($now['billed']),
+                'collected' => $amt($now['collected']),
+                'expenses' => $amt($now['expenses']),
+                // Cash view. When VAT applies it is left out of both sides.
+                'profit' => $amt($now['collected'] - $now['tva_collected'] - ($now['expenses'] - $now['tva_paid'])),
+                'registered' => self::registered(),
+                'owed' => $amt($this->owedNow($request)),
+                'tva_collected' => $amt($now['tva_collected']),
+                'tva_paid' => $amt($now['tva_paid']),
+                'tva_due' => $amt($now['tva_collected'] - $now['tva_paid']),
+                'previous' => [
+                    'from' => $prevFrom->toDateString(),
+                    'to' => $prevTo->toDateString(),
+                    'billed' => $amt($before['billed']),
+                    'collected' => $amt($before['collected']),
+                    'expenses' => $amt($before['expenses']),
+                ],
+                'other_currencies' => $otherCurrencies,
+            ],
+            'expenses' => $this->expenseBlock($from, $to),
             'by_month' => $flatten($months, fn ($m) => ['month' => $m])->sortBy('month')->values(),
             'by_client' => $flatten($clients, fn ($id) => ['client_id' => (int) $id, 'client' => (string) ($names[$id] ?? '')])
                 ->sortBy('client')->values(),

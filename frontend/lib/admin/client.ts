@@ -423,11 +423,92 @@ export type MoneyDetail = {
 export type SchedulerStatus = { running: boolean; last_heartbeat: string | null };
 
 export type RevenueRow = { currency: string; billed: string; collected: string };
+export type ReportSummary = {
+  currency: string;
+  billed: string;
+  collected: string;
+  expenses: string;
+  /** VAT registered: the Settings > Invoicing rate is above zero. */
+  registered: boolean;
+  /** Cash view: what came in less what went out. */
+  profit: string;
+  /** What clients owe now, all time. */
+  owed: string;
+  tva_collected: string;
+  tva_paid: string;
+  tva_due: string;
+  previous: { from: string; to: string; billed: string; collected: string; expenses: string };
+  other_currencies: string[];
+};
+export type ExpenseCategory = {
+  category: string;
+  label: string;
+  amount: string;
+  count: number;
+  share: number;
+};
 export type RevenueReport = {
   from: string;
   to: string;
+  summary: ReportSummary;
+  expenses: {
+    by_month: { month: string; amount: string }[];
+    by_category: ExpenseCategory[];
+  };
   by_month: (RevenueRow & { month: string })[];
   by_client: (RevenueRow & { client_id: number; client: string })[];
+};
+
+export type Expense = {
+  id: number;
+  title: string;
+  spent_on: string;
+  /** What was paid, VAT included. */
+  amount: string;
+  tva_rate: string;
+  tva: string;
+  net: string;
+  tva_deductible: boolean;
+  category: string;
+  category_label: string;
+  note: string | null;
+  repeats: boolean;
+};
+export type ExpenseInput = {
+  title: string;
+  spent_on: string;
+  amount: string;
+  tva_rate: number;
+  tva_deductible: boolean;
+  category: string;
+  note: string | null;
+  repeats: boolean;
+};
+export const EXPENSE_CATEGORIES: [string, string][] = [
+  ["software", "Software & subscriptions"],
+  ["advertising", "Advertising"],
+  ["contractors", "Contractors"],
+  ["equipment", "Equipment"],
+  ["travel", "Travel"],
+  ["rent_office", "Rent & office"],
+  ["internet_phone", "Internet & phone"],
+  ["taxes_fees", "Taxes & bank fees"],
+  ["training", "Training"],
+  ["other", "Other"],
+];
+/** The rates in force since the 2024-2026 VAT reform (CGI art. 99). */
+export const TVA_RATES = [0, 10, 20];
+
+export type ReportLine = {
+  id: number;
+  number: string | null;
+  type: string;
+  client_id: number;
+  client: string;
+  issue_date: string | null;
+  currency: string;
+  total: string;
+  balance: string;
 };
 
 /** What the draft editor sends back. */
@@ -1580,6 +1661,24 @@ export const admin = {
     request<{ data: RevenueReport }>(
       `/api/v1/admin/reports/revenue?from=${from}&to=${to}`,
     ).then((r) => r.data),
+
+  reportLines: (from: string, to: string, filter: { month?: string; clientId?: number }) =>
+    request<{ data: ReportLine[] }>(
+      `/api/v1/admin/reports/documents?from=${from}&to=${to}${
+        filter.month ? `&month=${filter.month}` : ""
+      }${filter.clientId ? `&client_id=${filter.clientId}` : ""}`,
+    ).then((r) => r.data),
+
+  expenses: (from: string, to: string, category: string) =>
+    request<{ data: Expense[]; meta: { total: number } }>(
+      `/api/v1/admin/expenses?from=${from}&to=${to}&limit=60${category ? `&category=${category}` : ""}`,
+    ),
+  saveExpense: (id: number | null, input: ExpenseInput) =>
+    request<{ data: Expense }>(id ? `/api/v1/admin/expenses/${id}` : "/api/v1/admin/expenses", {
+      method: id ? "PUT" : "POST",
+      body: JSON.stringify(input),
+    }).then((r) => r.data),
+  deleteExpense: (id: number) => request(`/api/v1/admin/expenses/${id}`, { method: "DELETE" }),
 
   /**
    * The CSV is fetched with the session, then handed to the browser as a

@@ -17,6 +17,7 @@ use App\Http\Controllers\Api\V1\Admin\LeadReplyController;
 use App\Http\Controllers\Api\V1\Admin\LeadReplyTemplateController;
 use App\Http\Controllers\Api\V1\Admin\MoneyDetailController;
 use App\Http\Controllers\Api\V1\Admin\OverviewController;
+use App\Http\Controllers\Api\V1\Admin\ExpenseController;
 use App\Http\Controllers\Api\V1\Admin\PaymentController;
 use App\Http\Controllers\Api\V1\Admin\PaymentWhatsAppController;
 use App\Http\Controllers\Api\V1\Admin\ProjectContentController;
@@ -380,6 +381,16 @@ Route::prefix('v1')->group(function () {
 
             Route::get('/reports/revenue', [ReportController::class, 'revenue'])
                 ->middleware('can:money.view');
+            Route::get('/reports/documents', [ReportController::class, 'lines'])
+                ->middleware('can:money.view');
+            Route::get('/expenses', [ExpenseController::class, 'index'])
+                ->middleware('can:money.view');
+            Route::post('/expenses', [ExpenseController::class, 'store'])
+                ->middleware('can:money.manage');
+            Route::put('/expenses/{expense}', [ExpenseController::class, 'update'])
+                ->middleware('can:money.manage');
+            Route::delete('/expenses/{expense}', [ExpenseController::class, 'destroy'])
+                ->middleware('can:money.manage');
             Route::get('/reports/invoices.csv', [ReportController::class, 'export'])
                 ->middleware('can:money.view');
             // An issued invoice, sent to the client on WhatsApp with its PDF.
