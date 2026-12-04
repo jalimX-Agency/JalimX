@@ -440,6 +440,73 @@ export default function InboxPage() {
    says each action in words and marks what is already on; it is positioned
    fixed so the list's own scrolling box never clips it, and any scroll,
    resize, Escape or click elsewhere closes it. */
+const MENU_ICON = {
+  width: 16,
+  height: 16,
+  viewBox: "0 0 24 24",
+  fill: "none",
+  stroke: "currentColor",
+  strokeWidth: 1.8,
+  strokeLinecap: "round",
+  strokeLinejoin: "round",
+  "aria-hidden": true,
+} as const;
+
+function PinIcon() {
+  return (
+    <svg {...MENU_ICON}>
+      <path d="M8.5 4h7" />
+      <path d="M10 4v6l-2.5 5h9L14 10V4" />
+      <path d="M12 15v5" />
+    </svg>
+  );
+}
+
+function FlagIcon() {
+  return (
+    <svg {...MENU_ICON}>
+      <path d="M6 21V4" />
+      <path d="M6 4.5h11l-2.5 3.75L17 12H6" />
+    </svg>
+  );
+}
+
+function ClockIcon() {
+  return (
+    <svg {...MENU_ICON}>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7.5V12l3.5 2" />
+    </svg>
+  );
+}
+
+function CheckIcon() {
+  return (
+    <svg {...MENU_ICON}>
+      <path d="M4.5 12.5l5 5 10-11" />
+    </svg>
+  );
+}
+
+function UndoIcon() {
+  return (
+    <svg {...MENU_ICON}>
+      <path d="M9 14L4 9l5-5" />
+      <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
+    </svg>
+  );
+}
+
+function EllipsisIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <circle cx="5" cy="12" r="1.6" />
+      <circle cx="12" cy="12" r="1.6" />
+      <circle cx="19" cy="12" r="1.6" />
+    </svg>
+  );
+}
+
 function RowMenu({
   c,
   onPin,
@@ -456,24 +523,45 @@ function RowMenu({
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<{ top: number; right: number } | null>(null);
   const wrapRef = useRef<HTMLSpanElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   const later = snoozed(c);
-  const items: { label: string; run: () => void; on: boolean }[] = [];
-  if (onPin) items.push({ label: c.pinned ? "Unpin" : "Pin to the top", run: onPin, on: c.pinned });
+  const items: { label: string; run: () => void; on: boolean; icon: React.ReactNode }[] = [];
+  if (onPin) items.push({ label: c.pinned ? "Unpin" : "Pin to the top", run: onPin, on: c.pinned, icon: <PinIcon /> });
   if (onFollow)
-    items.push({ label: c.follow_up ? "Clear follow up" : "Follow up", run: onFollow, on: !!c.follow_up });
+    items.push({ label: c.follow_up ? "Clear follow up" : "Follow up", run: onFollow, on: !!c.follow_up, icon: <FlagIcon /> });
   if (onLater)
-    items.push({ label: later ? "Back in the list now" : "Later · back tomorrow 9:00", run: onLater, on: later });
+    items.push({
+      label: later ? "Back in the list now" : "Later · back tomorrow 9:00",
+      run: onLater,
+      on: later,
+      icon: later ? <UndoIcon /> : <ClockIcon />,
+    });
   if (onDone)
-    items.push({ label: c.resolved ? "Move back to the list" : "Done", run: onDone, on: !!c.resolved });
+    items.push({
+      label: c.resolved ? "Move back to the list" : "Done",
+      run: onDone,
+      on: !!c.resolved,
+      icon: c.resolved ? <UndoIcon /> : <CheckIcon />,
+    });
+
+  const close = (backToTrigger = false) => {
+    setOpen(false);
+    if (backToTrigger) triggerRef.current?.focus();
+  };
 
   useEffect(() => {
     if (!open) return;
+    itemRefs.current[0]?.focus();
     const away = (e: MouseEvent) => {
       if (wrapRef.current && e.target instanceof Node && !wrapRef.current.contains(e.target)) setOpen(false);
     };
     const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        close(true);
+      }
     };
     const settle = () => setOpen(false);
     document.addEventListener("mousedown", away);
@@ -486,7 +574,26 @@ function RowMenu({
       window.removeEventListener("scroll", settle, true);
       window.removeEventListener("resize", settle);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
+
+  const onMenuKey = (e: React.KeyboardEvent) => {
+    const last = items.length - 1;
+    const idx = itemRefs.current.findIndex((el) => el === document.activeElement);
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      itemRefs.current[idx < 0 ? 0 : (idx + 1) % items.length]?.focus();
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      itemRefs.current[idx <= 0 ? last : idx - 1]?.focus();
+    } else if (e.key === "Home") {
+      e.preventDefault();
+      itemRefs.current[0]?.focus();
+    } else if (e.key === "End") {
+      e.preventDefault();
+      itemRefs.current[last]?.focus();
+    }
+  };
 
   const show = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -495,7 +602,8 @@ function RowMenu({
       return;
     }
     const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    const height = items.length * 34 + 10;
+    const rowHeight = window.innerWidth >= 1024 ? 34 : 44;
+    const height = items.length * rowHeight + 10;
     const below = rect.bottom + 6 + height <= window.innerHeight;
     setPos({
       top: below ? rect.bottom + 6 : Math.max(8, rect.top - 6 - height),
@@ -507,40 +615,51 @@ function RowMenu({
   return (
     <span ref={wrapRef} className="flex-none">
       <button
+        ref={triggerRef}
         type="button"
         onClick={show}
         title="More actions"
         aria-label="More actions"
         aria-haspopup="menu"
         aria-expanded={open}
-        className={`flex h-6 w-6 items-center justify-center rounded-[5px] border text-[0.8rem] leading-none transition-opacity ${
+        className={`relative flex h-6 w-6 items-center justify-center rounded-[5px] border leading-none transition-opacity before:absolute before:-inset-2.5 before:content-[""] lg:before:-inset-1 ${
           open
             ? "border-[var(--fg)] text-[var(--fg)] opacity-100"
-            : "border-[var(--hairline)] bg-[var(--panel)] text-[var(--fg-faint)] opacity-0 hover:border-[var(--fg)] hover:text-[var(--fg)] group-hover:opacity-100 focus-within:opacity-100 max-lg:opacity-100"
+            : "border-[var(--hairline)] bg-[var(--panel)] text-[var(--fg-faint)] opacity-0 hover:border-[var(--fg)] hover:text-[var(--fg)] focus-visible:opacity-100 group-hover:opacity-100 focus-within:opacity-100 max-lg:opacity-100"
         }`}
       >
-        ⋯
+        <EllipsisIcon />
       </button>
       {open && pos && (
         <span
           role="menu"
+          aria-label="Conversation actions"
+          onKeyDown={onMenuKey}
           className="fixed z-40 block min-w-44 overflow-hidden rounded-[6px] border border-[var(--hairline)] bg-[var(--panel)] shadow-[0_2px_10px_rgb(0_0_0/0.10)]"
           style={{ top: pos.top, right: pos.right }}
         >
-          {items.map((it) => (
+          {items.map((it, i) => (
             <button
               key={it.label}
               type="button"
               role="menuitem"
+              ref={(el) => {
+                itemRefs.current[i] = el;
+              }}
               onClick={(e) => {
                 e.stopPropagation();
                 setOpen(false);
                 it.run();
               }}
-              className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm hover:bg-[color-mix(in_oklab,var(--fg)_5%,transparent)]"
+              className="flex w-full items-center gap-2.5 px-3 py-3 text-left text-sm hover:bg-[color-mix(in_oklab,var(--fg)_5%,transparent)] focus:bg-[color-mix(in_oklab,var(--fg)_5%,transparent)] focus:outline-none lg:py-2"
             >
-              <span>{it.label}</span>
-              {it.on && <span className="text-[var(--link)]">✓</span>}
+              <span className="flex h-4 w-4 flex-none items-center justify-center text-[var(--fg-dim)]">{it.icon}</span>
+              <span className="flex-1">{it.label}</span>
+              {it.on && (
+                <span className="flex h-4 w-4 flex-none items-center justify-center text-[var(--link)]">
+                  <CheckIcon />
+                </span>
+              )}
             </button>
           ))}
         </span>
@@ -585,6 +704,7 @@ function ConversationRow({
         tabIndex={0}
         onClick={onOpen}
         onKeyDown={(e) => {
+          if ((e.target as HTMLElement).closest("button, [role='menu']")) return;
           if (e.key === "Enter" || e.key === " ") {
             e.preventDefault();
             onOpen();
@@ -607,8 +727,8 @@ function ConversationRow({
               {c.unread > 0 && <span className="h-1.5 w-1.5 flex-none rounded-full bg-[var(--link)]" />}
               <span className="truncate">{who(c)}</span>
               {c.follow_up && (
-                <span className="flex-none text-[var(--color-signal-dim)]" title="Follow up">
-                  ⚑
+                <span className="flex-none text-[var(--color-signal-dim)]" title="Follow up" aria-label="Follow up">
+                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 21V4" /><path d="M6 4.5h11l-2.5 3.75L17 12H6" /></svg>
                 </span>
               )}
             </span>
@@ -897,8 +1017,9 @@ function Thread({
                         Make a task
                       </button>
                       {contact && !contact.follow_up && (
-                        <button type="button" onClick={() => onFollow(contact).then(refresh)} className="text-[var(--link)] hover:underline">
-                          ⚑ Follow up
+                        <button type="button" onClick={() => onFollow(contact).then(refresh)} className="inline-flex items-center gap-1.5 text-[var(--link)] hover:underline">
+                          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 21V4" /><path d="M6 4.5h11l-2.5 3.75L17 12H6" /></svg>
+                          Follow up
                         </button>
                       )}
                     </p>
@@ -947,9 +1068,9 @@ function MediaViewer({ message, onClose }: { message: InboxMessage | null; onClo
               type="button"
               onClick={onClose}
               aria-label="Close"
-              className="ml-auto flex h-7 w-7 flex-none items-center justify-center rounded-[6px] border border-[var(--hairline)] text-sm text-[var(--fg-dim)] hover:border-[var(--fg)] hover:text-[var(--fg)]"
+              className="ml-auto flex h-11 w-11 flex-none items-center justify-center rounded-[6px] border border-[var(--hairline)] text-sm text-[var(--fg-dim)] hover:border-[var(--fg)] hover:text-[var(--fg)] sm:h-7 sm:w-7"
             >
-              ✕
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
             </button>
           </div>
           <div className="min-h-0 flex-1 overflow-hidden bg-[var(--color-ink-wash)]">
@@ -1071,7 +1192,7 @@ function ThreadHeader({
   const later = snoozed(contact);
 
   const action = (active: boolean) =>
-    `flex h-8 w-8 flex-none items-center justify-center rounded-[6px] border text-[0.8rem] ${
+    `flex h-11 w-11 flex-none items-center justify-center rounded-[6px] border text-[0.8rem] sm:h-8 sm:w-8 ${
       active
         ? "border-[var(--color-signal)] bg-[var(--color-signal-wash)] text-[var(--color-signal-dim)]"
         : "border-[var(--hairline)] text-[var(--fg-dim)] hover:border-[var(--fg)] hover:text-[var(--fg)]"
@@ -1133,7 +1254,7 @@ function ThreadHeader({
               aria-label={contact.follow_up ? "Clear follow up" : "Follow up"}
               className={action(!!contact.follow_up)}
             >
-              ⚑
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 21V4" /><path d="M6 4.5h11l-2.5 3.75L17 12H6" /></svg>
             </button>
             <button
               type="button"
@@ -1142,7 +1263,7 @@ function ThreadHeader({
               aria-label={later ? "Back in the list now" : "Later"}
               className={action(later)}
             >
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3.5 2"/></svg>
             </button>
             <button
               type="button"
@@ -1151,7 +1272,7 @@ function ThreadHeader({
               aria-label={contact.resolved ? "Move back to the list" : "Done"}
               className={action(!!contact.resolved)}
             >
-              ✓
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4.5 12.5l5 5 10-11" /></svg>
             </button>
           </div>
         )}
@@ -1594,14 +1715,14 @@ function Composer({
               <button
                 type="button"
                 onClick={() => stopRecording(false)}
-                className="ml-auto rounded-[6px] border border-[var(--hairline)] px-3 py-2 font-mono text-[0.66rem] uppercase tracking-[0.12em] hover:border-[var(--fg)]"
+                className="ml-auto rounded-[6px] border border-[var(--hairline)] px-3 py-3 font-mono text-[0.66rem] uppercase tracking-[0.12em] hover:border-[var(--fg)] sm:py-2"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={() => stopRecording(true)}
-                className="rounded-[6px] bg-[var(--fg)] px-4 py-2 font-mono text-[0.66rem] uppercase tracking-[0.12em] text-[var(--ground)]"
+                className="rounded-[6px] bg-[var(--fg)] px-4 py-3 font-mono text-[0.66rem] uppercase tracking-[0.12em] text-[var(--ground)] sm:py-2"
               >
                 Stop
               </button>
@@ -1615,7 +1736,7 @@ function Composer({
                     onClick={() => picker.current?.click()}
                     aria-label="Attach a file"
                     title="Attach a file"
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[6px] border border-[var(--hairline)] text-sm hover:border-[var(--fg)]"
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[6px] border border-[var(--hairline)] text-sm hover:border-[var(--fg)] sm:h-10 sm:w-10"
                   >
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
                   </button>
@@ -1624,7 +1745,7 @@ function Composer({
                     onClick={() => setManaging(true)}
                     aria-label="Saved replies"
                     title="Saved replies: type / in the box"
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[6px] border border-[var(--hairline)] font-mono text-sm hover:border-[var(--fg)]"
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[6px] border border-[var(--hairline)] font-mono text-sm hover:border-[var(--fg)] sm:h-10 sm:w-10"
                   >
                     /
                   </button>
@@ -1645,7 +1766,7 @@ function Composer({
                 rows={1}
                 maxLength={4096}
                 disabled={isVoice}
-                className="admin-input max-h-40 min-h-[2.5rem] flex-1 resize-y text-base disabled:opacity-50 sm:text-[0.9rem]"
+                className="admin-input max-h-40 min-h-[2.75rem] flex-1 resize-y text-base disabled:opacity-50 sm:min-h-[2.5rem] sm:text-[0.9rem]"
                 placeholder={
                   mode === "note"
                     ? "Write an internal note — it is never sent"
@@ -1671,7 +1792,7 @@ function Composer({
                   onClick={startRecording}
                   aria-label="Record a voice note"
                   title="Record a voice note"
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[6px] border border-[var(--hairline)] text-sm hover:border-[var(--fg)]"
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[6px] border border-[var(--hairline)] text-sm hover:border-[var(--fg)] sm:h-10 sm:w-10"
                 >
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg>
                 </button>
@@ -1680,7 +1801,7 @@ function Composer({
                   type="button"
                   onClick={mode === "note" ? addNote : send}
                   disabled={busy || (!text.trim() && !file)}
-                  className="h-10 shrink-0 rounded-[6px] bg-[var(--fg)] px-4 font-mono text-[0.66rem] uppercase tracking-[0.12em] text-[var(--ground)] disabled:opacity-35"
+                  className="h-11 shrink-0 rounded-[6px] bg-[var(--fg)] px-4 font-mono text-[0.66rem] uppercase tracking-[0.12em] text-[var(--ground)] disabled:opacity-35 sm:h-10"
                 >
                   {busy ? (mode === "note" ? "Saving…" : "Sending…") : mode === "note" ? "Add note" : "Send"}
                 </button>
