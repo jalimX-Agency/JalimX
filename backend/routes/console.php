@@ -20,6 +20,9 @@ Schedule::command('work:end-expired')->dailyAt('05:30')->withoutOverlapping();
 // Draft the retainer invoices that are due, early each morning. Drafts only.
 Schedule::command('invoices:generate-monthly')->dailyAt('06:00')->withoutOverlapping();
 
+// Monthly expenses write their next month once it is due.
+Schedule::command('expenses:repeat')->dailyAt('06:15')->withoutOverlapping();
+
 // Overdue reminders to clients. The command does nothing unless the
 // invoicing setting "reminders_enabled" has been turned on.
 Schedule::command('invoices:send-reminders')->dailyAt('10:00')->withoutOverlapping();

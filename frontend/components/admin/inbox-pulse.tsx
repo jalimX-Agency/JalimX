@@ -100,17 +100,22 @@ export function InboxNotice({ pulse, onInbox }: { pulse: Pulse; onInbox: boolean
   return (
     <div
       role="status"
-      className="fixed right-4 bottom-4 z-50 flex items-center gap-4 border border-[var(--hairline)] bg-[var(--panel)] px-4 py-3 text-sm shadow-[0_12px_40px_-12px_rgb(0_0_0/0.4)]"
+      className="fixed inset-x-3 bottom-24 z-50 flex items-center gap-3 rounded-[6px] border border-[var(--hairline)] bg-[var(--panel)] py-1 pr-1 pl-4 text-sm shadow-[0_2px_10px_-4px_rgb(0_0_0/0.18)] sm:inset-x-auto sm:top-auto sm:right-4 sm:bottom-4"
     >
-      <span>💬 New WhatsApp message</span>
-      <Link href="/admin/inbox" onClick={() => setShow(false)} className="text-[var(--link)] hover:underline">
+      <span className="flex items-center gap-2">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true" className="shrink-0 text-[var(--jx)]">
+          <path d="M2 3.5h12v8H6.5L3.5 14v-2.5H2z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+        </svg>
+        New WhatsApp message
+      </span>
+      <Link href="/admin/inbox" onClick={() => setShow(false)} className="ml-auto flex min-h-11 items-center text-[var(--link)] hover:underline">
         Open the inbox
       </Link>
       <button
         type="button"
         onClick={() => setShow(false)}
         aria-label="Dismiss"
-        className="text-[var(--fg-faint)] hover:text-[var(--fg)]"
+        className="flex size-11 items-center justify-center text-[var(--fg-faint)] hover:text-[var(--fg)]"
       >
         ×
       </button>
