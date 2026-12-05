@@ -581,7 +581,7 @@ function Due({ tasks }: { tasks: Overview["tasks"] }) {
     <Card
       title="Due this week"
       hint={late > 0 ? `${late} late` : undefined}
-      action={{ href: "/admin/tasks", label: "All tasks" }}
+      action={{ href: "/admin/calendar", label: "Calendar" }}
     >
       {tasks.map((task) => {
         const isDone = done.has(task.id);
@@ -600,7 +600,7 @@ function Due({ tasks }: { tasks: Overview["tasks"] }) {
             {/* A task about a client opens the client; one of its own
                 opens the Tasks page. */}
             <Link
-              href={task.client_id ? `/admin/clients/${task.client_id}` : "/admin/tasks"}
+              href={task.client_id ? `/admin/clients/${task.client_id}` : "/admin/calendar"}
               className="group min-w-0 flex-1"
             >
               <span

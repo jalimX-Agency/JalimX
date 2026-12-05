@@ -25,6 +25,10 @@ import { allowedSettings } from "@/lib/admin/settings-sections";
 const UserContext = createContext<User | null>(null);
 export const useAdminUser = () => useContext(UserContext);
 
+/** New leads waiting, for the More page on a phone. */
+const LeadsUnreadContext = createContext(0);
+export const useLeadsUnread = () => useContext(LeadsUnreadContext);
+
 /*
  * Grouped, because the items answer different questions.
  *
@@ -44,7 +48,7 @@ const NAV: { group: string; items: { href: string; label: string; permission?: s
     group: "Agency",
     items: [
       { href: "/admin", label: "Today" },
-      { href: "/admin/tasks", label: "Tasks", permission: "tasks.view" },
+      { href: "/admin/calendar", label: "Calendar", permission: "tasks.view" },
       { href: "/admin/inbox", label: "Inbox", permission: "inbox.view" },
       { href: "/admin/leads", label: "Leads", permission: "leads.view" },
       { href: "/admin/clients", label: "Clients", permission: "clients.view" },
@@ -53,9 +57,74 @@ const NAV: { group: string; items: { href: string; label: string; permission?: s
   },
   {
     group: "Set up once",
-    items: [{ href: "/admin/settings", label: "Settings" }],
+    items: [
+      { href: "/admin/settings", label: "Settings" },
+      // The list and board that Calendar replaces, kept one more stretch as a safety net.
+      { href: "/admin/tasks", label: "Tasks (old view)", permission: "tasks.view" },
+    ],
   },
 ];
+
+
+/*
+ * The phone's navigation: four places used every day and a "More" for the
+ * rest. At the bottom because that is where a thumb is. Hidden from md up,
+ * where the sidebar does the same job.
+ */
+function TabBar({
+  user,
+  pathname,
+  unread,
+  inboxUnread,
+}: {
+  user: User | null;
+  pathname: string;
+  unread: number;
+  inboxUnread: number;
+}) {
+  const tabs = [
+    { href: "/admin", label: "Today", match: (p: string) => p === "/admin" },
+    { href: "/admin/calendar", label: "Calendar", permission: "tasks.view", match: (p: string) => p.startsWith("/admin/calendar") },
+    { href: "/admin/inbox", label: "Inbox", permission: "inbox.view", badge: inboxUnread, match: (p: string) => p.startsWith("/admin/inbox") },
+    { href: "/admin/clients", label: "Clients", permission: "clients.view", match: (p: string) => p.startsWith("/admin/clients") },
+    {
+      href: "/admin/more",
+      label: "More",
+      dot: unread > 0,
+      match: (p: string) =>
+        ["/admin/more", "/admin/leads", "/admin/invoices", "/admin/reports", "/admin/settings", "/admin/tasks"].some((x) => p.startsWith(x)),
+    },
+  ].filter((t) => !("permission" in t && t.permission) || can(user, t.permission as string));
+  return (
+    <nav
+      aria-label="Main"
+      className="fixed inset-x-0 bottom-0 z-30 flex border-t border-[var(--hairline)] bg-[var(--panel)] pb-[env(safe-area-inset-bottom)] md:hidden"
+    >
+      {tabs.map((t) => {
+        const active = t.match(pathname);
+        return (
+          <Link
+            key={t.href}
+            href={t.href}
+            onTouchStart={() => prefetch(t.href)}
+            aria-current={active ? "page" : undefined}
+            className={`relative flex h-14 min-w-0 flex-1 items-center justify-center border-t-2 text-xs ${
+              active ? "border-[var(--link)] font-semibold text-[var(--link)]" : "border-transparent text-[var(--fg-dim)]"
+            }`}
+          >
+            {t.label}
+            {"badge" in t && t.badge ? (
+              <span className="absolute right-[18%] top-1.5 min-w-4 bg-[var(--color-signal)] px-1 text-center font-mono text-[0.56rem] leading-4 text-white">
+                {t.badge}
+              </span>
+            ) : null}
+            {"dot" in t && t.dot ? <span className="absolute right-[26%] top-2.5 h-2 w-2 rounded-full bg-[var(--color-signal)]" /> : null}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
 
 export default function PanelLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -113,6 +182,7 @@ export default function PanelLayout({ children }: { children: React.ReactNode })
 
   return (
     <UserContext.Provider value={user}>
+      <LeadsUnreadContext.Provider value={unread}>
       <div className="flex min-h-screen flex-col md:flex-row">
         {/* A top bar on a phone — leads get read there — and a sidebar from md up. */}
         <aside className="sticky top-0 z-20 flex shrink-0 items-center border-b border-[var(--hairline)] bg-[var(--panel)] md:h-screen md:w-60 md:flex-col md:items-stretch md:border-b-0 md:border-r">
@@ -129,7 +199,7 @@ export default function PanelLayout({ children }: { children: React.ReactNode })
           <nav
             ref={navRef}
             onScroll={(e) => measureMore(e.currentTarget)}
-            className={`flex min-w-0 gap-px overflow-x-auto py-2 md:flex-col md:gap-0 md:overflow-visible md:p-3 ${
+            className={`hidden min-w-0 gap-px overflow-x-auto py-2 md:flex md:flex-col md:gap-0 md:overflow-visible md:p-3 ${
               moreRight ? "max-md:[mask-image:linear-gradient(to_right,#000_calc(100%-36px),transparent)]" : ""
             }`}
           >
@@ -234,7 +304,7 @@ export default function PanelLayout({ children }: { children: React.ReactNode })
           </div>
         </aside>
 
-        <main className="min-w-0 flex-1 px-4 py-8 md:px-8 md:py-10 lg:px-12">
+        <main className="min-w-0 flex-1 px-4 pb-28 pt-6 md:px-8 md:py-10 lg:px-12">
           <ToastProvider>
             <ConfirmProvider>
               <InboxPulseProvider value={pulse}>{children}</InboxPulseProvider>
@@ -244,7 +314,9 @@ export default function PanelLayout({ children }: { children: React.ReactNode })
           </ToastProvider>
           <InboxNotice pulse={pulse} onInbox={pathname.startsWith("/admin/inbox")} />
         </main>
+        <TabBar user={user} pathname={pathname} unread={unread} inboxUnread={inboxUnread} />
       </div>
+      </LeadsUnreadContext.Provider>
     </UserContext.Provider>
   );
 }
