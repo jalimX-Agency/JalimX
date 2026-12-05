@@ -68,7 +68,7 @@ function Project() {
 
   if (error) {
     return (
-      <p role="alert" className="text-sm text-[var(--color-signal)]">
+      <p role="alert" className="text-sm text-[var(--signal-ink)]">
         {error}
       </p>
     );
@@ -85,7 +85,7 @@ function Project() {
     <div className="max-w-5xl">
       <Link
         href="/admin/settings/case-studies"
-        className="text-sm font-semibold text-[var(--fg-faint)] hover:text-[var(--fg)]"
+        className="tap-link text-sm font-semibold text-[var(--fg-faint)] hover:text-[var(--fg)]"
       >
         ← Case studies
       </Link>
@@ -132,7 +132,7 @@ function Project() {
           <button
             type="button"
             onClick={() => remove(project)}
-            className="text-[var(--fg-faint)] hover:text-[var(--color-signal)]"
+            className="text-[var(--fg-faint)] hover:text-[var(--signal-ink)]"
           >
             Delete
           </button>

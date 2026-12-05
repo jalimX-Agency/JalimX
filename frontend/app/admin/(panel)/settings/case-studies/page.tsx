@@ -50,7 +50,7 @@ export default function ProjectsPage() {
       </p>
 
       {error && (
-        <p role="alert" className="mt-8 text-sm text-[var(--color-signal)]">
+        <p role="alert" className="mt-8 text-sm text-[var(--signal-ink)]">
           {error}
         </p>
       )}
@@ -193,7 +193,7 @@ function NewProject() {
           Cancel
         </button>
       </div>
-      {error && <p role="alert" className="text-xs text-[var(--color-signal)] sm:basis-full">{error}</p>}
+      {error && <p role="alert" className="text-xs text-[var(--signal-ink)] sm:basis-full">{error}</p>}
     </form>
   );
 }

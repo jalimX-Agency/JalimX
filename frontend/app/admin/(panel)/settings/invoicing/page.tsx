@@ -403,7 +403,7 @@ export default function BillingSettingsPage() {
             {scheduler && (
               <p
                 className={`border-t border-[var(--hairline)] px-5 py-3.5 text-xs ${
-                  scheduler.running ? "text-[var(--fg-faint)]" : "text-[var(--color-signal)]"
+                  scheduler.running ? "text-[var(--fg-faint)]" : "text-[var(--signal-ink)]"
                 }`}
               >
                 {scheduler.running

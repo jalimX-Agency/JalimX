@@ -55,7 +55,7 @@ function Avatar({ c, size = "h-9 w-9" }: { c: InboxContact; size?: string }) {
 
   return (
     <span
-      className={`flex ${size} flex-none items-center justify-center rounded-[6px] font-mono text-[0.62rem] font-medium uppercase ${
+      className={`flex ${size} flex-none items-center justify-center rounded-[6px] font-mono text-[0.6875rem] font-medium uppercase ${
         c.client
           ? "bg-[color-mix(in_oklab,var(--link)_12%,transparent)] text-[var(--link)]"
           : "bg-[var(--color-ink-wash)] text-[var(--fg-dim)]"
@@ -269,7 +269,7 @@ export default function InboxPage() {
 
   if (error && !contacts) {
     return (
-      <p role="alert" className="text-sm text-[var(--color-signal)]">
+      <p role="alert" className="text-sm text-[var(--signal-ink)]">
         {error}
       </p>
     );
@@ -329,8 +329,8 @@ export default function InboxPage() {
         {/* The list. On a phone it gives way to the open conversation. */}
         <aside className={`flex min-h-0 min-w-0 flex-col border-[var(--hairline)] lg:border-r ${openId ? "hidden lg:flex" : ""}`}>
           <div className="flex items-baseline justify-between px-4 pt-3.5">
-            <p className="text-sm font-semibold">Inbox</p>
-            <p className="font-mono text-[0.6rem] uppercase tracking-[0.12em] tabular-nums text-[var(--fg-faint)]">
+            <h1 className="text-sm font-semibold">Inbox</h1>
+            <p className="font-mono text-[0.6875rem] uppercase tracking-[0.12em] tabular-nums text-[var(--fg-faint)]">
               {counts.unread} unread
             </p>
           </div>
@@ -353,7 +353,7 @@ export default function InboxPage() {
                   setFilter(t.key);
                   setQ("");
                 }}
-                className={`whitespace-nowrap rounded-[6px] border px-2.5 py-1 font-mono text-[0.6rem] uppercase tracking-[0.1em] ${
+                className={`whitespace-nowrap rounded-[6px] border px-2.5 py-1 font-mono text-[0.6875rem] uppercase tracking-[0.1em] ${
                   filter === t.key && !searching
                     ? "border-[var(--fg)] bg-[var(--fg)] text-[var(--ground)]"
                     : "border-[var(--hairline)] text-[var(--fg-dim)] hover:border-[var(--fg)] hover:text-[var(--fg)]"
@@ -379,7 +379,7 @@ export default function InboxPage() {
                 )}
                 {pinnedList.length > 0 && (
                   <>
-                    <p className="px-4 pb-1.5 pt-3 font-mono text-[0.58rem] uppercase tracking-[0.16em] text-[var(--fg-faint)]">
+                    <p className="px-4 pb-1.5 pt-3 font-mono text-[0.6875rem] uppercase tracking-[0.16em] text-[var(--fg-faint)]">
                       📌 Pinned
                     </p>
                     <ul>
@@ -396,7 +396,7 @@ export default function InboxPage() {
                         />
                       ))}
                     </ul>
-                    <p className="px-4 pb-1.5 pt-3 font-mono text-[0.58rem] uppercase tracking-[0.16em] text-[var(--fg-faint)]">
+                    <p className="px-4 pb-1.5 pt-3 font-mono text-[0.6875rem] uppercase tracking-[0.16em] text-[var(--fg-faint)]">
                       Recent
                     </p>
                   </>
@@ -417,7 +417,7 @@ export default function InboxPage() {
                 </ul>
                 {filter === "all" && system.length > 0 && (
                   <>
-                    <p className="px-4 pb-1.5 pt-4 font-mono text-[0.58rem] uppercase tracking-[0.16em] text-[var(--fg-faint)]">
+                    <p className="px-4 pb-1.5 pt-4 font-mono text-[0.6875rem] uppercase tracking-[0.16em] text-[var(--fg-faint)]">
                       System
                     </p>
                     <ul>
@@ -452,7 +452,7 @@ export default function InboxPage() {
           ) : (
             <div className="m-auto px-6 text-center">
               <p className="text-sm text-[var(--fg-faint)]">Choose a conversation.</p>
-              <p className="mt-2 font-mono text-[0.58rem] uppercase tracking-[0.12em] tabular-nums text-[var(--fg-faint)]">
+              <p className="mt-2 font-mono text-[0.6875rem] uppercase tracking-[0.12em] tabular-nums text-[var(--fg-faint)]">
                 {counts.unread} unread · {counts.follow} to follow up
               </p>
             </div>
@@ -765,12 +765,12 @@ function ConversationRow({
               {c.unread > 0 && <span className="h-1.5 w-1.5 flex-none rounded-full bg-[var(--link)]" />}
               <span className="truncate">{who(c)}</span>
               {c.follow_up && (
-                <span className="flex-none text-[var(--color-signal-dim)]" title="Follow up" aria-label="Follow up">
+                <span className="flex-none text-[var(--signal-ink)]" title="Follow up" aria-label="Follow up">
                   <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 21V4" /><path d="M6 4.5h11l-2.5 3.75L17 12H6" /></svg>
                 </span>
               )}
             </span>
-            <span className="shrink-0 font-mono text-[0.62rem] tabular-nums text-[var(--fg-faint)]">
+            <span className="shrink-0 font-mono text-[0.6875rem] tabular-nums text-[var(--fg-faint)]">
               {shortTime(c.last_message_at)}
             </span>
           </span>
@@ -783,17 +783,17 @@ function ConversationRow({
               <RowMenu c={c} onPin={onPin} onFollow={onFollow} onLater={onLater} onDone={onDone} />
             )}
             {c.unread > 0 && (
-              <span className="min-w-[1.1rem] shrink-0 rounded-full bg-[var(--link)] px-1.5 text-center font-mono text-[0.58rem] leading-[1.05rem] tabular-nums text-white">
+              <span className="min-w-[1.1rem] shrink-0 rounded-full bg-[var(--link)] px-1.5 text-center font-mono text-[0.6875rem] leading-[1.05rem] tabular-nums text-white">
                 {c.unread}
               </span>
             )}
           </span>
           {!system && (
-            <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[0.56rem] uppercase tracking-[0.1em]">
+            <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[0.6875rem] uppercase tracking-[0.1em]">
               {c.resolved ? (
                 <span className="text-[var(--fg-faint)]">Done</span>
               ) : later ? (
-                <span className="text-[var(--color-signal-dim)]">
+                <span className="text-[var(--signal-ink)]">
                   Later · back {shortTime(c.later_until)} {new Date(c.later_until!).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}
                 </span>
               ) : open ? (
@@ -828,7 +828,7 @@ function SearchResults({
   const lower = q.toLowerCase();
   return (
     <>
-      <p className="px-4 pb-2 pt-3 font-mono text-[0.58rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+      <p className="px-4 pb-2 pt-3 font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
         {hits.length} {hits.length === 1 ? "message says" : "messages say"} &ldquo;{q}&rdquo;
       </p>
       <ul>
@@ -847,7 +847,7 @@ function SearchResults({
               >
                 <span className="flex items-baseline justify-between gap-2">
                   <span className="truncate text-sm font-semibold">{h.who}</span>
-                  <span className="shrink-0 font-mono text-[0.58rem] uppercase tabular-nums text-[var(--fg-faint)]">
+                  <span className="shrink-0 font-mono text-[0.6875rem] uppercase tabular-nums text-[var(--fg-faint)]">
                     {shortTime(h.sent_at)}
                   </span>
                 </span>
@@ -1013,7 +1013,7 @@ function Thread({
 
   if (error) {
     return (
-      <p role="alert" className="m-auto px-6 text-sm text-[var(--color-signal)]">
+      <p role="alert" className="m-auto px-6 text-sm text-[var(--signal-ink)]">
         {error}
       </p>
     );
@@ -1059,7 +1059,7 @@ function Thread({
                   className={`group flex flex-col ${m.id === focusId ? "[&_.bub]:ring-2 [&_.bub]:ring-[var(--color-signal)]" : ""}`}
                 >
                   {day && (
-                    <p className="my-3 self-center rounded border border-[var(--hairline)] bg-[var(--panel)] px-2.5 py-1 font-mono text-[0.58rem] uppercase tracking-[0.12em] text-[var(--fg-dim)]">
+                    <p className="my-3 self-center rounded border border-[var(--hairline)] bg-[var(--panel)] px-2.5 py-1 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--fg-dim)]">
                       {day}
                     </p>
                   )}
@@ -1071,7 +1071,7 @@ function Thread({
                   />
                   {m.type !== "reaction" && m.type !== "note" && m.id > 0 && (
                     <p
-                      className={`mt-1 font-mono text-[0.58rem] uppercase tracking-[0.12em] sm:opacity-0 sm:transition-opacity sm:group-hover:opacity-100 sm:focus-within:opacity-100 ${
+                      className={`mt-1 font-mono text-[0.6875rem] uppercase tracking-[0.12em] sm:opacity-0 sm:transition-opacity sm:group-hover:opacity-100 sm:focus-within:opacity-100 ${
                         m.direction === "out" ? "text-right" : ""
                       } ${active === m.id ? "" : "max-sm:hidden"}`}
                     >
@@ -1127,7 +1127,7 @@ function MediaViewer({ message, onClose }: { message: InboxMessage | null; onClo
         <div className="flex h-full flex-col sm:h-[min(42rem,calc(100dvh-3rem))]">
           <div className="flex flex-none items-center gap-4 border-b border-[var(--hairline)] px-5 py-3">
             <div className="min-w-0">
-              <p className="font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+              <p className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
                 {isPdf ? "PDF" : "Image"}
                 {message.media?.size ? ` · ${size(message.media.size)}` : ""}
               </p>
@@ -1153,14 +1153,14 @@ function MediaViewer({ message, onClose }: { message: InboxMessage | null; onClo
             )}
           </div>
           <div className="flex flex-none items-center gap-2 border-t border-[var(--hairline)] bg-[var(--panel)] px-5 py-3">
-            <span className="hidden font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)] sm:inline">
+            <span className="hidden font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)] sm:inline">
               Esc closes
             </span>
             <div className="ml-auto flex items-center gap-2">
-              <a href={url} target="_blank" rel="noreferrer" className="rounded-[6px] border border-[var(--hairline)] px-3.5 py-2 font-mono text-[0.66rem] uppercase tracking-[0.12em] hover:border-[var(--fg)]">
+              <a href={url} target="_blank" rel="noreferrer" className="rounded-[6px] border border-[var(--hairline)] px-3.5 py-2 font-mono text-[0.6875rem] uppercase tracking-[0.12em] hover:border-[var(--fg)]">
                 Open in a tab
               </a>
-              <a href={url} download={message.media?.name ?? undefined} className="rounded-[6px] bg-[var(--fg)] px-3.5 py-2 font-mono text-[0.66rem] uppercase tracking-[0.12em] text-[var(--ground)]">
+              <a href={url} download={message.media?.name ?? undefined} className="rounded-[6px] bg-[var(--fg)] px-3.5 py-2 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--ground)]">
                 Download
               </a>
             </div>
@@ -1290,7 +1290,7 @@ function ThreadHeader({
           <p className="flex items-center gap-2 text-sm font-medium">
             <span className="truncate">{who(contact)}</span>
             {contact.client && (
-              <span className="flex-none rounded-[4px] border border-[color-mix(in_oklab,var(--link)_35%,transparent)] px-1.5 py-px font-mono text-[0.54rem] uppercase tracking-[0.1em] text-[var(--link)]">
+              <span className="flex-none rounded-[4px] border border-[color-mix(in_oklab,var(--link)_35%,transparent)] px-1.5 py-px font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-[var(--link)]">
                 Client
               </span>
             )}
@@ -1302,11 +1302,11 @@ function ThreadHeader({
         </div>
         {!contact.is_self && (
           <span
-            className={`hidden flex-none rounded-full px-2.5 py-1 font-mono text-[0.58rem] uppercase tracking-[0.1em] tabular-nums sm:inline ${
+            className={`hidden flex-none rounded-full px-2.5 py-1 font-mono text-[0.6875rem] uppercase tracking-[0.1em] tabular-nums sm:inline ${
               contact.resolved
                 ? "bg-[var(--color-ink-wash)] text-[var(--fg-faint)]"
                 : later
-                  ? "bg-[var(--color-signal-wash)] text-[var(--color-signal-dim)]"
+                  ? "bg-[var(--color-signal-wash)] text-[var(--signal-ink)]"
                   : windowOpen
                     ? "bg-[#1a8a5d]/10 text-[#1a8a5d]"
                     : "bg-[var(--color-ink-wash)] text-[var(--fg-faint)]"
@@ -1368,7 +1368,7 @@ function ThreadHeader({
 const pendingActions = new Map<number, { retry: () => void; remove: () => void }>();
 
 function Ticks({ status }: { status: string }) {
-  if (status === "failed") return <span className="text-[var(--color-signal)]">⚠</span>;
+  if (status === "failed") return <span className="text-[var(--signal-ink)]">⚠</span>;
   if (status === "sending") return <span className="opacity-60">…</span>;
   if (status === "read") return <span className="text-[var(--link)]">✓✓</span>;
   if (status === "delivered") return <span>✓✓</span>;
@@ -1395,13 +1395,13 @@ function Bubble({
     return (
       <div className="flex justify-end">
         <div className="bub max-w-[85%] rounded-[6px] border border-[color-mix(in_oklab,var(--color-signal)_45%,transparent)] bg-[var(--color-signal-wash)] px-3 py-2 text-sm sm:max-w-[70%]">
-          <p className="mb-1 font-mono text-[0.56rem] uppercase tracking-[0.14em] text-[var(--color-signal-dim)]">
+          <p className="mb-1 font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--signal-ink)]">
             Internal note · you
           </p>
           <p dir="auto" className="whitespace-pre-wrap break-words">
             <Formatted text={m.body ?? ""} />
           </p>
-          <p className="mt-1 text-right text-[0.62rem] tabular-nums text-[var(--fg-faint)]">
+          <p className="mt-1 text-right text-[0.6875rem] tabular-nums text-[var(--fg-faint)]">
             {new Date(m.sent_at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })} · not sent to client
           </p>
         </div>
@@ -1441,19 +1441,19 @@ function Bubble({
             <p className="mt-1 text-xs text-[var(--fg-faint)]">Sending in the background. You can keep working.</p>
           )}
           {m.local && m.status === "failed" && (
-            <p className="mt-1 flex flex-wrap items-center gap-x-4 text-xs text-[var(--color-signal)]">
+            <p className="mt-1 flex flex-wrap items-center gap-x-4 text-xs text-[var(--signal-ink)]">
               <span>{m.error ?? "It was not sent."}</span>
               <button type="button" onClick={() => pendingActions.get(m.id)?.retry()} className="inline-flex min-h-11 items-center font-mono sm:min-h-6 uppercase tracking-[0.1em] text-[var(--link)] hover:underline">
                 Retry
               </button>
-              <button type="button" onClick={() => pendingActions.get(m.id)?.remove()} className="inline-flex min-h-11 items-center font-mono sm:min-h-6 uppercase tracking-[0.1em] text-[var(--fg-faint)] hover:text-[var(--color-signal)]">
+              <button type="button" onClick={() => pendingActions.get(m.id)?.remove()} className="inline-flex min-h-11 items-center font-mono sm:min-h-6 uppercase tracking-[0.1em] text-[var(--fg-faint)] hover:text-[var(--signal-ink)]">
                 Remove
               </button>
             </p>
           )}
-          {!m.local && m.error && <p className="mt-1 text-xs text-[var(--color-signal)]">{m.error}</p>}
+          {!m.local && m.error && <p className="mt-1 text-xs text-[var(--signal-ink)]">{m.error}</p>}
           <p
-            className={`mt-1 flex items-center gap-1.5 text-[0.62rem] tabular-nums text-[var(--fg-faint)] ${
+            className={`mt-1 flex items-center gap-1.5 text-[0.6875rem] tabular-nums text-[var(--fg-faint)] ${
               mine ? "justify-end" : "justify-start"
             }`}
           >
@@ -1475,7 +1475,7 @@ function Bubble({
         }`}
       >
         {m.source && SOURCE_LABEL[m.source] && (
-          <p className="mb-1 font-mono text-[0.56rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+          <p className="mb-1 font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
             {SOURCE_LABEL[m.source]}
             {m.type === "template" ? " · template" : ""}
           </p>
@@ -1546,9 +1546,9 @@ function Bubble({
         )}
         {m.type === "location" && m.body && <p className="mt-1 text-xs text-[var(--fg-dim)]">{m.body}</p>}
 
-        {m.error && <p className="mt-1 text-xs text-[var(--color-signal)]">{m.error}</p>}
+        {m.error && <p className="mt-1 text-xs text-[var(--signal-ink)]">{m.error}</p>}
 
-        <p className="mt-1 flex items-center justify-end gap-1.5 text-[0.62rem] tabular-nums text-[var(--fg-faint)]">
+        <p className="mt-1 flex items-center justify-end gap-1.5 text-[0.6875rem] tabular-nums text-[var(--fg-faint)]">
           {new Date(m.sent_at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}
           {mine && <Ticks status={m.status} />}
         </p>
@@ -1576,15 +1576,15 @@ function DocumentChip({
 }) {
   const inner = (
     <span className="flex items-center gap-2.5 rounded bg-[color-mix(in_oklab,var(--fg)_6%,transparent)] px-2.5 py-2">
-      <span className="font-mono text-[0.6rem] font-bold text-[var(--color-signal)]">
+      <span className="font-mono text-[0.6875rem] font-bold text-[var(--signal-ink)]">
         {name.split(".").pop()?.slice(0, 4).toUpperCase() || "FILE"}
       </span>
       <span className="min-w-0">
         <span className="block truncate text-xs">{name}</span>
-        {detail && <span className="block text-[0.65rem] text-[var(--fg-faint)]">{detail}</span>}
+        {detail && <span className="block text-[0.6875rem] text-[var(--fg-faint)]">{detail}</span>}
       </span>
       {url && (
-        <span className="ml-auto font-mono text-[0.56rem] uppercase tracking-[0.1em] text-[var(--link)]">
+        <span className="ml-auto font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-[var(--link)]">
           {onView ? "Preview" : "↓"}
         </span>
       )}
@@ -1821,7 +1821,7 @@ function Composer({
   }
 
   const seg = (on: boolean) =>
-    `rounded-[5px] px-2.5 py-1 font-mono text-[0.58rem] uppercase tracking-[0.12em] ${
+    `rounded-[5px] px-2.5 py-1 font-mono text-[0.6875rem] uppercase tracking-[0.12em] ${
       on ? "bg-[var(--fg)] text-[var(--ground)]" : "text-[var(--fg-faint)] hover:text-[var(--fg)]"
     }`;
 
@@ -1829,7 +1829,7 @@ function Composer({
     <div className="relative border-t border-[var(--hairline)] bg-[var(--panel)] px-3 py-2.5">
       {matches.length > 0 && (
         <div className="absolute bottom-full left-3 mb-1 w-[min(26rem,calc(100%-2rem))] overflow-hidden rounded-[6px] border border-[var(--hairline)] bg-[var(--panel)]">
-          <p className="bg-[var(--color-ink-wash)] px-3 py-1.5 font-mono text-[0.56rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+          <p className="bg-[var(--color-ink-wash)] px-3 py-1.5 font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
             Saved replies · ↑↓ choose · Enter inserts · Esc closes
           </p>
           {matches.map((r) => (
@@ -1839,7 +1839,7 @@ function Composer({
               onClick={() => setText(r.body)}
               className="flex w-full gap-3 border-t border-[var(--hairline)] px-3 py-2 text-left text-sm hover:bg-[color-mix(in_oklab,var(--link)_8%,transparent)]"
             >
-              <span className="flex-none font-mono text-[0.66rem] text-[var(--link)]">/{r.shortcut}</span>
+              <span className="flex-none font-mono text-[0.6875rem] text-[var(--link)]">/{r.shortcut}</span>
               <span className="truncate text-[var(--fg-dim)]">{r.body}</span>
             </button>
           ))}
@@ -1855,9 +1855,9 @@ function Composer({
             Note
           </button>
         </div>
-        <span className="font-mono text-[0.56rem] uppercase tracking-[0.1em] tabular-nums text-[var(--fg-faint)]">
+        <span className="font-mono text-[0.6875rem] uppercase tracking-[0.1em] tabular-nums text-[var(--fg-faint)]">
           {mode === "note" ? (
-            <span className="text-[var(--color-signal-dim)]">Not sent to the client</span>
+            <span className="text-[var(--signal-ink)]">Not sent to the client</span>
           ) : open ? (
             <span className="text-[#1a8a5d]">Reply window open · {left(contact.reply_until!, now)}</span>
           ) : (
@@ -1878,14 +1878,14 @@ function Composer({
             <div className="mb-2 flex flex-wrap items-center gap-3 text-xs">
               {isVoice && voiceUrl ? (
                 <>
-                  <span className="font-mono text-[0.58rem] uppercase tracking-[0.12em] text-[var(--fg-faint)]">Voice note</span>
+                  <span className="font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--fg-faint)]">Voice note</span>
                   <VoicePlayer src={voiceUrl} mine />
                 </>
               ) : (
                 <span className="truncate">{file.name}</span>
               )}
               <span className="text-[var(--fg-faint)]">{size(file.size)}</span>
-              <button type="button" onClick={() => attach(null)} className="text-[var(--fg-faint)] hover:text-[var(--color-signal)]">
+              <button type="button" onClick={() => attach(null)} className="text-[var(--fg-faint)] hover:text-[var(--signal-ink)]">
                 {isVoice ? "Discard" : "Remove"}
               </button>
             </div>
@@ -1899,14 +1899,14 @@ function Composer({
               <button
                 type="button"
                 onClick={() => stopRecording(false)}
-                className="ml-auto rounded-[6px] border border-[var(--hairline)] px-3 py-3 font-mono text-[0.66rem] uppercase tracking-[0.12em] hover:border-[var(--fg)] sm:py-2"
+                className="ml-auto rounded-[6px] border border-[var(--hairline)] px-3 py-3 font-mono text-[0.6875rem] uppercase tracking-[0.12em] hover:border-[var(--fg)] sm:py-2"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={() => stopRecording(true)}
-                className="rounded-[6px] bg-[var(--fg)] px-4 py-3 font-mono text-[0.66rem] uppercase tracking-[0.12em] text-[var(--ground)] sm:py-2"
+                className="rounded-[6px] bg-[var(--fg)] px-4 py-3 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--ground)] sm:py-2"
               >
                 Stop
               </button>
@@ -1985,14 +1985,14 @@ function Composer({
                   type="button"
                   onClick={mode === "note" ? addNote : send}
                   disabled={busy || (!text.trim() && !file)}
-                  className="h-11 shrink-0 rounded-[6px] bg-[var(--fg)] px-4 font-mono text-[0.66rem] uppercase tracking-[0.12em] text-[var(--ground)] disabled:opacity-35 sm:h-10"
+                  className="h-11 shrink-0 rounded-[6px] bg-[var(--fg)] px-4 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--ground)] disabled:opacity-35 sm:h-10"
                 >
                   {busy ? (mode === "note" ? "Saving…" : "Sending…") : mode === "note" ? "Add note" : "Send"}
                 </button>
               )}
             </div>
           )}
-          <p className="mt-1.5 font-mono text-[0.56rem] uppercase tracking-[0.1em] text-[var(--fg-faint)]">
+          <p className="mt-1.5 font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-[var(--fg-faint)]">
             {mode === "note" ? "Enter adds · only the team sees it" : "Enter sends · Shift+Enter new line · / saved replies"}
           </p>
         </>
@@ -2036,7 +2036,7 @@ function QuickReplyManager({
   return (
     <Modal open={open} onClose={onClose} label="Quick replies">
       <div className="w-[min(34rem,calc(100vw-3rem))] p-5">
-        <p className="font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">Quick replies</p>
+        <p className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">Quick replies</p>
         <p className="mt-1 text-sm text-[var(--fg-dim)]">Type / in the reply box and pick one. Saved for everyone on the team.</p>
         <ul className="mt-4 divide-y divide-[var(--hairline)] border border-[var(--hairline)]">
           {items.length === 0 && <li className="px-3 py-3 text-sm text-[var(--fg-faint)]">None yet.</li>}
@@ -2047,7 +2047,7 @@ function QuickReplyManager({
               <button
                 type="button"
                 onClick={() => admin.removeQuickReply(r.id).then(onChanged)}
-                className="flex-none text-xs text-[var(--fg-faint)] hover:text-[var(--color-signal)]"
+                className="flex-none text-xs text-[var(--fg-faint)] hover:text-[var(--signal-ink)]"
               >
                 Delete
               </button>
@@ -2074,12 +2074,12 @@ function QuickReplyManager({
           />
         </div>
         <div className="mt-4 flex items-center justify-between">
-          <span className="font-mono text-[0.56rem] uppercase tracking-[0.12em] text-[var(--fg-faint)]">Esc closes</span>
+          <span className="font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--fg-faint)]">Esc closes</span>
           <button
             type="button"
             onClick={add}
             disabled={busy || !shortcut.trim() || !body.trim()}
-            className="rounded-[6px] bg-[var(--fg)] px-4 py-2 font-mono text-[0.66rem] uppercase tracking-[0.12em] text-[var(--ground)] disabled:opacity-35"
+            className="rounded-[6px] bg-[var(--fg)] px-4 py-2 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--ground)] disabled:opacity-35"
           >
             Save
           </button>
@@ -2146,8 +2146,8 @@ function ClientRail({ contact, onLinked }: { contact: InboxContact | null; onLin
     };
   }, [clientId]);
 
-  const heading = "px-5 pb-1.5 pt-4 font-mono text-[0.58rem] uppercase tracking-[0.16em] text-[var(--fg-faint)]";
-  const label = "font-mono text-[0.62rem] uppercase tracking-[0.1em] text-[var(--fg-faint)]";
+  const heading = "px-5 pb-1.5 pt-4 font-mono text-[0.6875rem] uppercase tracking-[0.16em] text-[var(--fg-faint)]";
+  const label = "font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-[var(--fg-faint)]";
 
   let openTasks: number | null = null;
   let lastInvoice: string | null = null;

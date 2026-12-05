@@ -306,7 +306,7 @@ export default function CalendarPage() {
 
   if (error) {
     return (
-      <p role="alert" className="text-sm text-[var(--color-signal)]">
+      <p role="alert" className="text-sm text-[var(--signal-ink)]">
         {error}
       </p>
     );
@@ -475,7 +475,7 @@ export default function CalendarPage() {
           {Array.from({ length: to - from }, (_, i) => (
             <span
               key={i}
-              className="absolute left-0 -translate-y-1/2 pl-1 font-mono text-[0.58rem] tracking-normal text-[var(--fg-faint)]"
+              className="absolute left-0 -translate-y-1/2 pl-1 font-mono text-[0.6875rem] tracking-normal text-[var(--fg-faint)]"
               style={{ top: i * HH + (i === 0 ? 8 : 0) }}
             >
               {pad(from + i)}:00
@@ -551,7 +551,7 @@ export default function CalendarPage() {
                       {t.title}
                     </span>
                     {view === "day" && (
-                      <span className="truncate font-mono text-[0.56rem] uppercase tracking-[0.1em] text-[var(--fg-faint)]">
+                      <span className="truncate font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-[var(--fg-faint)]">
                         {t.due_time?.slice(0, 5)} · {linkLabel(t) || "No client"}
                       </span>
                     )}
@@ -584,7 +584,7 @@ export default function CalendarPage() {
                 }}
                 className={`min-w-0 flex-1 border-l border-[var(--hairline)] py-2 text-center ${isToday ? "bg-[var(--color-jx-wash)]" : ""}`}
               >
-                <span className="block font-mono text-[0.58rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+                <span className="block font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
                   {wd(d)}
                 </span>
                 <span className={`font-display text-lg font-bold ${isToday ? "text-[var(--color-jx-deep)]" : ""}`}>
@@ -610,7 +610,7 @@ export default function CalendarPage() {
         <div className="rounded-[6px] border border-[var(--hairline)] bg-[var(--panel)] p-2">
           <div className="grid grid-cols-7 text-center">
             {WD.map((d) => (
-              <span key={d} className="pb-1 font-mono text-[0.58rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+              <span key={d} className="pb-1 font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
                 {d.slice(0, 1)}
                 <span className="hidden md:inline">{d.slice(1)}</span>
               </span>
@@ -646,14 +646,14 @@ export default function CalendarPage() {
                       />
                     ))}
                     {iv.length > 0 && <i className="h-1.5 w-1.5 rounded-full border border-[var(--color-signal)] bg-white" />}
-                    {ts.length > 3 && <span className="font-mono text-[0.5rem]">+{ts.length - 3}</span>}
+                    {ts.length > 3 && <span className="font-mono text-[0.6875rem]">+{ts.length - 3}</span>}
                   </span>
                 </button>
               );
             })}
           </div>
         </div>
-        <p className="mb-2 mt-5 font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+        <p className="mb-2 mt-5 font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
           {wd(parse(selected))} {parse(selected).getDate()} {MONTHS[parse(selected).getMonth()]} · {sel.length + inv.length} items
         </p>
         {sel.length + inv.length === 0 ? (
@@ -676,7 +676,7 @@ export default function CalendarPage() {
                     <span className="block text-sm font-medium">
                       {i.number ?? "Invoice"} due · {i.client ?? i.bill_to}
                     </span>
-                    <span className="font-mono text-[0.6rem] uppercase tracking-[0.12em] text-[var(--fg-faint)]">
+                    <span className="font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--fg-faint)]">
                       Opens the client
                     </span>
                   </span>
@@ -709,7 +709,7 @@ export default function CalendarPage() {
         {groups.map((g) => (
           <section key={g.key}>
             <h2
-              className={`mb-2 font-mono text-[0.62rem] uppercase tracking-[0.14em] ${g.key === "late" ? "text-[var(--color-signal-dim)]" : "text-[var(--fg-faint)]"}`}
+              className={`mb-2 font-mono text-[0.6875rem] uppercase tracking-[0.14em] ${g.key === "late" ? "text-[var(--signal-ink)]" : "text-[var(--fg-faint)]"}`}
             >
               {g.title} <span className="ml-1">{g.rows.length}</span>
             </h2>
@@ -738,8 +738,8 @@ export default function CalendarPage() {
         </button>
         <button type="button" {...dragProps(t)} onClick={() => setOpenId(t.id)} className="min-w-0 flex-1 py-2 text-left">
           <span className="block truncate text-sm font-medium">{t.title}</span>
-          <span className="block truncate font-mono text-[0.58rem] uppercase tracking-[0.1em] text-[var(--fg-faint)]">
-            {t.due_on && t.due_on < now ? <span className="text-[var(--color-signal-dim)]">{when(t.due_on).label} · </span> : null}
+          <span className="block truncate font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-[var(--fg-faint)]">
+            {t.due_on && t.due_on < now ? <span className="text-[var(--signal-ink)]">{when(t.due_on).label} · </span> : null}
             {linkLabel(t) || "No client"}
           </span>
         </button>
@@ -748,7 +748,7 @@ export default function CalendarPage() {
     );
   }
   const miniBtn =
-    "flex h-11 items-center rounded-[4px] border border-[var(--color-jx)] px-3 font-mono text-[0.62rem] uppercase tracking-[0.1em] text-[var(--color-jx-deep)] md:h-9";
+    "flex h-11 items-center rounded-[4px] border border-[var(--color-jx)] px-3 font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-[var(--color-jx-deep)] md:h-9";
 
   const tomorrow = ymd(addDays(parse(now), 1));
 
@@ -801,7 +801,7 @@ export default function CalendarPage() {
             role="tab"
             aria-selected={view === v.key}
             onClick={() => choose(v.key)}
-            className={`flex h-11 items-center px-3 font-mono text-[0.66rem] uppercase tracking-[0.12em] md:h-9 ${
+            className={`flex h-11 items-center px-3 font-mono text-[0.6875rem] uppercase tracking-[0.12em] md:h-9 ${
               view === v.key ? "rounded-[3px] bg-[var(--fg)] text-white" : "text-[var(--fg-dim)]"
             }`}
           >
@@ -815,7 +815,7 @@ export default function CalendarPage() {
           type="button"
           onClick={() => setLateOpen(true)}
           disabled={late.length === 0}
-          className={`${chip} ${late.length ? "border-[var(--color-signal)] bg-[var(--color-signal-wash)] text-[var(--color-signal-dim)]" : "border-[var(--hairline)] text-[var(--fg-faint)]"}`}
+          className={`${chip} ${late.length ? "border-[var(--color-signal)] bg-[var(--color-signal-wash)] text-[var(--signal-ink)]" : "border-[var(--hairline)] text-[var(--fg-faint)]"}`}
         >
           Late {late.length}
         </button>
@@ -865,7 +865,7 @@ export default function CalendarPage() {
           <span>
             Tap a day or an hour for <strong className="font-medium">{placing.title}</strong>.
           </span>
-          <button type="button" onClick={() => setPlacing(null)} className="h-11 px-2 font-mono text-[0.62rem] uppercase tracking-[0.1em]">
+          <button type="button" onClick={() => setPlacing(null)} className="h-11 px-2 font-mono text-[0.6875rem] uppercase tracking-[0.1em]">
             Cancel
           </button>
         </div>

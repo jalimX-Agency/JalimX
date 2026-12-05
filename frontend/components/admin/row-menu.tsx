@@ -138,7 +138,7 @@ export function RowMenu({ items, label }: { items: RowMenuItem[]; label: string 
                 it.run();
               }}
               className={`flex min-h-11 w-full items-center gap-2.5 px-3 py-2 text-left text-sm hover:bg-[color-mix(in_oklab,var(--fg)_5%,transparent)] focus:bg-[color-mix(in_oklab,var(--fg)_5%,transparent)] focus:outline-none lg:min-h-9 ${
-                it.hot ? "text-[var(--color-signal-dim)]" : ""
+                it.hot ? "text-[var(--signal-ink)]" : ""
               } ${i === 0 ? "font-medium" : ""}`}
             >
               <span className={`flex size-4 flex-none items-center justify-center ${it.hot ? "" : "text-[var(--fg-dim)]"}`}>{it.icon}</span>

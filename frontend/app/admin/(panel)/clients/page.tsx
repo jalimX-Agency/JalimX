@@ -58,7 +58,7 @@ function Clients() {
 
   return (
     <div className="max-w-5xl">
-      <p className="font-mono text-[0.66rem] uppercase tracking-[0.16em] text-[var(--fg-faint)]">
+      <p className="font-mono text-[0.6875rem] uppercase tracking-[0.16em] text-[var(--fg-faint)]">
         Agency
       </p>
       <div className="mt-3 flex flex-wrap items-end justify-between gap-4">
@@ -66,7 +66,7 @@ function Clients() {
         <button
           type="button"
           onClick={() => setNewOpen(true)}
-          className="rounded-[4px] bg-[var(--fg)] px-4 py-2.5 font-mono text-[0.66rem] uppercase tracking-[0.12em] text-[var(--ground)] max-sm:w-full"
+          className="rounded-[4px] bg-[var(--fg)] px-4 py-2.5 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--ground)] max-sm:w-full"
         >
           + New client
         </button>
@@ -77,7 +77,7 @@ function Clients() {
             {clients.length} {clients.length === 1 ? "client" : "clients"}.
           </strong>{" "}
           {withoutIce.length > 0 && (
-            <span className="text-[var(--color-signal)]">
+            <span className="text-[var(--signal-ink)]">
               {withoutIce.length} {withoutIce.length === 1 ? "is" : "are"} missing an ICE
             </span>
           )}
@@ -99,7 +99,7 @@ function Clients() {
             <button
               type="button"
               onClick={() => setMissingIce(false)}
-              className={`rounded-full border px-3 py-1.5 font-mono text-[0.6rem] uppercase tracking-[0.1em] ${
+              className={`rounded-full border px-3 py-1.5 font-mono text-[0.6875rem] uppercase tracking-[0.1em] ${
                 missingIce
                   ? "border-[var(--hairline)] text-[var(--fg-dim)]"
                   : "border-[var(--fg)] bg-[var(--fg)] text-[var(--ground)]"
@@ -111,10 +111,10 @@ function Clients() {
               <button
                 type="button"
                 onClick={() => setMissingIce(true)}
-                className={`rounded-full border px-3 py-1.5 font-mono text-[0.6rem] uppercase tracking-[0.1em] ${
+                className={`rounded-full border px-3 py-1.5 font-mono text-[0.6875rem] uppercase tracking-[0.1em] ${
                   missingIce
-                    ? "border-[var(--color-signal)] bg-[var(--color-signal-wash)] text-[var(--color-signal)]"
-                    : "border-[color-mix(in_oklab,var(--color-signal)_40%,transparent)] text-[var(--color-signal)]"
+                    ? "border-[var(--color-signal)] bg-[var(--color-signal-wash)] text-[var(--signal-ink)]"
+                    : "border-[color-mix(in_oklab,var(--color-signal)_40%,transparent)] text-[var(--signal-ink)]"
                 }`}
               >
                 Missing ICE · {withoutIce.length}
@@ -125,7 +125,7 @@ function Clients() {
       </div>
 
       {error && (
-        <p role="alert" className="mt-8 text-sm text-[var(--color-signal)]">
+        <p role="alert" className="mt-8 text-sm text-[var(--signal-ink)]">
           {error}
         </p>
       )}
@@ -145,7 +145,7 @@ function Clients() {
             <button
               type="button"
               onClick={() => setNewOpen(true)}
-              className="mt-4 rounded-[4px] bg-[var(--fg)] px-4 py-2.5 font-mono text-[0.66rem] uppercase tracking-[0.12em] text-[var(--ground)]"
+              className="mt-4 rounded-[4px] bg-[var(--fg)] px-4 py-2.5 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--ground)]"
             >
               + Add the first one
             </button>

@@ -39,7 +39,7 @@ export default function MorePage() {
                   {r.note && <span className="block text-xs text-[var(--fg-faint)]">{r.note}</span>}
                 </span>
                 {r.badge ? (
-                  <span className="bg-[var(--color-signal)] px-2 font-mono text-[0.62rem] leading-5 text-white">{r.badge} new</span>
+                  <span className="bg-[var(--color-signal)] px-2 font-mono text-[0.6875rem] leading-5 text-white">{r.badge} new</span>
                 ) : (
                   <span className="text-[var(--fg-faint)]">›</span>
                 )}
@@ -64,7 +64,7 @@ export default function MorePage() {
           </button>
         </li>
       </ul>
-      {user && <p className="mt-4 truncate font-mono text-[0.66rem] text-[var(--fg-faint)]">{user.email}</p>}
+      {user && <p className="mt-4 truncate font-mono text-[0.6875rem] text-[var(--fg-faint)]">{user.email}</p>}
     </div>
   );
 }

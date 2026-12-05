@@ -9,7 +9,7 @@ export default function NewClientPage() {
     <div className="max-w-5xl">
       <Link
         href="/admin/clients"
-        className="font-mono text-[0.66rem] uppercase tracking-[0.14em] text-[var(--fg-faint)] hover:text-[var(--fg)]"
+        className="tap-link font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)] hover:text-[var(--fg)]"
       >
         ← Clients
       </Link>

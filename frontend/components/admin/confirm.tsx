@@ -111,8 +111,8 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
           <div className={`border-t-2 ${danger ? "border-[var(--color-signal)]" : "border-[var(--link)]"}`}>
             <div className="px-6 pt-6 pb-5">
               <p
-                className={`font-mono text-[0.6rem] uppercase tracking-[0.16em] ${
-                  danger ? "text-[var(--color-signal)]" : "text-[var(--fg-faint)]"
+                className={`font-mono text-[0.6875rem] uppercase tracking-[0.16em] ${
+                  danger ? "text-[var(--signal-ink)]" : "text-[var(--fg-faint)]"
                 }`}
               >
                 {danger ? "Cannot be undone" : "Check"}
@@ -139,7 +139,7 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
                 ref={confirmButton}
                 type="button"
                 onClick={() => answer(true)}
-                className={`px-4 py-2 font-mono text-[0.66rem] uppercase tracking-[0.12em] outline-offset-2 ${
+                className={`px-4 py-2 font-mono text-[0.6875rem] uppercase tracking-[0.12em] outline-offset-2 ${
                   danger
                     ? "bg-[var(--color-signal)] text-white"
                     : "bg-[var(--fg)] text-[var(--ground)]"

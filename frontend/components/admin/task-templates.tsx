@@ -134,7 +134,7 @@ export function UseTemplate({
         <button
           type="button"
           onClick={show}
-          className="rounded-[3px] border border-[var(--hairline)] px-3 py-2 font-mono text-[0.62rem] uppercase tracking-[0.12em] text-[var(--fg-dim)] hover:border-[var(--fg)] hover:text-[var(--fg)]"
+          className="rounded-[3px] border border-[var(--hairline)] px-3 py-2 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--fg-dim)] hover:border-[var(--fg)] hover:text-[var(--fg)]"
         >
           From a template
         </button>
@@ -142,7 +142,7 @@ export function UseTemplate({
 
       <Modal open={open} onClose={() => setOpen(false)} label="Add tasks from a template" wide>
         <div className="px-6 pt-6 pb-5">
-          <p className="font-mono text-[0.6rem] uppercase tracking-[0.16em] text-[var(--fg-faint)]">
+          <p className="font-mono text-[0.6875rem] uppercase tracking-[0.16em] text-[var(--fg-faint)]">
             From a template
           </p>
           <h2 className="mt-2 font-display text-xl font-semibold">
@@ -258,7 +258,7 @@ export function UseTemplate({
                             />
                             <span className={`min-w-0 flex-1 text-sm ${on ? "" : "text-[var(--fg-faint)] line-through"}`}>
                               {step.priority === "high" && (
-                                <span className="mr-1.5 font-mono font-bold text-[var(--color-signal)]">!</span>
+                                <span className="mr-1.5 font-mono font-bold text-[var(--signal-ink)]">!</span>
                               )}
                               {step.title}
                               {step.checklist.length > 0 && (
@@ -267,7 +267,7 @@ export function UseTemplate({
                                 </span>
                               )}
                             </span>
-                            <span className="shrink-0 font-mono text-[0.58rem] uppercase tracking-[0.12em] text-[var(--fg-faint)]">
+                            <span className="shrink-0 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--fg-faint)]">
                               {step.day === null ? "No date" : short(addDays(start, step.day))}
                             </span>
                           </label>
@@ -281,7 +281,7 @@ export function UseTemplate({
           )}
 
           {error && (
-            <p role="alert" className="mt-4 text-xs text-[var(--color-signal)]">
+            <p role="alert" className="mt-4 text-xs text-[var(--signal-ink)]">
               {error}
             </p>
           )}
@@ -299,7 +299,7 @@ export function UseTemplate({
             type="button"
             onClick={apply}
             disabled={!template || count === 0 || busy}
-            className="bg-[var(--fg)] px-4 py-2 font-mono text-[0.66rem] uppercase tracking-[0.12em] text-[var(--ground)] disabled:opacity-35"
+            className="bg-[var(--fg)] px-4 py-2 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--ground)] disabled:opacity-35"
           >
             {busy ? "Adding…" : `Add ${count} ${count === 1 ? "task" : "tasks"}`}
           </button>
@@ -355,7 +355,7 @@ export function SaveAsTemplate({ engagement }: { engagement: Engagement }) {
           }}
         >
           <div className="px-6 pt-6 pb-5">
-            <p className="font-mono text-[0.6rem] uppercase tracking-[0.16em] text-[var(--fg-faint)]">
+            <p className="font-mono text-[0.6875rem] uppercase tracking-[0.16em] text-[var(--fg-faint)]">
               Save as template
             </p>
             <h2 className="mt-2 font-display text-xl font-semibold">Keep these steps for next time</h2>
@@ -375,7 +375,7 @@ export function SaveAsTemplate({ engagement }: { engagement: Engagement }) {
               />
             </label>
             {error && (
-              <p role="alert" className="mt-3 text-xs text-[var(--color-signal)]">
+              <p role="alert" className="mt-3 text-xs text-[var(--signal-ink)]">
                 {error}
               </p>
             )}
@@ -391,7 +391,7 @@ export function SaveAsTemplate({ engagement }: { engagement: Engagement }) {
             <button
               type="submit"
               disabled={!name.trim() || busy}
-              className="bg-[var(--fg)] px-4 py-2 font-mono text-[0.66rem] uppercase tracking-[0.12em] text-[var(--ground)] disabled:opacity-35"
+              className="bg-[var(--fg)] px-4 py-2 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--ground)] disabled:opacity-35"
             >
               {busy ? "Saving…" : "Save template"}
             </button>

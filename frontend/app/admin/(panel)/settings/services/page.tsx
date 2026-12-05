@@ -47,7 +47,7 @@ export default function ServicesPage() {
 
   if (!rows) {
     return message ? (
-      <p role="alert" className="text-sm text-[var(--color-signal)]">{message}</p>
+      <p role="alert" className="text-sm text-[var(--signal-ink)]">{message}</p>
     ) : (
       <PageSkeleton>
         <PanelsSkeleton panels={4} lines={6} />
@@ -138,7 +138,7 @@ export default function ServicesPage() {
               </header>
 
               {errors[row.slug]?._ && (
-                <p role="alert" className="border-b border-[var(--hairline)] px-5 py-2.5 text-xs text-[var(--color-signal)]">
+                <p role="alert" className="border-b border-[var(--hairline)] px-5 py-2.5 text-xs text-[var(--signal-ink)]">
                   {errors[row.slug]._[0]}
                 </p>
               )}

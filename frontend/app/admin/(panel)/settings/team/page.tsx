@@ -32,7 +32,7 @@ const date = (iso: string | null) =>
 const STATUS: Record<TeamMember["status"], { label: string; tone: string }> = {
   active: { label: "Active", tone: "text-[var(--link)] border-[color-mix(in_oklab,var(--link)_40%,transparent)]" },
   invited: { label: "Invited", tone: "text-[var(--fg-dim)] border-[var(--hairline)]" },
-  disabled: { label: "Switched off", tone: "text-[var(--color-signal)] border-[color-mix(in_oklab,var(--color-signal)_40%,transparent)]" },
+  disabled: { label: "Switched off", tone: "text-[var(--signal-ink)] border-[color-mix(in_oklab,var(--color-signal)_40%,transparent)]" },
 };
 
 export default function TeamPage() {
@@ -143,7 +143,7 @@ export default function TeamPage() {
     }
   }
 
-  if (error) return <p role="alert" className="text-sm text-[var(--color-signal)]">{error}</p>;
+  if (error) return <p role="alert" className="text-sm text-[var(--signal-ink)]">{error}</p>;
   if (!members) return <p className="text-sm text-[var(--fg-faint)]">Loading the team…</p>;
 
   const assignable = roles.filter((r) => !r.locked || iAmOwner);
@@ -222,7 +222,7 @@ export default function TeamPage() {
                       <button type="button" onClick={() => resend(m)} className="text-[var(--link)] hover:underline">
                         New link
                       </button>
-                      <button type="button" onClick={() => remove(m)} className="text-[var(--fg-dim)] hover:text-[var(--color-signal)]">
+                      <button type="button" onClick={() => remove(m)} className="text-[var(--fg-dim)] hover:text-[var(--signal-ink)]">
                         Cancel invite
                       </button>
                     </>
@@ -231,7 +231,7 @@ export default function TeamPage() {
                     <button
                       type="button"
                       onClick={() => toggleActive(m)}
-                      className={m.status === "disabled" ? "text-[var(--link)] hover:underline" : "text-[var(--fg-dim)] hover:text-[var(--color-signal)]"}
+                      className={m.status === "disabled" ? "text-[var(--link)] hover:underline" : "text-[var(--fg-dim)] hover:text-[var(--signal-ink)]"}
                     >
                       {m.status === "disabled" ? "Switch back on" : "Switch off"}
                     </button>
@@ -387,12 +387,12 @@ function InviteForm({
       <label className="flex flex-col gap-1.5 text-xs text-[var(--fg-dim)]">
         Name
         <input value={name} onChange={(e) => setName(e.target.value)} required maxLength={120} className="border border-[var(--hairline)] bg-transparent px-3 py-2 text-sm text-[var(--fg)] outline-none" />
-        {errors.name && <span className="text-[var(--color-signal)]">{errors.name[0]}</span>}
+        {errors.name && <span className="text-[var(--signal-ink)]">{errors.name[0]}</span>}
       </label>
       <label className="flex flex-col gap-1.5 text-xs text-[var(--fg-dim)]">
         Email
         <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required maxLength={190} className="border border-[var(--hairline)] bg-transparent px-3 py-2 text-sm text-[var(--fg)] outline-none" />
-        {errors.email && <span className="text-[var(--color-signal)]">{errors.email[0]}</span>}
+        {errors.email && <span className="text-[var(--signal-ink)]">{errors.email[0]}</span>}
       </label>
       <label className="flex flex-col gap-1.5 text-xs text-[var(--fg-dim)]">
         Role
@@ -432,7 +432,7 @@ function InviteLink({ result, onClose }: { result: InviteResult; onClose: () => 
       <p className="text-sm font-medium">
         {result.emailed ? `Invite emailed to ${result.member.email}.` : `The email to ${result.member.email} did not go.`}
       </p>
-      {!result.emailed && result.email_error && <p className="mt-1 text-xs text-[var(--color-signal)]">{result.email_error}</p>}
+      {!result.emailed && result.email_error && <p className="mt-1 text-xs text-[var(--signal-ink)]">{result.email_error}</p>}
       <p className="mt-2 text-xs text-[var(--fg-dim)]">You can also send this link yourself, on WhatsApp for example. It works once and for 7 days.</p>
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <code className="max-w-full overflow-x-auto break-all border border-[var(--hairline)] bg-[var(--panel)] px-2 py-1 text-xs">{result.invite_url}</code>
@@ -539,7 +539,7 @@ function RoleEditor({
           placeholder="e.g. Developer, Designer, Accountant"
           className="border border-[var(--hairline)] bg-transparent px-3 py-2 text-sm text-[var(--fg)] outline-none placeholder:text-[var(--fg-faint)]"
         />
-        {error && <span className="text-[var(--color-signal)]">{error}</span>}
+        {error && <span className="text-[var(--signal-ink)]">{error}</span>}
       </label>
 
       <fieldset className="border border-[var(--hairline)] px-4 py-3">
@@ -591,7 +591,7 @@ function RoleEditor({
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         {onDelete ? (
-          <button type="button" onClick={remove} className="text-xs text-[var(--fg-dim)] hover:text-[var(--color-signal)]">
+          <button type="button" onClick={remove} className="text-xs text-[var(--fg-dim)] hover:text-[var(--signal-ink)]">
             Delete role
           </button>
         ) : (

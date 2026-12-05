@@ -131,7 +131,7 @@ export function Attachments({
             type="button"
             onClick={() => picker.current?.click()}
             disabled={progress !== null}
-            className="bg-[var(--fg)] px-4 py-2 font-mono text-[0.66rem] uppercase tracking-[0.12em] text-[var(--ground)] disabled:opacity-40"
+            className="bg-[var(--fg)] px-4 py-2 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--ground)] disabled:opacity-40"
           >
             {progress === null ? "+ Upload" : `${Math.round(progress * 100)}%`}
           </button>
@@ -150,7 +150,7 @@ export function Attachments({
           {files.map((file) => (
             <li key={file.id} className="border border-[var(--hairline)] bg-[var(--panel)] px-4 py-3">
               <span className="flex min-w-0 items-baseline gap-3">
-                <span className="w-16 shrink-0 font-mono text-[0.6rem] uppercase tracking-[0.12em] text-[var(--fg-faint)]">
+                <span className="w-16 shrink-0 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--fg-faint)]">
                   {KIND_LABEL[file.kind]}
                 </span>
                 {/* A PDF or an image opens in place, over the dialog;
@@ -194,7 +194,7 @@ export function Attachments({
                 <button
                   type="button"
                   onClick={() => remove(file)}
-                  className="text-[var(--fg-faint)] hover:text-[var(--color-signal)]"
+                  className="text-[var(--fg-faint)] hover:text-[var(--signal-ink)]"
                 >
                   Delete
                 </button>

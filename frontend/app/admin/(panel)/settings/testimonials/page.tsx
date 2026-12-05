@@ -74,7 +74,7 @@ export default function TestimonialsPage() {
       </p>
 
       {error && (
-        <p role="alert" className="mt-8 text-sm text-[var(--color-signal)]">
+        <p role="alert" className="mt-8 text-sm text-[var(--signal-ink)]">
           {error}
         </p>
       )}
@@ -297,7 +297,7 @@ function Editor({
             type="button"
             onClick={remove}
             disabled={busy}
-            className="ml-auto text-sm text-[var(--fg-faint)] hover:text-[var(--color-signal)]"
+            className="ml-auto text-sm text-[var(--fg-faint)] hover:text-[var(--signal-ink)]"
           >
             Delete
           </button>

@@ -34,9 +34,9 @@ import {
  * client" — there is nothing to tick in the everyday view.
  */
 const ACT =
-  "rounded-md border border-[var(--hairline)] bg-[var(--panel)] px-3.5 py-2 font-mono text-[0.66rem] uppercase tracking-[0.12em] transition-colors hover:border-[var(--fg)] disabled:opacity-40";
+  "rounded-md border border-[var(--hairline)] bg-[var(--panel)] px-3.5 py-2 font-mono text-[0.6875rem] uppercase tracking-[0.12em] transition-colors hover:border-[var(--fg)] disabled:opacity-40";
 const ACT_PRIMARY =
-  "rounded-md border border-[var(--fg)] bg-[var(--fg)] px-3.5 py-2 font-mono text-[0.66rem] uppercase tracking-[0.12em] text-[var(--ground)] transition-colors disabled:opacity-40";
+  "rounded-md border border-[var(--fg)] bg-[var(--fg)] px-3.5 py-2 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--ground)] transition-colors disabled:opacity-40";
 
 type Channel = "pdf" | "email" | "whatsapp";
 
@@ -94,7 +94,7 @@ export function Logins({ client, signalNew }: { client: Client; signalNew?: numb
     // Passwords and usernames: the writing assistant stays out of here.
     <section data-ai="off" className="border border-[var(--hairline)] bg-[var(--panel)]">
       <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[var(--hairline)] px-5 py-3.5">
-        <h2 className="font-mono text-[0.66rem] uppercase tracking-[0.14em] text-[var(--fg-dim)]">
+        <h2 className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-dim)]">
           {rows.length === 0 ? "Logins" : `${rows.length} ${rows.length === 1 ? "login" : "logins"}`}
         </h2>
         <div className="flex items-center gap-4">
@@ -107,7 +107,7 @@ export function Logins({ client, signalNew }: { client: Client; signalNew?: numb
                 setSearching(!searching);
                 if (!searching) setTimeout(() => searchRef.current?.focus(), 0);
               }}
-              className="font-mono text-[0.66rem] uppercase tracking-[0.12em] text-[var(--link)]"
+              className="font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--link)]"
             >
               {searching ? "Close search" : "Search ⌕"}
             </button>
@@ -116,7 +116,7 @@ export function Logins({ client, signalNew }: { client: Client; signalNew?: numb
             <button
               type="button"
               onClick={() => setOpen("new")}
-              className="font-mono text-[0.66rem] uppercase tracking-[0.12em] text-[var(--link)]"
+              className="font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--link)]"
             >
               + Add login
             </button>
@@ -125,7 +125,7 @@ export function Logins({ client, signalNew }: { client: Client; signalNew?: numb
             <button
               type="button"
               onClick={() => setSendOpen(true)}
-              className="font-mono text-[0.66rem] uppercase tracking-[0.12em] text-[var(--fg)]"
+              className="font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--fg)]"
             >
               Send to client
             </button>
@@ -246,7 +246,7 @@ export function Logins({ client, signalNew }: { client: Client; signalNew?: numb
       <Modal open={open === "new"} onClose={() => setOpen(null)} label="New login">
         <div>
           <div className="max-h-[calc(100dvh-10rem)] overflow-y-auto px-6 pt-6 pb-4">
-            <p className="mb-4 font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+            <p className="mb-4 font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
               New login
             </p>
             <LoginEditor
@@ -287,7 +287,7 @@ export function Logins({ client, signalNew }: { client: Client; signalNew?: numb
 /** The one line every dialog ends on. */
 function EscHint() {
   return (
-    <p className="border-t border-[var(--hairline)] px-6 py-3 font-mono text-[0.6rem] uppercase tracking-[0.12em] text-[var(--fg-faint)]">
+    <p className="border-t border-[var(--hairline)] px-6 py-3 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--fg-faint)]">
       Esc closes
     </p>
   );
@@ -357,7 +357,7 @@ function LoginRow({
             </a>
           )}
           {credential.username && <span>{credential.username}</span>}
-          {!credential.has_secret && <span className="text-[var(--color-signal)]">No password</span>}
+          {!credential.has_secret && <span className="text-[var(--signal-ink)]">No password</span>}
         </p>
       </div>
 
@@ -474,7 +474,7 @@ function LoginDialog({
   return (
     <div>
       <div className="max-h-[calc(100dvh-10rem)] overflow-y-auto px-6 pt-6 pb-4">
-        <p className="font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+        <p className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
           Login{work ? ` · ${work}` : ""}
         </p>
 
@@ -521,7 +521,7 @@ function LoginDialog({
 
             <ul className="mt-5 border-t border-[var(--hairline)]">
               <li className="flex items-baseline gap-3 border-b border-[var(--hairline)] py-3">
-                <span className="w-20 shrink-0 font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+                <span className="w-20 shrink-0 font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
                   User
                 </span>
                 <span className="min-w-0 flex-1 break-all text-sm">
@@ -538,12 +538,12 @@ function LoginDialog({
                 )}
               </li>
               <li className="flex items-baseline gap-3 border-b border-[var(--hairline)] py-3">
-                <span className="w-20 shrink-0 font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+                <span className="w-20 shrink-0 font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
                   Password
                 </span>
                 <span className="min-w-0 flex-1 break-all font-mono text-sm select-all">
                   {!credential.has_secret ? (
-                    <span className="font-sans text-[var(--color-signal)]">No password stored</span>
+                    <span className="font-sans text-[var(--signal-ink)]">No password stored</span>
                   ) : secret !== null ? (
                     secret || "— none stored —"
                   ) : (
@@ -571,7 +571,7 @@ function LoginDialog({
                 )}
               </li>
               <li className="flex items-baseline gap-3 py-3">
-                <span className="w-20 shrink-0 font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+                <span className="w-20 shrink-0 font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
                   Notes
                 </span>
                 <span className="min-w-0 flex-1 text-sm whitespace-pre-wrap">
@@ -600,7 +600,7 @@ function LoginDialog({
                   type="button"
                   disabled={busy}
                   onClick={remove}
-                  className="text-xs text-[var(--fg-faint)] hover:text-[var(--color-signal)]"
+                  className="text-xs text-[var(--fg-faint)] hover:text-[var(--signal-ink)]"
                 >
                   Delete this login
                 </button>
@@ -746,7 +746,7 @@ function SendDialog({
   return (
     <div>
       <div className="max-h-[calc(100dvh-10rem)] overflow-y-auto px-6 pt-6 pb-4">
-        <p className="font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+        <p className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
           Send to client
         </p>
         <h3 className="mt-1 font-display text-xl font-semibold tracking-[-0.01em]">{count}</h3>
@@ -756,7 +756,7 @@ function SendDialog({
             : "The sheet has no password: anyone who gets it can read it."}
         </p>
 
-        <p className="mt-5 font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+        <p className="mt-5 font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
           Which
         </p>
         <ul className="mt-2 border-t border-[var(--hairline)]">
@@ -774,7 +774,7 @@ function SendDialog({
           ))}
         </ul>
 
-        <p className="mt-5 font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+        <p className="mt-5 font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
           How
         </p>
         <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -882,7 +882,7 @@ function Protection({ protect, where }: { protect: boolean; where: "email" | "ch
       {where === "email" ? "never in the email." : "give it another way, never in the same chat."}
     </p>
   ) : (
-    <p className="text-xs text-[var(--color-signal)]">
+    <p className="text-xs text-[var(--signal-ink)]">
       Sent without a password — anyone who sees the {where} can open it.
     </p>
   );
@@ -918,7 +918,7 @@ function Handed({
       </p>
       {result.password && (
         <div className="mt-3 flex flex-wrap items-center gap-4">
-          <span className="font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+          <span className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
             PDF password
           </span>
           <span className="select-all border border-[var(--hairline)] bg-[var(--panel)] px-3 py-1.5 font-mono text-base tracking-wider">
@@ -942,7 +942,7 @@ function Handed({
         </div>
       )}
       {result.password && (
-        <p className="mt-2 max-w-[60ch] text-xs text-[var(--color-signal)]">
+        <p className="mt-2 max-w-[60ch] text-xs text-[var(--signal-ink)]">
           {result.via === "whatsapp"
             ? "Give this by phone or SMS, not in the same WhatsApp chat. It is shown once."
             : result.sentTo
@@ -1117,7 +1117,7 @@ function LoginEditor({
             <button
               type="button"
               onClick={() => setShowSecret((v) => !v)}
-              className="absolute inset-y-0 right-0 px-3 font-mono text-[0.6rem] uppercase tracking-[0.12em] text-[var(--fg-dim)] hover:text-[var(--fg)]"
+              className="absolute inset-y-0 right-0 px-3 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--fg-dim)] hover:text-[var(--fg)]"
             >
               {showSecret ? "Hide" : "Show"}
             </button>
@@ -1153,7 +1153,7 @@ function LoginEditor({
               type="button"
               onClick={remove}
               disabled={busy}
-              className="text-xs text-[var(--fg-dim)] hover:text-[var(--color-signal)]"
+              className="text-xs text-[var(--fg-dim)] hover:text-[var(--signal-ink)]"
             >
               Delete
             </button>
@@ -1170,7 +1170,7 @@ function LoginEditor({
             type="button"
             onClick={submit}
             disabled={busy || !input.label.trim()}
-            className="bg-[var(--fg)] px-4 py-2 font-mono text-[0.66rem] uppercase tracking-[0.12em] text-[var(--ground)] disabled:opacity-35"
+            className="bg-[var(--fg)] px-4 py-2 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--ground)] disabled:opacity-35"
           >
             {busy ? "Saving…" : "Save"}
           </button>
