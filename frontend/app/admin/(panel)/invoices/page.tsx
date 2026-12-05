@@ -34,7 +34,7 @@ const CHIPS: [InvoiceFilter, string][] = [
 ];
 
 const STATE: Record<InvoiceState, { label: string; cls: string }> = {
-  late: { label: "Late", cls: "border-[var(--color-signal)] bg-[var(--color-signal-wash)] text-[var(--color-signal-dim)]" },
+  late: { label: "Late", cls: "border-[var(--color-signal)] bg-[var(--color-signal-wash)] text-[var(--signal-ink)]" },
   waiting: { label: "Waiting", cls: "border-[var(--hairline)] text-[var(--fg-dim)]" },
   paid: { label: "Paid", cls: "border-[var(--link)] bg-[var(--color-jx-wash)] text-[var(--link)]" },
   draft: { label: "Draft", cls: "border-[var(--hairline)] text-[var(--fg-faint)]" },
@@ -187,7 +187,7 @@ export default function InvoicesPage() {
       </div>
 
       {error && (
-        <p role="alert" className="mt-5 text-sm text-[var(--color-signal)]">
+        <p role="alert" className="mt-5 text-sm text-[var(--signal-ink)]">
           {error}{" "}
           <button type="button" className="underline" onClick={reload}>
             Try again
@@ -272,7 +272,7 @@ function Kpi({
       <span className="mt-1.5 block font-display text-2xl font-bold tabular-nums">
         {whole(Number(value))} <small className="font-mono text-xs font-medium text-[var(--fg-faint)]">MAD</small>
       </span>
-      <span className={`mt-0.5 block font-mono text-xs tabular-nums ${hot ? "text-[var(--color-signal-dim)]" : "text-[var(--fg-faint)]"}`}>{note}</span>
+      <span className={`mt-0.5 block font-mono text-xs tabular-nums ${hot ? "text-[var(--signal-ink)]" : "text-[var(--fg-faint)]"}`}>{note}</span>
     </button>
   );
 }
@@ -321,7 +321,7 @@ function Row({ r, mayManage, onChanged }: { r: InvoiceRow; mayManage: boolean; o
         </span>
         <span className="block truncate text-xs text-[var(--fg-faint)]">{issued}</span>
         {due && (
-          <span className={`block text-xs ${due.late ? "font-medium text-[var(--color-signal-dim)]" : "text-[var(--fg-dim)]"}`}>
+          <span className={`block text-xs ${due.late ? "font-medium text-[var(--signal-ink)]" : "text-[var(--fg-dim)]"}`}>
             {due.text}
           </span>
         )}

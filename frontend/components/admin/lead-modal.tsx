@@ -32,9 +32,9 @@ export function whatsappLink(phone: string): string | null {
 }
 
 const ACT =
-  "rounded-md border border-[var(--hairline)] bg-[var(--panel)] px-3.5 py-2 font-mono text-[0.66rem] uppercase tracking-[0.12em] transition-colors hover:border-[var(--fg)] disabled:opacity-40";
+  "rounded-md border border-[var(--hairline)] bg-[var(--panel)] px-3.5 py-2 font-mono text-[0.6875rem] uppercase tracking-[0.12em] transition-colors hover:border-[var(--fg)] disabled:opacity-40";
 const ACT_PRIMARY =
-  "rounded-md border border-[var(--fg)] bg-[var(--fg)] px-3.5 py-2 font-mono text-[0.66rem] uppercase tracking-[0.12em] text-[var(--ground)] transition-colors disabled:opacity-40";
+  "rounded-md border border-[var(--fg)] bg-[var(--fg)] px-3.5 py-2 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--ground)] transition-colors disabled:opacity-40";
 
 const MessageIcon = () => (
   <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
@@ -212,7 +212,7 @@ export function LeadModal({
         <span className="min-w-0 flex-1">{label}</span>
         {meta && (
           <span
-            className={`shrink-0 font-mono text-[0.6rem] uppercase tracking-[0.12em] ${
+            className={`shrink-0 font-mono text-[0.6875rem] uppercase tracking-[0.12em] ${
               active ? "text-[var(--link)]" : "text-[var(--fg-faint)]"
             }`}
           >
@@ -232,7 +232,7 @@ export function LeadModal({
       </nav>
 
       <div className="mt-4">
-        <p className="mb-1.5 px-1 font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+        <p className="mb-1.5 px-1 font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
           Move to
         </p>
         <div role="radiogroup" aria-label="Status">
@@ -274,7 +274,7 @@ export function LeadModal({
         <button type="button" onClick={markUnread} className="text-[var(--fg-faint)] hover:text-[var(--fg)]">
           Mark as unread
         </button>
-        <button type="button" onClick={remove} className="text-[var(--fg-faint)] hover:text-[var(--color-signal)]">
+        <button type="button" onClick={remove} className="text-[var(--fg-faint)] hover:text-[var(--signal-ink)]">
           Delete as spam
         </button>
       </div>
@@ -287,7 +287,7 @@ export function LeadModal({
         {/* The desktop navbar: who this is, the budget, when it arrived. */}
         <div className="hidden items-center gap-4 border-b border-[var(--hairline)] px-6 py-3 sm:flex">
           <div className="min-w-0">
-            <p className="font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+            <p className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
               Lead{lead?.service_interest ? ` · ${lead.service_interest}` : " · Contact form"}
             </p>
             <h3 className="mt-0.5 flex items-center gap-2.5 font-display text-lg font-semibold tracking-[-0.01em]">
@@ -297,13 +297,13 @@ export function LeadModal({
           </div>
           <div className="ml-auto flex shrink-0 gap-7">
             <span>
-              <span className="block font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+              <span className="block font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
                 Budget
               </span>
               <span className="mt-0.5 block text-sm tabular-nums">{lead?.budget_range ?? "—"}</span>
             </span>
             <span>
-              <span className="block font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+              <span className="block font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
                 Received
               </span>
               <span className="mt-0.5 block text-sm text-[var(--fg-dim)]">{received}</span>
@@ -317,7 +317,7 @@ export function LeadModal({
             type="button"
             onClick={() => setNavOpen(true)}
             aria-label="Sections"
-            className="shrink-0 rounded-md border border-[var(--hairline)] px-2.5 py-1.5 font-mono text-[0.62rem] uppercase tracking-[0.1em] text-[var(--fg-dim)]"
+            className="shrink-0 rounded-md border border-[var(--hairline)] px-2.5 py-1.5 font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-[var(--fg-dim)]"
           >
             ☰ Sections
           </button>
@@ -334,7 +334,7 @@ export function LeadModal({
         </div>
 
         {/* The phone's fact line: the navbar's facts, one quiet row. */}
-        <p className="border-b border-[var(--hairline)] px-4 py-1.5 font-mono text-[0.6rem] uppercase tracking-[0.1em] text-[var(--fg-faint)] sm:hidden">
+        <p className="border-b border-[var(--hairline)] px-4 py-1.5 font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-[var(--fg-faint)] sm:hidden">
           {[lead?.service_interest, lead?.budget_range, received].filter(Boolean).join(" · ")}
         </p>
 
@@ -346,7 +346,7 @@ export function LeadModal({
           <div className="flex min-w-0 flex-1 flex-col overflow-hidden bg-[var(--ground)]">
             {error && (
               <div className="flex-1 overflow-y-auto px-5 py-5 sm:px-6">
-                <p role="alert" className="text-sm text-[var(--color-signal)]">{error}</p>
+                <p role="alert" className="text-sm text-[var(--signal-ink)]">{error}</p>
               </div>
             )}
             {!lead && !error && (
@@ -360,18 +360,18 @@ export function LeadModal({
                 <div className="rounded-md border border-[var(--hairline)] bg-[var(--panel)]">
                   <dl className="grid grid-cols-2 border-b border-[var(--hairline)] text-sm">
                     <div className="border-r border-[var(--hairline)] px-4 py-3">
-                      <dt className="font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">Service</dt>
+                      <dt className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">Service</dt>
                       <dd className="mt-1">{lead.service_interest || "—"}</dd>
                     </div>
                     <div className="px-4 py-3">
-                      <dt className="font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">Budget</dt>
+                      <dt className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">Budget</dt>
                       <dd className="mt-1">{lead.budget_range || "—"}</dd>
                     </div>
                   </dl>
                   <p className="whitespace-pre-wrap px-4 py-4 text-sm leading-relaxed">{lead.message}</p>
                 </div>
                 <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-                  <span className="font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+                  <span className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
                     Reach them:
                   </span>
                   <a href={`mailto:${lead.email}`} className="break-all text-[var(--link)] underline-offset-4 hover:underline">
@@ -400,7 +400,7 @@ export function LeadModal({
             {lead && section === "note" && (
               <>
                 <div className="flex-1 overflow-y-auto px-5 py-5 sm:px-6">
-                  <p className="mb-2 font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+                  <p className="mb-2 font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
                     Note · only the team sees this
                   </p>
                   <textarea
@@ -416,7 +416,7 @@ export function LeadModal({
                 {/* The save bar is pinned: the note can be long, the action
                     never scrolls away. */}
                 <div className="flex flex-none items-center gap-3 border-t border-[var(--hairline)] bg-[var(--panel)] px-5 py-3.5 sm:px-6">
-                  <span className="hidden font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)] sm:inline">
+                  <span className="hidden font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)] sm:inline">
                     Esc closes
                   </span>
                   <div className="ml-auto flex items-center gap-3">
@@ -447,7 +447,7 @@ export function LeadModal({
                   <button
                     type="button"
                     onClick={() => setNavOpen(false)}
-                    className="font-mono text-[0.66rem] uppercase tracking-[0.12em] text-[var(--link)]"
+                    className="font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--link)]"
                   >
                     ← Back
                   </button>
@@ -458,7 +458,7 @@ export function LeadModal({
           )}
         </div>
 
-        <p className="hidden border-t border-[var(--hairline)] px-6 py-3 font-mono text-[0.6rem] uppercase tracking-[0.12em] text-[var(--fg-faint)] sm:block">
+        <p className="hidden border-t border-[var(--hairline)] px-6 py-3 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--fg-faint)] sm:block">
           Esc closes
         </p>
       </div>

@@ -81,7 +81,7 @@ export function NewClientModal({
         }}
       >
         <div className="max-h-[calc(100dvh-12rem)] overflow-y-auto px-6 pt-6 pb-5">
-          <p className="font-mono text-[0.6rem] uppercase tracking-[0.16em] text-[var(--fg-faint)]">
+          <p className="font-mono text-[0.6875rem] uppercase tracking-[0.16em] text-[var(--fg-faint)]">
             New client
           </p>
 
@@ -100,7 +100,7 @@ export function NewClientModal({
               }
             }}
           />
-          {err("name") && <p className="mt-1 text-xs text-[var(--color-signal)]">{err("name")}</p>}
+          {err("name") && <p className="mt-1 text-xs text-[var(--signal-ink)]">{err("name")}</p>}
 
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             <label className="block">
@@ -131,7 +131,7 @@ export function NewClientModal({
                 onChange={(e) => set("email", e.target.value)}
               />
               {err("email") && (
-                <p className="mt-1 text-xs text-[var(--color-signal)]">{err("email")}</p>
+                <p className="mt-1 text-xs text-[var(--signal-ink)]">{err("email")}</p>
               )}
             </label>
             <label className="block">
@@ -165,7 +165,7 @@ export function NewClientModal({
                   onChange={(e) => set("ice", e.target.value)}
                 />
                 {err("ice") && (
-                  <p className="mt-1 text-xs text-[var(--color-signal)]">{err("ice")}</p>
+                  <p className="mt-1 text-xs text-[var(--signal-ink)]">{err("ice")}</p>
                 )}
               </label>
               <label className="block sm:col-span-2">
@@ -193,11 +193,11 @@ export function NewClientModal({
           <button
             type="submit"
             disabled={busy}
-            className="rounded-[3px] bg-[var(--fg)] px-3 py-2 font-mono text-[0.62rem] uppercase tracking-[0.1em] text-[var(--ground)] disabled:opacity-60"
+            className="rounded-[3px] bg-[var(--fg)] px-3 py-2 font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-[var(--ground)] disabled:opacity-60"
           >
             {busy ? "…" : "Add client"}
           </button>
-          <span className="ml-auto font-mono text-[0.58rem] text-[var(--fg-faint)]">
+          <span className="ml-auto font-mono text-[0.6875rem] text-[var(--fg-faint)]">
             Enter adds · Esc closes
           </span>
         </div>

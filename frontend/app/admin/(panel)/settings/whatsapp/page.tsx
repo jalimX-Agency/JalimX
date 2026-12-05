@@ -37,9 +37,9 @@ const STATUS: Record<string, { label: string; tone: string }> = {
     label: "In appeal",
     tone: "border-[color-mix(in_oklab,#c98a1b_70%,var(--fg))] text-[color-mix(in_oklab,#c98a1b_80%,var(--fg))]",
   },
-  REJECTED: { label: "Rejected", tone: "border-[var(--color-signal)] text-[var(--color-signal)]" },
-  PAUSED: { label: "Paused by Meta", tone: "border-[var(--color-signal)] text-[var(--color-signal)]" },
-  DISABLED: { label: "Disabled by Meta", tone: "border-[var(--color-signal)] text-[var(--color-signal)]" },
+  REJECTED: { label: "Rejected", tone: "border-[var(--color-signal)] text-[var(--signal-ink)]" },
+  PAUSED: { label: "Paused by Meta", tone: "border-[var(--color-signal)] text-[var(--signal-ink)]" },
+  DISABLED: { label: "Disabled by Meta", tone: "border-[var(--color-signal)] text-[var(--signal-ink)]" },
 };
 
 function StatusPill({ status }: { status: string | null }) {
@@ -98,7 +98,7 @@ function Preview({ body, template }: { body: string; template: ReminderTemplate 
         {template.document && (
           // The PDF sits above the words, the way WhatsApp shows it.
           <div className="mb-2.5 flex items-center gap-2 rounded bg-[color-mix(in_oklab,var(--fg)_6%,transparent)] px-2.5 py-2 text-xs" dir="ltr">
-            <span className="font-mono text-[0.6rem] font-bold text-[var(--color-signal)]">PDF</span>
+            <span className="font-mono text-[0.6875rem] font-bold text-[var(--signal-ink)]">PDF</span>
             <span className="truncate">{template.document}</span>
           </div>
         )}
@@ -136,7 +136,7 @@ export default function WhatsAppSettingsPage() {
 
   if (error) {
     return (
-      <p role="alert" className="text-sm text-[var(--color-signal)]">
+      <p role="alert" className="text-sm text-[var(--signal-ink)]">
         {error}
       </p>
     );
@@ -200,7 +200,7 @@ export default function WhatsAppSettingsPage() {
       <section className="border border-[var(--hairline)] bg-[var(--panel)] px-5 py-5">
         <h2 className="text-xs font-medium text-[var(--fg-faint)]">Connection</h2>
         {!data.configured ? (
-          <p className="mt-3 text-sm text-[var(--color-signal)]">
+          <p className="mt-3 text-sm text-[var(--signal-ink)]">
             Not connected. The WhatsApp credentials are missing from the server&apos;s environment.
           </p>
         ) : data.connection ? (
@@ -214,7 +214,7 @@ export default function WhatsAppSettingsPage() {
             </span>
           </div>
         ) : (
-          <p className="mt-3 text-sm text-[var(--color-signal)]">{data.error}</p>
+          <p className="mt-3 text-sm text-[var(--signal-ink)]">{data.error}</p>
         )}
       </section>
 
@@ -507,7 +507,7 @@ function TemplateCard({
       </header>
 
       {template.status === "REJECTED" && (
-        <p className="border-b border-[var(--hairline)] px-5 py-2.5 text-xs text-[var(--color-signal)]">
+        <p className="border-b border-[var(--hairline)] px-5 py-2.5 text-xs text-[var(--signal-ink)]">
           Meta rejected this wording{template.rejected_reason ? ` (${template.rejected_reason.toLowerCase().replace(/_/g, " ")})` : ""}.
           Change it and send it again.
         </p>
@@ -543,7 +543,7 @@ function TemplateCard({
               *Stars* make text bold on WhatsApp. {body.trim().length}/1024
             </p>
             {(error || (changed && local)) && (
-              <p role="alert" className="mt-2 text-xs text-[var(--color-signal)]">
+              <p role="alert" className="mt-2 text-xs text-[var(--signal-ink)]">
                 {error ?? local}
               </p>
             )}

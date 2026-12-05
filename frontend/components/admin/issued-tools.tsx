@@ -101,7 +101,7 @@ export function AmendForm({
 
   return (
     <div className="border border-[var(--hairline)] bg-[var(--panel)] p-5">
-      <p className="font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+      <p className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
         Change {doc.number}: prices and dates
       </p>
       <p className="mt-2 max-w-[62ch] text-xs text-[var(--fg-dim)]">
@@ -142,7 +142,7 @@ export function AmendForm({
               type="button"
               disabled={items.length === 1}
               onClick={() => setItems((rows) => rows.filter((_, n) => n !== i))}
-              className="pb-2 text-xs text-[var(--fg-faint)] hover:text-[var(--color-signal)] disabled:opacity-30"
+              className="pb-2 text-xs text-[var(--fg-faint)] hover:text-[var(--signal-ink)] disabled:opacity-30"
             >
               Remove
             </button>
@@ -156,7 +156,7 @@ export function AmendForm({
       >
         + Add a line
       </button>
-      {errors.items && <p className="mt-2 text-xs text-[var(--color-signal)]">{errors.items[0]}</p>}
+      {errors.items && <p className="mt-2 text-xs text-[var(--signal-ink)]">{errors.items[0]}</p>}
 
       <div className="mt-5 grid gap-4 sm:grid-cols-4">
         <Field label="Issue date" error={errors.issue_date?.[0]}>
@@ -194,7 +194,7 @@ export function AmendForm({
       </div>
 
       <div className="mt-5 flex flex-wrap items-center justify-between gap-4">
-        <p className={`text-sm ${tooLow ? "text-[var(--color-signal)]" : "text-[var(--fg-dim)]"}`}>
+        <p className={`text-sm ${tooLow ? "text-[var(--signal-ink)]" : "text-[var(--fg-dim)]"}`}>
           New total about {money(total / 100, doc.currency)}
           {tooLow
             ? `. That is less than the ${money(floor / 100, doc.currency)} already paid or credited: write a credit note or refund instead.`
@@ -210,7 +210,7 @@ export function AmendForm({
             type="button"
             disabled={busy || tooLow || !changed}
             onClick={save}
-            className="bg-[var(--fg)] px-5 py-2.5 font-mono text-[0.66rem] uppercase tracking-[0.12em] text-[var(--ground)] disabled:opacity-35"
+            className="bg-[var(--fg)] px-5 py-2.5 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--ground)] disabled:opacity-35"
           >
             {busy ? "Saving…" : "Save the change"}
           </button>
@@ -253,7 +253,7 @@ export function CreditNoteForm({
 
   return (
     <div className="border border-[var(--hairline)] bg-[var(--panel)] p-5">
-      <p className="font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+      <p className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
         Credit note against {doc.number}
       </p>
       <p className="mt-2 max-w-[62ch] text-xs text-[var(--fg-dim)]">
@@ -280,7 +280,7 @@ export function CreditNoteForm({
           type="button"
           disabled={busy}
           onClick={create}
-          className="bg-[var(--fg)] px-5 py-2.5 font-mono text-[0.66rem] uppercase tracking-[0.12em] text-[var(--ground)] disabled:opacity-35"
+          className="bg-[var(--fg)] px-5 py-2.5 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--ground)] disabled:opacity-35"
         >
           {busy ? "Starting…" : "Start the credit note"}
         </button>
@@ -306,10 +306,10 @@ export function RevisionHistory({ doc }: { doc: BillingDocument }) {
 
   return (
     <div className="border border-[var(--hairline)] bg-[var(--panel)] p-5">
-      <p className="font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+      <p className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
         Changes to {doc.number}
       </p>
-      {error && <p className="mt-3 text-xs text-[var(--color-signal)]">{error}</p>}
+      {error && <p className="mt-3 text-xs text-[var(--signal-ink)]">{error}</p>}
       {rows && rows.length === 0 && (
         <p className="mt-3 text-sm text-[var(--fg-dim)]">Never changed since it was issued.</p>
       )}

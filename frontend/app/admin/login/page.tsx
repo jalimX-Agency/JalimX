@@ -50,7 +50,7 @@ export default function LoginPage() {
           <span className="font-display text-[0.95rem] font-semibold uppercase tracking-[0.075em]">
             JalimX
           </span>
-          <span className="ml-auto font-mono text-[0.62rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+          <span className="ml-auto font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
             Dashboard
           </span>
         </div>
@@ -64,7 +64,7 @@ export default function LoginPage() {
               >
                 <label
                   htmlFor={f.name}
-                  className="font-mono text-[0.62rem] uppercase tracking-[0.14em] text-[var(--fg-faint)] transition-colors group-focus-within:text-[var(--link)]"
+                  className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)] transition-colors group-focus-within:text-[var(--link)]"
                 >
                   {f.label}
                 </label>
@@ -87,7 +87,7 @@ export default function LoginPage() {
           </label>
 
           {error && (
-            <p role="alert" className="mt-4 text-sm text-[var(--color-signal)]">
+            <p role="alert" className="mt-4 text-sm text-[var(--signal-ink)]">
               {error}
             </p>
           )}

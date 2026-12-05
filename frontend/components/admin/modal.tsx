@@ -76,7 +76,7 @@ export function Modal({
 /** The small uppercase caption above a field. */
 export function FieldLabel({ children }: { children: React.ReactNode }) {
   return (
-    <span className="font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+    <span className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
       {children}
     </span>
   );

@@ -59,7 +59,7 @@ export function ReportLinesModal({
       </div>
       <div className="max-h-[calc(100dvh-14rem)] overflow-y-auto px-5 pb-2 sm:px-6">
         {error ? (
-          <p role="alert" className="py-4 text-sm text-[var(--color-signal)]">
+          <p role="alert" className="py-4 text-sm text-[var(--signal-ink)]">
             {error}
           </p>
         ) : !rows ? (
@@ -90,7 +90,7 @@ export function ReportLinesModal({
                   <span className="shrink-0 text-right">
                     <span className="block text-sm tabular-nums">{money(r.total, r.currency)}</span>
                     {Number(r.balance) > 0 && (
-                      <span className="block text-xs tabular-nums text-[var(--color-signal-dim)]">
+                      <span className="block text-xs tabular-nums text-[var(--signal-ink)]">
                         {money(r.balance, r.currency)} owed
                       </span>
                     )}

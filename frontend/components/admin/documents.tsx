@@ -81,7 +81,7 @@ const daysBetween = (from: string, to: string) =>
 const CHIP_DIM = "bg-[var(--color-ink-wash)] text-[var(--fg-dim)]";
 const CHIP_BLUE = "bg-[var(--color-jx-wash)] text-[var(--link)]";
 const CHIP_GREEN = "bg-[#e8f4ee] text-[#2f9a68]";
-const CHIP_ORANGE = "bg-[var(--color-signal-wash)] text-[var(--color-signal-dim)]";
+const CHIP_ORANGE = "bg-[var(--color-signal-wash)] text-[var(--signal-ink)]";
 
 /**
  * What the row says about where the document stands, in time rather than
@@ -210,7 +210,7 @@ export function Documents({
   return (
     <section className="border border-[var(--hairline)] bg-[var(--panel)]">
       <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[var(--hairline)] px-5 py-3.5">
-        <h2 className="font-mono text-[0.66rem] uppercase tracking-[0.14em] text-[var(--fg-dim)]">
+        <h2 className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-dim)]">
           Quotes & invoices
         </h2>
         <div className="flex items-center gap-4">
@@ -218,7 +218,7 @@ export function Documents({
             type="button"
             disabled={busy}
             onClick={() => setStarting(starting === "quote" ? null : "quote")}
-            className="font-mono text-[0.66rem] uppercase tracking-[0.12em] text-[var(--link)] disabled:opacity-40"
+            className="font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--link)] disabled:opacity-40"
           >
             + Quote
           </button>
@@ -226,7 +226,7 @@ export function Documents({
             type="button"
             disabled={busy}
             onClick={() => setStarting(starting === "invoice" ? null : "invoice")}
-            className="font-mono text-[0.66rem] uppercase tracking-[0.12em] text-[var(--link)] disabled:opacity-40"
+            className="font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--link)] disabled:opacity-40"
           >
             + Invoice
           </button>
@@ -295,7 +295,7 @@ export function Documents({
                       </span>
                     )}
                     <span
-                      className={`rounded-full px-2 py-0.5 font-mono text-[0.6rem] uppercase tracking-[0.1em] ${s.chip}`}
+                      className={`rounded-full px-2 py-0.5 font-mono text-[0.6875rem] uppercase tracking-[0.1em] ${s.chip}`}
                     >
                       {s.label}
                     </span>
@@ -319,7 +319,7 @@ export function Documents({
           (openedDoc.editable ? (
             <div>
               <div className="max-h-[calc(100dvh-10rem)] overflow-y-auto px-6 pt-6">
-                <p className="font-mono text-[0.6rem] uppercase tracking-[0.16em] text-[var(--fg-faint)]">
+                <p className="font-mono text-[0.6875rem] uppercase tracking-[0.16em] text-[var(--fg-faint)]">
                   {openedDoc.type === "quote" ? "Draft quote" : "Draft invoice"}
                 </p>
                 <DraftEditor
@@ -334,7 +334,7 @@ export function Documents({
                   }}
                 />
               </div>
-              <p className="border-t border-[var(--hairline)] px-6 py-3 font-mono text-[0.6rem] uppercase tracking-[0.12em] text-[var(--fg-faint)]">
+              <p className="border-t border-[var(--hairline)] px-6 py-3 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--fg-faint)]">
                 Esc closes
               </p>
             </div>
@@ -402,7 +402,7 @@ function Starter({
 
   return (
     <div className="border-b border-[var(--hairline)] bg-[color-mix(in_oklab,var(--fg)_3%,transparent)] px-5 py-5">
-      <p className="font-mono text-[0.66rem] uppercase tracking-[0.14em] text-[var(--fg-dim)]">
+      <p className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-dim)]">
         New {type}
       </p>
 
@@ -431,7 +431,7 @@ function Starter({
           disappearing — the answer to "did I bill March?" is the point. */}
       {monthly && budget > 0 && (
         <div className="mt-5">
-          <span className="mb-2 block font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+          <span className="mb-2 block font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
             Which month
           </span>
           <div className="flex flex-wrap gap-2">
@@ -468,7 +468,7 @@ function Starter({
               type="button"
               disabled={busy}
               onClick={() => onStart(type, engagementId, "deposit")}
-              className="bg-[var(--fg)] px-4 py-2 font-mono text-[0.66rem] uppercase tracking-[0.12em] text-[var(--ground)] disabled:opacity-35"
+              className="bg-[var(--fg)] px-4 py-2 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--ground)] disabled:opacity-35"
             >
               Deposit 50% — {money(String(half), currency)}
             </button>
@@ -476,7 +476,7 @@ function Starter({
               type="button"
               disabled={busy}
               onClick={() => onStart(type, engagementId, "balance")}
-              className="border border-[var(--hairline)] px-4 py-2 font-mono text-[0.66rem] uppercase tracking-[0.12em] disabled:opacity-35"
+              className="border border-[var(--hairline)] px-4 py-2 font-mono text-[0.6875rem] uppercase tracking-[0.12em] disabled:opacity-35"
             >
               Balance 50%
             </button>
@@ -484,7 +484,7 @@ function Starter({
               type="button"
               disabled={busy}
               onClick={() => onStart(type, engagementId, "full")}
-              className="border border-[var(--hairline)] px-4 py-2 font-mono text-[0.66rem] uppercase tracking-[0.12em] disabled:opacity-35"
+              className="border border-[var(--hairline)] px-4 py-2 font-mono text-[0.6875rem] uppercase tracking-[0.12em] disabled:opacity-35"
             >
               The whole budget
             </button>
@@ -494,7 +494,7 @@ function Starter({
           type="button"
           disabled={busy}
           onClick={() => onStart(type, engagementId)}
-          className={`px-4 py-2 font-mono text-[0.66rem] uppercase tracking-[0.12em] disabled:opacity-35 ${
+          className={`px-4 py-2 font-mono text-[0.6875rem] uppercase tracking-[0.12em] disabled:opacity-35 ${
             budget > 0
               ? "text-[var(--fg-dim)] hover:text-[var(--fg)]"
               : "bg-[var(--fg)] text-[var(--ground)]"
@@ -714,7 +714,7 @@ function DraftEditor({
       </div>
 
       <div className="mt-6 border border-[var(--hairline)] bg-[var(--panel)]">
-        <div className="hidden border-b border-[var(--hairline)] px-4 py-2 font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)] sm:grid sm:grid-cols-[1fr_5rem_8rem_7rem_2rem] sm:gap-3">
+        <div className="hidden border-b border-[var(--hairline)] px-4 py-2 font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)] sm:grid sm:grid-cols-[1fr_5rem_8rem_7rem_2rem] sm:gap-3">
           <span>Description</span>
           <span className="text-right">Qty</span>
           <span className="text-right">Unit price</span>
@@ -770,7 +770,7 @@ function DraftEditor({
                   dirty();
                   setInput((i) => ({ ...i, items: i.items.filter((_, n) => n !== index) }));
                 }}
-                className="justify-self-end px-2 text-[var(--fg-faint)] hover:text-[var(--color-signal)]"
+                className="justify-self-end px-2 text-[var(--fg-faint)] hover:text-[var(--signal-ink)]"
               >
                 ×
               </button>
@@ -783,7 +783,7 @@ function DraftEditor({
             <button
               type="button"
               onClick={() => addLine({ description: "", quantity: "1", unit_price: "0" })}
-              className="font-mono text-[0.66rem] uppercase tracking-[0.12em] text-[var(--link)]"
+              className="font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--link)]"
             >
               + Add line
             </button>
@@ -806,7 +806,7 @@ function DraftEditor({
                       unit_price: work.budget ?? "0",
                     })
                   }
-                  className="font-mono text-[0.66rem] uppercase tracking-[0.12em] text-[var(--fg-dim)] hover:text-[var(--fg)]"
+                  className="font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--fg-dim)] hover:text-[var(--fg)]"
                 >
                   + {work.billing === "monthly" ? "The month" : "The whole job"}
                 </button>
@@ -817,7 +817,7 @@ function DraftEditor({
                     onClick={() =>
                       addLine({ description: `${t.name} — ${work.title}`, quantity: "1", unit_price: "0" })
                     }
-                    className="font-mono text-[0.66rem] uppercase tracking-[0.12em] text-[var(--fg-dim)] hover:text-[var(--fg)]"
+                    className="font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--fg-dim)] hover:text-[var(--fg)]"
                   >
                     + {t.name}
                   </button>
@@ -895,7 +895,7 @@ function DraftEditor({
             type="button"
             onClick={remove}
             disabled={busy}
-            className="text-xs text-[var(--fg-dim)] hover:text-[var(--color-signal)]"
+            className="text-xs text-[var(--fg-dim)] hover:text-[var(--signal-ink)]"
           >
             Delete draft
           </button>
@@ -911,7 +911,7 @@ function DraftEditor({
             type="button"
             onClick={() => save()}
             disabled={busy}
-            className="border border-[var(--hairline)] px-4 py-2 font-mono text-[0.66rem] uppercase tracking-[0.12em] disabled:opacity-35"
+            className="border border-[var(--hairline)] px-4 py-2 font-mono text-[0.6875rem] uppercase tracking-[0.12em] disabled:opacity-35"
           >
             {busy ? "Working…" : "Save draft"}
           </button>
@@ -919,7 +919,7 @@ function DraftEditor({
             type="button"
             onClick={issue}
             disabled={busy || input.items.length === 0}
-            className="bg-[var(--fg)] px-4 py-2 font-mono text-[0.66rem] uppercase tracking-[0.12em] text-[var(--ground)] disabled:opacity-35"
+            className="bg-[var(--fg)] px-4 py-2 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--ground)] disabled:opacity-35"
           >
             Issue
           </button>
@@ -1057,7 +1057,7 @@ function SendInvoiceOnWhatsApp({ doc, clientPhone }: { doc: BillingDocument; cli
         </button>
       ) : (
         <div className="w-full border border-[var(--hairline)] bg-[var(--panel)] p-4">
-          <p className="font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+          <p className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
             Send on WhatsApp
           </p>
           <div className="mt-3">
@@ -1084,7 +1084,7 @@ function SendInvoiceOnWhatsApp({ doc, clientPhone }: { doc: BillingDocument; cli
               type="button"
               onClick={send}
               disabled={busy || !to.trim()}
-              className="bg-[var(--fg)] px-4 py-2 font-mono text-[0.66rem] uppercase tracking-[0.12em] text-[var(--ground)] disabled:opacity-35"
+              className="bg-[var(--fg)] px-4 py-2 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--ground)] disabled:opacity-35"
             >
               {busy ? "Sending…" : "Send"}
             </button>
@@ -1095,7 +1095,7 @@ function SendInvoiceOnWhatsApp({ doc, clientPhone }: { doc: BillingDocument; cli
       {/* How far the last one got, from WhatsApp's own receipts. */}
       {!sentTo && doc.whatsapp && (
         <p
-          className={`mt-2 w-full text-xs ${doc.whatsapp.status === "failed" ? "text-[var(--color-signal)]" : "text-[var(--fg-faint)]"}`}
+          className={`mt-2 w-full text-xs ${doc.whatsapp.status === "failed" ? "text-[var(--signal-ink)]" : "text-[var(--fg-faint)]"}`}
         >
           Sent on WhatsApp
           {doc.whatsapp.sent_at
@@ -1116,11 +1116,11 @@ function SendInvoiceOnWhatsApp({ doc, clientPhone }: { doc: BillingDocument; cli
 }
 
 const ACT =
-  "rounded-md border border-[var(--hairline)] bg-[var(--panel)] px-3.5 py-2 font-mono text-[0.66rem] uppercase tracking-[0.12em] transition-colors hover:border-[var(--fg)] disabled:opacity-40";
+  "rounded-md border border-[var(--hairline)] bg-[var(--panel)] px-3.5 py-2 font-mono text-[0.6875rem] uppercase tracking-[0.12em] transition-colors hover:border-[var(--fg)] disabled:opacity-40";
 const ACT_PRIMARY =
-  "rounded-md border border-[var(--fg)] bg-[var(--fg)] px-3.5 py-2 font-mono text-[0.66rem] uppercase tracking-[0.12em] text-[var(--ground)] transition-colors disabled:opacity-40";
+  "rounded-md border border-[var(--fg)] bg-[var(--fg)] px-3.5 py-2 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--ground)] transition-colors disabled:opacity-40";
 const ACT_HOT =
-  "rounded-md border border-[var(--color-signal)] bg-[var(--color-signal-wash)] px-3.5 py-2 font-mono text-[0.66rem] uppercase tracking-[0.12em] text-[var(--color-signal-dim)] transition-colors hover:border-[var(--color-signal-dim)] disabled:opacity-40";
+  "rounded-md border border-[var(--color-signal)] bg-[var(--color-signal-wash)] px-3.5 py-2 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--signal-ink)] transition-colors hover:border-[var(--color-signal-dim)] disabled:opacity-40";
 
 /** One line that says where an issued document stands, in time. */
 function issuedSentence(doc: BillingDocument): { head: string; hot: boolean; tail: string | null } {
@@ -1230,7 +1230,7 @@ function IssuedPanel({
     return (
       <div>
         <div className="max-h-[calc(100dvh-10rem)] overflow-y-auto px-6 pt-6 pb-4">
-          <p className="font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+          <p className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
             Record a payment
           </p>
           <h3 className="mt-1 font-display text-xl font-semibold tracking-[-0.01em]">
@@ -1333,7 +1333,7 @@ function IssuedPanel({
                 setBusy(false);
               }
             }}
-            className="bg-[var(--fg)] px-4 py-2 font-mono text-[0.66rem] uppercase tracking-[0.12em] text-[var(--ground)] disabled:opacity-35"
+            className="bg-[var(--fg)] px-4 py-2 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--ground)] disabled:opacity-35"
           >
             {busy ? "Saving…" : "Record it"}
           </button>
@@ -1344,13 +1344,13 @@ function IssuedPanel({
   return (
     <div>
       <div className="max-h-[calc(100dvh-10rem)] overflow-y-auto px-6 pt-6 pb-4">
-        <p className="font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+        <p className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
           {typeLabel}
         </p>
         <h3 className="mt-1 flex flex-wrap items-center gap-3 font-display text-xl font-semibold tracking-[-0.01em]">
           {doc.number ?? typeLabel}
           <span
-            className={`rounded-full px-2 py-0.5 font-mono text-[0.6rem] font-normal uppercase tracking-[0.1em] ${s.chip}`}
+            className={`rounded-full px-2 py-0.5 font-mono text-[0.6875rem] font-normal uppercase tracking-[0.1em] ${s.chip}`}
           >
             {s.label}
           </span>
@@ -1381,7 +1381,7 @@ function IssuedPanel({
                   run(() => admin.refreshDocumentClient(doc.id), "Client details updated on the PDF.");
                 }
               }}
-              className="mt-3 border border-[var(--hairline)] px-3 py-2 font-mono text-[0.62rem] uppercase tracking-[0.12em] hover:border-[var(--fg)] disabled:opacity-35"
+              className="mt-3 border border-[var(--hairline)] px-3 py-2 font-mono text-[0.6875rem] uppercase tracking-[0.12em] hover:border-[var(--fg)] disabled:opacity-35"
             >
               Update client details
             </button>
@@ -1389,7 +1389,7 @@ function IssuedPanel({
         )}
 
         <p className="mt-4 text-sm leading-relaxed">
-          <span className={sentence.hot ? "font-medium text-[var(--color-signal-dim)]" : "font-medium"}>
+          <span className={sentence.hot ? "font-medium text-[var(--signal-ink)]" : "font-medium"}>
             {sentence.head}
           </span>
           {sentence.tail ? <span className="text-[var(--fg-dim)]"> {sentence.tail}</span> : null}
@@ -1520,7 +1520,7 @@ function IssuedPanel({
                         type="button"
                         disabled={busy}
                         onClick={() => run(() => admin.removePayment(p.id), "Payment removed.")}
-                        className="text-xs text-[var(--fg-faint)] hover:text-[var(--color-signal)]"
+                        className="text-xs text-[var(--fg-faint)] hover:text-[var(--signal-ink)]"
                       >
                         Remove
                       </button>
@@ -1573,7 +1573,7 @@ function IssuedPanel({
                 {/* Only while something is actually owed: "Still owed 0.00"
                     in red is a warning about nothing. */}
                 {Number(doc.totals.due) > 0 && (
-                  <div className="mt-1 flex justify-between gap-6 font-medium text-[var(--color-signal)]">
+                  <div className="mt-1 flex justify-between gap-6 font-medium text-[var(--signal-ink)]">
                     <dt>Still owed</dt>
                     <dd className="tabular-nums">{money(doc.totals.due, doc.currency)}</dd>
                   </div>
@@ -1662,7 +1662,7 @@ function IssuedPanel({
                   run(() => admin.setDocumentStatus(doc.id, "cancelled"), `${doc.number ?? "It"} is cancelled.`);
                 }
               }}
-              className="text-xs text-[var(--fg-dim)] hover:text-[var(--color-signal)]"
+              className="text-xs text-[var(--fg-dim)] hover:text-[var(--signal-ink)]"
             >
               Cancel this {doc.type}
             </button>
@@ -1707,13 +1707,13 @@ function IssuedPanel({
                 );
               }
             }}
-            className="text-xs text-[var(--fg-faint)] hover:text-[var(--color-signal)]"
+            className="text-xs text-[var(--fg-faint)] hover:text-[var(--signal-ink)]"
           >
             Delete
           </button>
         </div>
       </div>
-      <p className="border-t border-[var(--hairline)] px-6 py-3 font-mono text-[0.6rem] uppercase tracking-[0.12em] text-[var(--fg-faint)]">
+      <p className="border-t border-[var(--hairline)] px-6 py-3 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--fg-faint)]">
         Esc closes
       </p>
     </div>

@@ -114,7 +114,7 @@ function TabBar({
           >
             {t.label}
             {"badge" in t && t.badge ? (
-              <span className="absolute right-[18%] top-1.5 min-w-4 bg-[var(--color-signal)] px-1 text-center font-mono text-[0.56rem] leading-4 text-white">
+              <span className="absolute right-[18%] top-1.5 min-w-4 bg-[var(--color-signal)] px-1 text-center font-mono text-[0.6875rem] leading-4 text-white">
                 {t.badge}
               </span>
             ) : null}
@@ -174,7 +174,7 @@ export default function PanelLayout({ children }: { children: React.ReactNode })
 
   if (failed) {
     return (
-      <p role="alert" className="p-10 text-sm text-[var(--color-signal)]">
+      <p role="alert" className="p-10 text-sm text-[var(--signal-ink)]">
         {failed}
       </p>
     );
@@ -215,7 +215,7 @@ export default function PanelLayout({ children }: { children: React.ReactNode })
               if (!user || items.length === 0) return null;
               return (
               <div key={section.group} className="flex gap-px md:flex-col md:gap-0 md:[&+div]:mt-5">
-                <p className="hidden px-3 pb-1.5 font-mono text-[0.58rem] uppercase tracking-[0.14em] text-[var(--fg-faint)] md:block">
+                <p className="hidden px-3 pb-1.5 font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)] md:block">
                   {section.group}
                 </p>
                 {items.map((item) => {
@@ -249,12 +249,12 @@ export default function PanelLayout({ children }: { children: React.ReactNode })
                       <span className="flex items-center justify-between gap-3">
                         {item.label}
                         {item.href === "/admin/leads" && unread > 0 && (
-                          <span className="min-w-5 bg-[var(--color-signal)] px-1.5 text-center font-mono text-[0.6rem] leading-[1.15rem] tabular-nums text-white">
+                          <span className="min-w-5 bg-[var(--color-signal)] px-1.5 text-center font-mono text-[0.6875rem] leading-[1.15rem] tabular-nums text-white">
                             {unread}
                           </span>
                         )}
                         {item.href === "/admin/inbox" && inboxUnread > 0 && (
-                          <span className="min-w-5 bg-[var(--color-signal)] px-1.5 text-center font-mono text-[0.6rem] leading-[1.15rem] tabular-nums text-white">
+                          <span className="min-w-5 bg-[var(--color-signal)] px-1.5 text-center font-mono text-[0.6875rem] leading-[1.15rem] tabular-nums text-white">
                             {inboxUnread}
                           </span>
                         )}
@@ -278,7 +278,7 @@ export default function PanelLayout({ children }: { children: React.ReactNode })
 
           <div className="hidden md:mt-auto md:block md:border-t md:border-[var(--hairline)] md:px-5 md:py-4">
             {user ? (
-              <p className="hidden truncate font-mono text-[0.66rem] text-[var(--fg-faint)] md:block">
+              <p className="hidden truncate font-mono text-[0.6875rem] text-[var(--fg-faint)] md:block">
                 {user.email}
               </p>
             ) : (
@@ -289,14 +289,14 @@ export default function PanelLayout({ children }: { children: React.ReactNode })
                 href="/"
                 target="_blank"
                 rel="noreferrer"
-                className="hidden text-xs text-[var(--link)] underline-offset-4 hover:underline md:inline"
+                className="hidden text-xs text-[var(--link)] py-1.5 underline-offset-4 hover:underline md:inline"
               >
                 View site ↗
               </a>
               <button
                 type="button"
                 onClick={signOut}
-                className="whitespace-nowrap text-xs text-[var(--fg-dim)] hover:text-[var(--fg)]"
+                className="whitespace-nowrap py-1.5 text-xs text-[var(--fg-dim)] hover:text-[var(--fg)]"
               >
                 Sign out
               </button>
@@ -304,7 +304,7 @@ export default function PanelLayout({ children }: { children: React.ReactNode })
           </div>
         </aside>
 
-        <main className="min-w-0 flex-1 px-4 pb-28 pt-6 md:px-8 md:py-10 lg:px-12">
+        <main className="admin-main min-w-0 flex-1 px-4 pb-28 pt-6 md:px-8 md:py-10 lg:px-12">
           <ToastProvider>
             <ConfirmProvider>
               <InboxPulseProvider value={pulse}>{children}</InboxPulseProvider>

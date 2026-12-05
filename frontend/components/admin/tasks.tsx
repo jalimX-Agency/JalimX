@@ -170,7 +170,7 @@ const STATUS_TONE: Record<TaskStatus, string> = {
 export function StatusMark({ status }: { status: TaskStatus }) {
   return (
     <span
-      className={`inline-block border px-1.5 py-px font-mono text-[0.56rem] uppercase tracking-[0.12em] ${STATUS_TONE[status]}`}
+      className={`inline-block border px-1.5 py-px font-mono text-[0.6875rem] uppercase tracking-[0.12em] ${STATUS_TONE[status]}`}
     >
       {STATUS_LABEL[status]}
     </span>
@@ -238,19 +238,22 @@ export function TaskRow({
           aria-label={`Select "${task.title}"`}
         />
       )}
-      <input
-        type="checkbox"
-        className="mt-1 h-4 w-4 shrink-0 accent-[var(--color-jx)]"
-        checked={isDone}
-        onChange={onToggle}
-        aria-label={isDone ? `Mark "${task.title}" as not done` : `Mark "${task.title}" as done`}
-      />
+      {/* The label makes the tick a 44px target on a phone; the box stays small. */}
+      <label className="-m-3 flex shrink-0 cursor-pointer items-start p-3 md:m-0 md:p-0">
+        <input
+          type="checkbox"
+          className="mt-1 h-5 w-5 shrink-0 accent-[var(--color-jx)] md:h-4 md:w-4"
+          checked={isDone}
+          onChange={onToggle}
+          aria-label={isDone ? `Mark "${task.title}" as not done` : `Mark "${task.title}" as done`}
+        />
+      </label>
 
       <button type="button" onClick={onOpen} className="min-w-0 flex-1 text-left">
         <span className="flex items-baseline gap-2">
           {task.priority === "high" && !isDone && (
             <span
-              className="shrink-0 font-mono text-[0.62rem] font-bold text-[var(--color-signal)]"
+              className="shrink-0 font-mono text-[0.6875rem] font-bold text-[var(--signal-ink)]"
               title="High priority"
             >
               !
@@ -301,9 +304,9 @@ export function TaskRow({
 
       {w && (
         <span
-          className={`mt-0.5 shrink-0 font-mono text-[0.6rem] uppercase tracking-[0.12em] ${
+          className={`mt-0.5 shrink-0 font-mono text-[0.6875rem] uppercase tracking-[0.12em] ${
             w.late
-              ? "text-[var(--color-signal)]"
+              ? "text-[var(--signal-ink)]"
               : w.soon
                 ? "text-[var(--link)]"
                 : "text-[var(--fg-faint)]"
@@ -413,7 +416,7 @@ export function QuickAdd({
         <button
           type="submit"
           disabled={busy || !title.trim()}
-          className="bg-[var(--fg)] px-4 py-2 font-mono text-[0.66rem] uppercase tracking-[0.12em] text-[var(--ground)] disabled:opacity-35"
+          className="bg-[var(--fg)] px-4 py-2 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--ground)] disabled:opacity-35"
         >
           {busy ? "Adding…" : "Add"}
         </button>
@@ -564,7 +567,7 @@ export function NewTask({
         }}
       >
         <div className="max-h-[calc(100dvh-12rem)] overflow-y-auto px-6 pt-6 pb-5">
-          <p className="font-mono text-[0.6rem] uppercase tracking-[0.16em] text-[var(--fg-faint)]">
+          <p className="font-mono text-[0.6875rem] uppercase tracking-[0.16em] text-[var(--fg-faint)]">
             New task
           </p>
 
@@ -587,7 +590,7 @@ export function NewTask({
 
           {onUseTemplate && (
             <p className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs">
-              <span className="font-mono text-[0.58rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+              <span className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
                 From a template:
               </span>
               {(templates ?? []).slice(0, 3).map((t) => (
@@ -659,7 +662,7 @@ export function NewTask({
                         on
                           ? "bg-[var(--fg)] text-[var(--ground)]"
                           : p === "high"
-                            ? "font-semibold text-[var(--color-signal)]"
+                            ? "font-semibold text-[var(--signal-ink)]"
                             : "text-[var(--fg-dim)] hover:text-[var(--fg)]"
                       }`}
                     >
@@ -734,7 +737,7 @@ export function NewTask({
                           type="button"
                           aria-label={`Remove "${it.text}"`}
                           onClick={() => setList(list.filter((_, j) => j !== i))}
-                          className="px-1 text-[var(--fg-faint)] hover:text-[var(--color-signal)]"
+                          className="px-1 text-[var(--fg-faint)] hover:text-[var(--signal-ink)]"
                         >
                           ×
                         </button>
@@ -778,14 +781,14 @@ export function NewTask({
           )}
 
           {error && (
-            <p role="alert" className="mt-4 text-xs text-[var(--color-signal)]">
+            <p role="alert" className="mt-4 text-xs text-[var(--signal-ink)]">
               {error}
             </p>
           )}
         </div>
 
         <div className="flex flex-wrap items-center gap-3 border-t border-[var(--hairline)] px-6 py-4">
-          <span className="font-mono text-[0.6rem] tracking-[0.06em] text-[var(--fg-faint)]">
+          <span className="font-mono text-[0.6875rem] tracking-[0.06em] text-[var(--fg-faint)]">
             Enter adds · Esc closes
           </span>
           <span className="ml-auto flex items-center gap-3">
@@ -799,7 +802,7 @@ export function NewTask({
             <button
               type="submit"
               disabled={busy || !draft.title?.trim()}
-              className="rounded-[3px] bg-[var(--color-jx-deep)] px-4 py-2 font-mono text-[0.66rem] uppercase tracking-[0.12em] text-white hover:bg-[var(--color-jx)] disabled:opacity-35"
+              className="rounded-[3px] bg-[var(--color-jx-deep)] px-4 py-2 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-white hover:bg-[var(--color-jx)] disabled:opacity-35"
             >
               {busy ? "Adding…" : "Add task"}
             </button>
@@ -928,14 +931,14 @@ export function TaskDrawer({
       {task && draft && draft.id === task.id && (
         <div className="flex h-full flex-col">
           <header className="flex items-center justify-between gap-3 border-b border-[var(--hairline)] px-6 py-3.5">
-            <p className="font-mono text-[0.6rem] uppercase tracking-[0.16em] text-[var(--fg-faint)]">
+            <p className="font-mono text-[0.6875rem] uppercase tracking-[0.16em] text-[var(--fg-faint)]">
               {saving ? "Saving…" : task.done_at ? "Done" : "Task"}
             </p>
             <div className="flex items-center gap-4">
               <button
                 type="button"
                 onClick={remove}
-                className="text-xs text-[var(--fg-faint)] hover:text-[var(--color-signal)]"
+                className="text-xs text-[var(--fg-faint)] hover:text-[var(--signal-ink)]"
               >
                 Delete
               </button>
@@ -973,14 +976,14 @@ export function TaskDrawer({
             />
 
             {error && (
-              <p role="alert" className="text-xs text-[var(--color-signal)]">
+              <p role="alert" className="text-xs text-[var(--signal-ink)]">
                 {error}
               </p>
             )}
 
             {/* Status: four steps, one click each. */}
             <fieldset>
-              <legend className="font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+              <legend className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
                 Status
               </legend>
               <div className="mt-2 grid grid-cols-4 border border-[var(--hairline)]">
@@ -1014,7 +1017,7 @@ export function TaskDrawer({
               <div className="flex items-baseline justify-between">
                 <label
                   htmlFor="task-progress"
-                  className="font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]"
+                  className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]"
                 >
                   Progress
                 </label>
@@ -1045,7 +1048,7 @@ export function TaskDrawer({
 
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="block">
-                <span className="font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+                <span className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
                   Due
                 </span>
                 <div className="mt-2 flex gap-2">
@@ -1074,7 +1077,7 @@ export function TaskDrawer({
                 </div>
               </label>
               <label className="block">
-                <span className="font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+                <span className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
                   Priority
                 </span>
                 <select
@@ -1094,7 +1097,7 @@ export function TaskDrawer({
                 </select>
               </label>
               <label className="block">
-                <span className="font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+                <span className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
                   Repeats
                 </span>
                 <select
@@ -1116,7 +1119,7 @@ export function TaskDrawer({
               </label>
               {links && (
                 <label className="block">
-                  <span className="font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+                  <span className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
                     Linked to
                   </span>
                   <LinkSelect
@@ -1144,7 +1147,7 @@ export function TaskDrawer({
 
             {/* The checklist: the steps inside one task. */}
             <div>
-              <p className="font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+              <p className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
                 Checklist
               </p>
               {list.length > 0 && (
@@ -1171,7 +1174,7 @@ export function TaskDrawer({
                         type="button"
                         aria-label={`Remove "${item.text}"`}
                         onClick={() => setList(list.filter((_, j) => j !== i))}
-                        className="px-1 text-[var(--fg-faint)] hover:text-[var(--color-signal)]"
+                        className="px-1 text-[var(--fg-faint)] hover:text-[var(--signal-ink)]"
                       >
                         ×
                       </button>
@@ -1211,7 +1214,7 @@ export function TaskDrawer({
             )}
 
             <label className="block">
-              <span className="font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+              <span className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
                 Notes
               </span>
               <textarea
@@ -1368,7 +1371,7 @@ export function Tasks({
                   type="button"
                   aria-pressed={statusFilter === s}
                   onClick={() => setStatusFilter(statusFilter === s ? null : s)}
-                  className={`min-h-9 border px-2.5 font-mono text-[0.62rem] uppercase tracking-[0.12em] md:min-h-6 ${
+                  className={`min-h-9 border px-2.5 font-mono text-[0.6875rem] uppercase tracking-[0.12em] md:min-h-6 ${
                     statusFilter === s
                       ? "border-[var(--fg)] bg-[var(--fg)] text-[var(--paper)]"
                       : "border-[var(--hairline)] text-[var(--fg-dim)]"
@@ -1377,12 +1380,12 @@ export function Tasks({
                   {STATUS_LABEL[s]} {n}
                 </button>
               ))}
-            <span className="ml-auto font-mono text-[0.62rem] text-[var(--fg-faint)]">
+            <span className="ml-auto font-mono text-[0.6875rem] text-[var(--fg-faint)]">
               {counts[3].n}/{tasks.length} done
             </span>
             <Link
               href="/admin/calendar"
-              className="inline-flex min-h-9 items-center border border-[var(--hairline)] px-2.5 font-mono text-[0.62rem] uppercase tracking-[0.12em] text-[var(--link)] md:min-h-6"
+              className="inline-flex min-h-9 items-center border border-[var(--hairline)] px-2.5 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--link)] md:min-h-6"
             >
               Open in calendar
             </Link>
@@ -1417,7 +1420,7 @@ export function Tasks({
                 type="button"
                 onClick={() => setShowDone((v) => !v)}
                 aria-expanded={showDone}
-                className="font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)] hover:text-[var(--fg)]"
+                className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)] hover:text-[var(--fg)]"
               >
                 {showDone ? "Hide" : "Show"} done ({done.length})
               </button>
