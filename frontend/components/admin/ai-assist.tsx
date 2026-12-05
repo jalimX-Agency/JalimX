@@ -493,7 +493,7 @@ export function AiAssist() {
           title="Writing help"
           aria-label="Writing help"
           aria-expanded={menu}
-          className="pointer-events-auto fixed flex h-5 -translate-x-full items-center gap-1 px-1 font-mono text-[0.6rem] uppercase tracking-[0.1em] text-[var(--link)] hover:text-[var(--fg)]"
+          className="pointer-events-auto fixed flex h-5 -translate-x-full items-center gap-1 px-1 font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-[var(--link)] hover:text-[var(--fg)]"
           style={{ top, left: rect.right }}
         >
           <Sparkle className={`h-3 w-3 ${busyHere ? "animate-spin" : ""}`} />

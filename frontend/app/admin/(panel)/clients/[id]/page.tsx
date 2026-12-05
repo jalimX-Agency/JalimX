@@ -19,13 +19,13 @@ const money = (amount: number, currency: string) =>
 
 /* Small bordered mono buttons, the same gesture as Today's quick actions. */
 const ACT =
-  "rounded-md border border-[var(--hairline)] bg-[var(--panel)] px-3.5 py-2 font-mono text-[0.66rem] uppercase tracking-[0.12em] transition-colors hover:border-[var(--fg)] disabled:opacity-40";
+  "rounded-md border border-[var(--hairline)] bg-[var(--panel)] px-3.5 py-2 font-mono text-[0.6875rem] uppercase tracking-[0.12em] transition-colors hover:border-[var(--fg)] disabled:opacity-40";
 const ACT_HOT =
-  "rounded-md border border-[var(--color-signal)] bg-[var(--color-signal-wash)] px-3.5 py-2 font-mono text-[0.66rem] uppercase tracking-[0.12em] text-[var(--color-signal-dim)] transition-colors hover:border-[var(--color-signal-dim)] disabled:opacity-40";
+  "rounded-md border border-[var(--color-signal)] bg-[var(--color-signal-wash)] px-3.5 py-2 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--signal-ink)] transition-colors hover:border-[var(--color-signal-dim)] disabled:opacity-40";
 const CHIP =
-  "rounded-full px-2 py-0.5 font-mono text-[0.58rem] uppercase tracking-[0.08em]";
+  "rounded-full px-2 py-0.5 font-mono text-[0.6875rem] uppercase tracking-[0.08em]";
 const CHIP_N = `${CHIP} bg-[var(--color-ink-wash)] text-[var(--fg-dim)]`;
-const CHIP_DUE = `${CHIP} bg-[var(--color-signal-wash)] text-[var(--color-signal-dim)]`;
+const CHIP_DUE = `${CHIP} bg-[var(--color-signal-wash)] text-[var(--signal-ink)]`;
 
 /**
  * One client, one page.
@@ -87,7 +87,7 @@ export default function ClientPage() {
 
   if (error) {
     return (
-      <p role="alert" className="text-sm text-[var(--color-signal)]">
+      <p role="alert" className="text-sm text-[var(--signal-ink)]">
         {error}
       </p>
     );
@@ -199,7 +199,7 @@ export default function ClientPage() {
     <div className="w-full">
       <Link
         href="/admin/clients"
-        className="font-mono text-[0.66rem] uppercase tracking-[0.14em] text-[var(--fg-faint)] hover:text-[var(--fg)]"
+        className="tap-link font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)] hover:text-[var(--fg)]"
       >
         ← Clients
       </Link>
@@ -229,7 +229,7 @@ export default function ClientPage() {
         {client.email && (
           <a
             href={`mailto:${client.email}`}
-            className="break-all text-[var(--link)] underline-offset-4 hover:underline"
+            className="tap-link break-all text-[var(--link)] underline-offset-4 hover:underline"
           >
             {client.email}
           </a>
@@ -237,7 +237,7 @@ export default function ClientPage() {
         {client.phone && (
           <a
             href={`tel:${client.phone.replace(/[^\d+]/g, "")}`}
-            className="tabular-nums text-[var(--link)] underline-offset-4 hover:underline"
+            className="tap-link tabular-nums text-[var(--link)] underline-offset-4 hover:underline"
           >
             {client.phone}
           </a>
@@ -245,7 +245,7 @@ export default function ClientPage() {
         {client.city && <span>{client.city}</span>}
         {reach.length === 0 && <span className="text-[var(--fg-faint)]">No contact details yet</span>}
         {!client.ice && (
-          <span className="font-mono text-[0.66rem] uppercase tracking-[0.12em] text-[var(--color-signal)]">
+          <span className="font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--signal-ink)]">
             No ICE
           </span>
         )}
@@ -254,7 +254,7 @@ export default function ClientPage() {
             href={client.website}
             target="_blank"
             rel="noreferrer"
-            className="text-[var(--link)] underline-offset-4 hover:underline"
+            className="tap-link text-[var(--link)] underline-offset-4 hover:underline"
           >
             {client.website.replace(/^https?:\/\//, "")} ↗
           </a>
@@ -265,7 +265,7 @@ export default function ClientPage() {
       {(outstanding > 0 || running > 0 || loginCount > 0) && (
         <p className="mt-5 max-w-3xl text-[0.95rem] leading-relaxed">
           {outstanding > 0 && (
-            <span className="font-medium text-[var(--color-signal-dim)]">
+            <span className="font-medium text-[var(--signal-ink)]">
               They owe you {money(outstanding, client.currency)}
               {lateDays > 0 ? `, ${lateDays} ${lateDays === 1 ? "day" : "days"} late` : ""}.{" "}
             </span>
@@ -349,7 +349,7 @@ export default function ClientPage() {
             role="tab"
             aria-selected={tab === t}
             onClick={() => setTab(t)}
-            className={`-mb-px flex items-center gap-2 border-b px-1 pb-3 font-mono text-[0.66rem] uppercase tracking-[0.14em] transition-colors ${
+            className={`-mb-px flex items-center gap-2 border-b px-1 pb-3 font-mono text-[0.6875rem] uppercase tracking-[0.14em] transition-colors ${
               tab === t
                 ? "border-[var(--fg)] text-[var(--fg)]"
                 : "border-transparent text-[var(--fg-faint)] hover:text-[var(--fg)]"
@@ -416,7 +416,7 @@ export default function ClientPage() {
           <button
             type="button"
             onClick={remove}
-            className="text-xs text-[var(--color-signal-dim)] hover:text-[var(--color-signal)]"
+            className="text-xs text-[var(--signal-ink)] hover:text-[var(--signal-ink)]"
           >
             Delete this client
           </button>

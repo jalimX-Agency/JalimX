@@ -36,7 +36,7 @@ export function Field({
       </span>
       {children}
       {error ? (
-        <span className="mt-1 block text-xs text-[var(--color-signal)]">{error}</span>
+        <span className="mt-1 block text-xs text-[var(--signal-ink)]">{error}</span>
       ) : (
         hint && <span className="mt-1 block text-xs text-[var(--fg-faint)]">{hint}</span>
       )}
@@ -112,14 +112,17 @@ export function SaveBar({
 
   return (
     <div
-      className={`fixed inset-x-0 bottom-0 z-30 border-t border-[var(--hairline)] bg-[var(--panel)] transition-transform duration-200 md:left-60 ${
-        dirty || message || saved ? "translate-y-0" : "translate-y-full"
+      // Off screen AND out of the page for a screen reader and the Tab key
+      // until there is something to say; on a phone it sits above the tab bar.
+      aria-hidden={!(dirty || message || saved)}
+      className={`fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-30 border-t border-[var(--hairline)] bg-[var(--panel)] transition-[transform,visibility] duration-200 md:bottom-0 md:left-60 ${
+        dirty || message || saved ? "visible translate-y-0" : "invisible translate-y-[200%]"
       }`}
     >
       <div className="flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-3 md:px-8 lg:px-12">
         <p
           role="status"
-          className={`text-sm ${message ? "text-[var(--color-signal)]" : saved ? "text-[var(--link)]" : "text-[var(--fg-dim)]"}`}
+          className={`text-sm ${message ? "text-[var(--signal-ink)]" : saved ? "text-[var(--link)]" : "text-[var(--fg-dim)]"}`}
         >
           {message ?? (saved && !dirty ? savedMessage : "Unsaved changes")}
         </p>

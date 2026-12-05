@@ -47,7 +47,7 @@ export function AttachmentPreview({
         <div className="flex h-full flex-col sm:h-[min(42rem,calc(100dvh-3rem))]">
           <div className="flex flex-none items-center gap-4 border-b border-[var(--hairline)] px-5 py-3">
             <div className="min-w-0">
-              <p className="font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+              <p className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
                 {KIND_LABEL[file.kind]} · {size(file.size)}
               </p>
               <p className="mt-1 truncate text-sm font-semibold">{file.name}</p>
@@ -73,7 +73,7 @@ export function AttachmentPreview({
               </div>
             ) : (
               <div className="flex h-full flex-col items-center justify-center gap-2 p-8 text-center">
-                <p className="font-mono text-[0.66rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+                <p className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
                   No preview for this kind of file
                 </p>
                 <p className="text-sm text-[var(--fg-dim)]">
@@ -84,14 +84,14 @@ export function AttachmentPreview({
           </div>
 
           <div className="flex flex-none items-center gap-2 border-t border-[var(--hairline)] bg-[var(--panel)] px-5 py-3">
-            <span className="hidden font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)] sm:inline">
+            <span className="hidden font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)] sm:inline">
               Esc closes
             </span>
             <div className="ml-auto flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => onDelete(file)}
-                className="px-2 py-2 text-xs text-[var(--fg-faint)] hover:text-[var(--color-signal)]"
+                className="px-2 py-2 text-xs text-[var(--fg-faint)] hover:text-[var(--signal-ink)]"
               >
                 Delete
               </button>
@@ -99,13 +99,13 @@ export function AttachmentPreview({
                 href={url}
                 target="_blank"
                 rel="noreferrer"
-                className="rounded-[6px] border border-[var(--hairline)] bg-[var(--panel)] px-3.5 py-2 font-mono text-[0.66rem] uppercase tracking-[0.12em] text-[var(--fg)] hover:border-[var(--fg)]"
+                className="rounded-[6px] border border-[var(--hairline)] bg-[var(--panel)] px-3.5 py-2 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--fg)] hover:border-[var(--fg)]"
               >
                 Open in a tab
               </a>
               <a
                 href={admin.attachmentDownload(file.id)}
-                className="rounded-[6px] bg-[var(--fg)] px-4 py-2 font-mono text-[0.66rem] uppercase tracking-[0.12em] text-[var(--ground)]"
+                className="rounded-[6px] bg-[var(--fg)] px-4 py-2 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--ground)]"
               >
                 Download
               </a>

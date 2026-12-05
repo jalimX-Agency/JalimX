@@ -29,7 +29,7 @@ import {
 const STATUS: Record<AiStatus, { label: string; tone: string }> = {
   active: { label: "Active", tone: "text-[var(--link)]" },
   cooling_down: { label: "Resting", tone: "text-[var(--color-signal-dim,var(--fg-dim))]" },
-  invalid: { label: "Invalid", tone: "text-[var(--color-signal)]" },
+  invalid: { label: "Invalid", tone: "text-[var(--signal-ink)]" },
   disabled: { label: "Disabled", tone: "text-[var(--fg-faint)]" },
 };
 
@@ -147,13 +147,13 @@ export default function AiProvidersPage() {
       </p>
 
       {error && (
-        <p role="alert" className="mt-8 text-sm text-[var(--color-signal)]">
+        <p role="alert" className="mt-8 text-sm text-[var(--signal-ink)]">
           {error}
         </p>
       )}
 
       {warnings.map((w) => (
-        <p key={w} role="alert" className="mt-6 border border-[var(--color-signal)] px-4 py-3 text-sm text-[var(--color-signal)]">
+        <p key={w} role="alert" className="mt-6 border border-[var(--color-signal)] px-4 py-3 text-sm text-[var(--signal-ink)]">
           {w}
         </p>
       ))}
@@ -194,7 +194,7 @@ export default function AiProvidersPage() {
                 <div className="flex items-stretch">
                   <div className="flex shrink-0 flex-col items-center justify-center border-r border-[var(--hairline)] px-2 text-[var(--fg-faint)]">
                     <button type="button" onClick={() => move(i, -1)} disabled={i === 0} aria-label={`Move ${row.label} up`} className="px-1 hover:text-[var(--fg)] disabled:opacity-25">↑</button>
-                    <span className="font-mono text-[0.6rem] tabular-nums">{i + 1}</span>
+                    <span className="font-mono text-[0.6875rem] tabular-nums">{i + 1}</span>
                     <button type="button" onClick={() => move(i, 1)} disabled={i === rows.length - 1} aria-label={`Move ${row.label} down`} className="px-1 hover:text-[var(--fg)] disabled:opacity-25">↓</button>
                   </div>
 
@@ -220,7 +220,7 @@ export default function AiProvidersPage() {
                       {row.last_success_at ? ` · last answer ${time(row.last_success_at)}` : ""}
                     </p>
                     {row.last_error_note && row.status !== "active" && (
-                      <p className="mt-1.5 text-xs text-[var(--color-signal)]">{row.last_error_note}</p>
+                      <p className="mt-1.5 text-xs text-[var(--signal-ink)]">{row.last_error_note}</p>
                     )}
                   </div>
 
@@ -247,7 +247,7 @@ export default function AiProvidersPage() {
                     <button type="button" onClick={() => setOpen(row.id)} className="text-[var(--fg-dim)] hover:text-[var(--fg)]">
                       Edit
                     </button>
-                    <button type="button" onClick={() => remove(row)} className="text-[var(--fg-faint)] hover:text-[var(--color-signal)]">
+                    <button type="button" onClick={() => remove(row)} className="text-[var(--fg-faint)] hover:text-[var(--signal-ink)]">
                       Delete
                     </button>
                   </div>
@@ -426,7 +426,7 @@ function Editor({
         <div role="status" className="border border-[var(--hairline)] bg-[var(--ground)] px-4 py-3 text-sm">
           <ul className="flex flex-col gap-1">
             {test.checks.map((c) => (
-              <li key={c.label} className={c.ok ? "text-[var(--link)]" : c.ok === false ? "text-[var(--color-signal)]" : "text-[var(--fg-faint)]"}>
+              <li key={c.label} className={c.ok ? "text-[var(--link)]" : c.ok === false ? "text-[var(--signal-ink)]" : "text-[var(--fg-faint)]"}>
                 {c.ok ? "✓" : c.ok === false ? "✕" : "–"} {c.label}
               </li>
             ))}

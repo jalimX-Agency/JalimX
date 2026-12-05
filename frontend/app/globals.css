@@ -180,6 +180,8 @@
     --hairline: var(--color-hairline);
     --link: var(--color-jx-deep);
     --jx-accent: var(--color-jx-deep);
+    /* Orange as TEXT on paper: #e8823a is only 2.5:1; this clears 5:1. */
+    --signal-ink: #a3521f;
   }
 
   .surface-dark {
@@ -192,6 +194,7 @@
     /* #2E7FB8 clears 4.5:1 on graphite; on paper it does not. */
     --link: var(--color-jx);
     --jx-accent: var(--color-jx);
+    --signal-ink: var(--color-signal);
 
     background: var(--ground);
     color: var(--fg);
@@ -208,6 +211,7 @@
        text. #1E64A8 clears 5.6:1 and still reads as the same brand blue. */
     --link: var(--color-jx-deep);
     --jx-accent: var(--color-jx-deep);
+    --signal-ink: #a3521f;
 
     background: var(--ground);
     color: var(--fg);
@@ -344,4 +348,17 @@
 .admin-skel-late {
   opacity: 0;
   animation: admin-skel-late 120ms linear 300ms forwards;
+}
+
+/* The admin on a phone: every control is a 44px target (the rule the
+   dashboard was built to). Checkboxes and ranges keep their own size. */
+@media (max-width: 767px) {
+  .admin-main :is(button, select, textarea, input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="hidden"], [type="color"])) {
+    min-height: 44px;
+  }
+  .admin-main .tap-link {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+  }
 }

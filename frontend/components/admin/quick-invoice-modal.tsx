@@ -136,7 +136,7 @@ export function QuickInvoiceModal({
               value={name}
               onChange={(e) => setName(e.target.value)}
             />
-            {err("bill_to.name") && <p className="mt-1 text-xs text-[var(--color-signal)]">{err("bill_to.name")}</p>}
+            {err("bill_to.name") && <p className="mt-1 text-xs text-[var(--signal-ink)]">{err("bill_to.name")}</p>}
           </label>
 
           <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_11rem]">
@@ -206,14 +206,14 @@ export function QuickInvoiceModal({
                     )}
                   </div>
                   {(err(`items.${i}.description`) || err(`items.${i}.unit_price`)) && (
-                    <p className="mt-1 text-xs text-[var(--color-signal)]">
+                    <p className="mt-1 text-xs text-[var(--signal-ink)]">
                       {err(`items.${i}.description`) ?? err(`items.${i}.unit_price`)}
                     </p>
                   )}
                 </li>
               ))}
             </ul>
-            {err("items") && <p className="mt-1 text-xs text-[var(--color-signal)]">{err("items")}</p>}
+            {err("items") && <p className="mt-1 text-xs text-[var(--signal-ink)]">{err("items")}</p>}
             <button
               type="button"
               onClick={() => setLines((all) => [...all, blank()])}

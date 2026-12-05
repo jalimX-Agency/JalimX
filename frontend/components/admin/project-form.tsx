@@ -181,7 +181,7 @@ export function ProjectForm({ project, onSaved }: Props) {
           />
         </div>
         {(err("title.fr") || err("summary.en") || err("summary.fr")) && input.is_published && (
-          <p className="border-t border-[var(--hairline)] px-5 py-2.5 text-xs text-[var(--color-signal)]">
+          <p className="border-t border-[var(--hairline)] px-5 py-2.5 text-xs text-[var(--signal-ink)]">
             A published project needs its headline and summary in both languages.
           </p>
         )}
@@ -270,13 +270,13 @@ export function ProjectForm({ project, onSaved }: Props) {
       {/* Words */}
       <section className="border border-[var(--hairline)] bg-[var(--panel)]">
         <div className="grid grid-cols-[1fr] border-b border-[var(--hairline)] md:grid-cols-[12rem_1fr_1fr]">
-          <h2 className="px-5 py-3.5 font-mono text-[0.66rem] uppercase tracking-[0.14em]">
+          <h2 className="px-5 py-3.5 font-mono text-[0.6875rem] uppercase tracking-[0.14em]">
             Case study
           </h2>
-          <p className="hidden border-l border-[var(--hairline)] px-5 py-3.5 font-mono text-[0.66rem] uppercase tracking-[0.14em] text-[var(--fg-faint)] md:block">
+          <p className="hidden border-l border-[var(--hairline)] px-5 py-3.5 font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)] md:block">
             English
           </p>
-          <p className="hidden border-l border-[var(--hairline)] px-5 py-3.5 font-mono text-[0.66rem] uppercase tracking-[0.14em] text-[var(--fg-faint)] md:block">
+          <p className="hidden border-l border-[var(--hairline)] px-5 py-3.5 font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)] md:block">
             Français
           </p>
         </div>
@@ -297,7 +297,7 @@ export function ProjectForm({ project, onSaved }: Props) {
                   key={locale}
                   className="relative block px-5 py-3 md:border-l md:border-[var(--hairline)] md:py-4"
                 >
-                  <span className="mb-1 block font-mono text-[0.58rem] uppercase tracking-[0.14em] text-[var(--fg-faint)] md:sr-only">
+                  <span className="mb-1 block font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)] md:sr-only">
                     {locale === "en" ? "English" : "Français"}
                   </span>
                   {f.rows === 1 ? (
@@ -321,9 +321,9 @@ export function ProjectForm({ project, onSaved }: Props) {
                     />
                   )}
                   <span className="mt-1 flex justify-between gap-3 text-[0.68rem]">
-                    <span className="text-[var(--color-signal)]">{e}</span>
+                    <span className="text-[var(--signal-ink)]">{e}</span>
                     <span
-                      className={`font-mono tabular-nums ${value.length > f.max * 0.9 ? "text-[var(--color-signal)]" : "text-[var(--fg-faint)]"}`}
+                      className={`font-mono tabular-nums ${value.length > f.max * 0.9 ? "text-[var(--signal-ink)]" : "text-[var(--fg-faint)]"}`}
                     >
                       {value.length > f.max * 0.6 ? `${value.length}/${f.max}` : ""}
                     </span>
@@ -388,7 +388,7 @@ export function ProjectForm({ project, onSaved }: Props) {
                     input.metrics.filter((_, j) => j !== i)
                   )
                 }
-                className="self-center text-xs text-[var(--fg-dim)] hover:text-[var(--color-signal)] sm:mt-5"
+                className="self-center text-xs text-[var(--fg-dim)] hover:text-[var(--signal-ink)] sm:mt-5"
               >
                 Remove
               </button>

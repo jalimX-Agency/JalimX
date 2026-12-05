@@ -152,7 +152,7 @@ export function ExpenseModal({
               />
               <span className="font-mono text-sm text-[var(--fg-faint)]">MAD</span>
             </div>
-            {err("amount") && <p className="mt-1 text-xs text-[var(--color-signal)]">{err("amount")}</p>}
+            {err("amount") && <p className="mt-1 text-xs text-[var(--signal-ink)]">{err("amount")}</p>}
           </label>
 
           <div className="mt-4">
@@ -175,7 +175,7 @@ export function ExpenseModal({
                 </button>
               ))}
             </div>
-            {err("category") && <p className="mt-1 text-xs text-[var(--color-signal)]">Pick a category.</p>}
+            {err("category") && <p className="mt-1 text-xs text-[var(--signal-ink)]">Pick a category.</p>}
           </div>
 
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
@@ -187,7 +187,7 @@ export function ExpenseModal({
                 value={spentOn}
                 onChange={(e) => setSpentOn(e.target.value)}
               />
-              {err("spent_on") && <p className="mt-1 text-xs text-[var(--color-signal)]">{err("spent_on")}</p>}
+              {err("spent_on") && <p className="mt-1 text-xs text-[var(--signal-ink)]">{err("spent_on")}</p>}
             </label>
             <label className="block">
               <FieldLabel>VAT on the receipt</FieldLabel>
@@ -235,7 +235,7 @@ export function ExpenseModal({
               value={title}
               onChange={(e) => setTitle(e.target.value)}
             />
-            {err("title") && <p className="mt-1 text-xs text-[var(--color-signal)]">{err("title")}</p>}
+            {err("title") && <p className="mt-1 text-xs text-[var(--signal-ink)]">{err("title")}</p>}
           </label>
 
           <label className="mt-3 block">
@@ -264,7 +264,7 @@ export function ExpenseModal({
             <button
               type="button"
               onClick={remove}
-              className="min-h-11 text-sm text-[var(--color-signal-dim)] hover:underline"
+              className="min-h-11 text-sm text-[var(--signal-ink)] hover:underline"
             >
               Delete
             </button>

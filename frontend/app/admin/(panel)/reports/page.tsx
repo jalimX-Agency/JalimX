@@ -224,7 +224,7 @@ export default function ReportsPage() {
       )}
 
       {error && (
-        <p role="alert" className="mt-5 text-sm text-[var(--color-signal)]">
+        <p role="alert" className="mt-5 text-sm text-[var(--signal-ink)]">
           {error}{" "}
           <button type="button" className="underline" onClick={reload}>
             Try again
@@ -433,7 +433,7 @@ function Kpi({ label, value, prev, costly }: { label: string; value: string; pre
       <p className="mt-1.5 font-display text-2xl font-bold tabular-nums">
         {whole(num(value))} <small className="font-mono text-xs font-medium text-[var(--fg-faint)]">MAD</small>
       </p>
-      <p className={`mt-0.5 font-mono text-xs tabular-nums ${warn ? "text-[var(--color-signal-dim)]" : "text-[var(--link)]"}`}>
+      <p className={`mt-0.5 font-mono text-xs tabular-nums ${warn ? "text-[var(--signal-ink)]" : "text-[var(--link)]"}`}>
         {pct === null ? "No earlier figure" : `${pct > 0 ? "+" : ""}${pct}% vs previous period`}
       </p>
     </div>

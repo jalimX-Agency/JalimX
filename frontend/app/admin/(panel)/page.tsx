@@ -183,7 +183,7 @@ export default function OverviewPage() {
 
   if (error) {
     return (
-      <p role="alert" className="text-sm text-[var(--color-signal)]">
+      <p role="alert" className="text-sm text-[var(--signal-ink)]">
         {error}
       </p>
     );
@@ -228,7 +228,7 @@ export default function OverviewPage() {
     <div className="w-full">
       {/* Greeting + one-line summary of what needs attention today. */}
       <header>
-        <p className="font-mono text-[0.62rem] uppercase tracking-[0.18em] text-[var(--fg-faint)]">
+        <p className="font-mono text-[0.6875rem] uppercase tracking-[0.18em] text-[var(--fg-faint)]">
           {dateLine}
         </p>
         <h1 className="mt-2 font-display text-3xl font-semibold uppercase tracking-tight">
@@ -242,7 +242,7 @@ export default function OverviewPage() {
             {" - "}
             {[
               nLate > 0 && (
-                <span key="late" className="font-medium text-[var(--color-signal)]">
+                <span key="late" className="font-medium text-[var(--signal-ink)]">
                   {nLate} late {nLate === 1 ? "invoice" : "invoices"}
                 </span>
               ),
@@ -264,7 +264,7 @@ export default function OverviewPage() {
       {schedulerDown && (
         <p
           role="alert"
-          className="mt-4 max-w-[70ch] rounded-[6px] border border-[var(--hairline)] bg-[var(--panel)] px-5 py-3.5 text-sm text-[var(--color-signal)]"
+          className="mt-4 max-w-[70ch] rounded-[6px] border border-[var(--hairline)] bg-[var(--panel)] px-5 py-3.5 text-sm text-[var(--signal-ink)]"
         >
           Automatic drafts and reminders are switched on, but the scheduler is
           not running on the server - nothing will be written or sent until it
@@ -339,7 +339,7 @@ export default function OverviewPage() {
       {!quiet && moneyWaiting && (
         <>
           <div className="mt-9 flex flex-wrap items-end justify-between gap-2">
-            <h2 className="font-mono text-[0.62rem] font-medium uppercase tracking-[0.18em] text-[var(--fg-dim)]">
+            <h2 className="font-mono text-[0.6875rem] font-medium uppercase tracking-[0.18em] text-[var(--fg-dim)]">
               Needs attention
             </h2>
             <p className="text-xs text-[var(--fg-faint)]">
@@ -406,7 +406,7 @@ export default function OverviewPage() {
                     </ActionButton>
                     <Link
                       href={`/admin/clients/${row.client_id}`}
-                      className="inline-flex items-center rounded-[3px] border border-[var(--hairline)] px-2.5 py-1.5 font-mono text-[0.6rem] uppercase tracking-[0.08em] text-[var(--fg-dim)] hover:border-[var(--fg-faint)]"
+                      className="inline-flex items-center rounded-[3px] border border-[var(--hairline)] px-2.5 py-1.5 font-mono text-[0.6875rem] uppercase tracking-[0.08em] text-[var(--fg-dim)] hover:border-[var(--fg-faint)]"
                     >
                       Edit
                     </Link>
@@ -443,7 +443,7 @@ export default function OverviewPage() {
                 {!lead.is_read && <Tag text="New" tone="blue" />}
                 <Link
                   href={`/admin/leads/${lead.id}`}
-                  className="inline-flex items-center rounded-[3px] border border-[var(--hairline)] px-2.5 py-1.5 font-mono text-[0.6rem] uppercase tracking-[0.08em] text-[var(--fg-dim)] hover:border-[var(--fg-faint)]"
+                  className="inline-flex items-center rounded-[3px] border border-[var(--hairline)] px-2.5 py-1.5 font-mono text-[0.6875rem] uppercase tracking-[0.08em] text-[var(--fg-dim)] hover:border-[var(--fg-faint)]"
                 >
                   Reply
                 </Link>
@@ -486,7 +486,7 @@ function ActionRow({
         </Link>
         <Tag text={tag.text} tone={tag.tone} />
         <span
-          className={`text-sm tabular-nums ${alarm ? "font-semibold text-[var(--color-signal)]" : "text-[var(--fg)]"}`}
+          className={`text-sm tabular-nums ${alarm ? "font-semibold text-[var(--signal-ink)]" : "text-[var(--fg)]"}`}
         >
           {right}
         </span>
@@ -512,8 +512,8 @@ function Figure({
 }) {
   const body = (
     <>
-      <p className="font-mono text-[0.58rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">{label}</p>
-      <p className={`mt-2 font-display text-2xl tabular-nums md:text-[1.7rem] ${alarm ? "text-[var(--color-signal)]" : ""}`}>
+      <p className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">{label}</p>
+      <p className={`mt-2 font-display text-2xl tabular-nums md:text-[1.7rem] ${alarm ? "text-[var(--signal-ink)]" : ""}`}>
         {value}
       </p>
       <p className="mt-1 text-xs text-[var(--fg-faint)]">
@@ -590,18 +590,20 @@ function Due({ tasks }: { tasks: Overview["tasks"] }) {
             key={task.id}
             className="flex items-start gap-3 border-b border-[var(--hairline)] px-5 py-3 last:border-b-0"
           >
-            <input
-              type="checkbox"
-              className="mt-1 h-4 w-4 shrink-0 accent-[var(--color-jx)]"
-              checked={isDone}
-              onChange={() => toggle(task.id)}
-              aria-label={`Mark "${task.title}" as ${isDone ? "not done" : "done"}`}
-            />
+            <label className="-m-3 flex shrink-0 cursor-pointer items-start p-3 md:m-0 md:p-0">
+              <input
+                type="checkbox"
+                className="mt-1 h-5 w-5 shrink-0 accent-[var(--color-jx)] md:h-4 md:w-4"
+                checked={isDone}
+                onChange={() => toggle(task.id)}
+                aria-label={`Mark "${task.title}" as ${isDone ? "not done" : "done"}`}
+              />
+            </label>
             {/* A task about a client opens the client; one of its own
                 opens the Tasks page. */}
             <Link
               href={task.client_id ? `/admin/clients/${task.client_id}` : "/admin/calendar"}
-              className="group min-w-0 flex-1"
+              className="group min-w-0 flex-1 max-md:-my-1 max-md:py-1.5"
             >
               <span
                 className={`block truncate text-sm ${
@@ -609,7 +611,7 @@ function Due({ tasks }: { tasks: Overview["tasks"] }) {
                 }`}
               >
                 {task.priority === "high" && !isDone && (
-                  <span className="mr-1.5 font-mono font-bold text-[var(--color-signal)]">!</span>
+                  <span className="mr-1.5 font-mono font-bold text-[var(--signal-ink)]">!</span>
                 )}
                 {task.title}
               </span>
@@ -620,11 +622,11 @@ function Due({ tasks }: { tasks: Overview["tasks"] }) {
               </span>
             </Link>
             <span
-              className={`shrink-0 font-mono text-[0.6rem] uppercase tracking-[0.12em] ${
+              className={`shrink-0 font-mono text-[0.6875rem] uppercase tracking-[0.12em] ${
                 isDone
                   ? "text-[var(--fg-faint)]"
                   : task.days < 0
-                    ? "text-[var(--color-signal)]"
+                    ? "text-[var(--signal-ink)]"
                     : task.days <= 1
                       ? "text-[var(--link)]"
                       : "text-[var(--fg-faint)]"

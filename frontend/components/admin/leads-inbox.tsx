@@ -110,13 +110,13 @@ export function LeadsInbox({ initialLeadId }: { initialLeadId?: number }) {
 
   return (
     <div className="max-w-5xl">
-      <p className="font-mono text-[0.66rem] uppercase tracking-[0.16em] text-[var(--fg-faint)]">
+      <p className="font-mono text-[0.6875rem] uppercase tracking-[0.16em] text-[var(--fg-faint)]">
         Inbox
       </p>
       <div className="mt-3 flex flex-wrap items-end justify-between gap-4">
         <h1 className="font-display text-3xl font-semibold tracking-tight">Leads</h1>
         {result && result.meta.unread > 0 && (
-          <p className="font-mono text-[0.66rem] uppercase tracking-[0.12em] text-[var(--color-signal)]">
+          <p className="font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--signal-ink)]">
             {result.meta.unread} unread
           </p>
         )}
@@ -145,7 +145,7 @@ export function LeadsInbox({ initialLeadId }: { initialLeadId?: number }) {
               >
                 {s ? STATUS_LABEL[s] : "All"}
                 {count != null && (
-                  <span className="font-mono text-[0.62rem] tabular-nums text-[var(--fg-faint)]">{count}</span>
+                  <span className="font-mono text-[0.6875rem] tabular-nums text-[var(--fg-faint)]">{count}</span>
                 )}
               </button>
             );
@@ -163,7 +163,7 @@ export function LeadsInbox({ initialLeadId }: { initialLeadId?: number }) {
       </div>
 
       {error && (
-        <p role="alert" className="mt-8 text-sm text-[var(--color-signal)]">
+        <p role="alert" className="mt-8 text-sm text-[var(--signal-ink)]">
           {error}
         </p>
       )}
@@ -194,13 +194,13 @@ export function LeadsInbox({ initialLeadId }: { initialLeadId?: number }) {
 
                   <div className="min-w-0">
                     <p className={`truncate ${lead.is_read ? "" : "font-semibold"}`}>{lead.name}</p>
-                    <p className="truncate font-mono text-[0.66rem] text-[var(--fg-faint)]">
+                    <p className="truncate font-mono text-[0.6875rem] text-[var(--fg-faint)]">
                       {lead.company || lead.email}
                     </p>
                   </div>
 
                   <div className="col-start-2 row-start-2 min-w-0 sm:col-start-3 sm:row-start-1">
-                    <p className="font-mono text-[0.62rem] uppercase tracking-[0.1em] text-[var(--fg-faint)]">
+                    <p className="font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-[var(--fg-faint)]">
                       {[lead.service_interest, lead.budget_range].filter(Boolean).join(" · ") || "—"}
                     </p>
                     <p className="mt-1 line-clamp-1 text-sm text-[var(--fg-dim)]">{lead.message}</p>
@@ -210,7 +210,7 @@ export function LeadsInbox({ initialLeadId }: { initialLeadId?: number }) {
                     <LeadStatusChip status={lead.status} />
                     <time
                       dateTime={lead.created_at}
-                      className="font-mono text-[0.62rem] tabular-nums text-[var(--fg-faint)]"
+                      className="font-mono text-[0.6875rem] tabular-nums text-[var(--fg-faint)]"
                     >
                       {when(lead.created_at)}
                     </time>
@@ -245,7 +245,7 @@ export function LeadsInbox({ initialLeadId }: { initialLeadId?: number }) {
                   <button
                     type="button"
                     onClick={() => remove(lead)}
-                    className="text-[var(--fg-faint)] hover:text-[var(--color-signal)]"
+                    className="text-[var(--fg-faint)] hover:text-[var(--signal-ink)]"
                   >
                     Delete
                   </button>
@@ -266,7 +266,7 @@ export function LeadsInbox({ initialLeadId }: { initialLeadId?: number }) {
           >
             ← Newer
           </button>
-          <span className="font-mono text-[0.66rem] tabular-nums text-[var(--fg-faint)]">
+          <span className="font-mono text-[0.6875rem] tabular-nums text-[var(--fg-faint)]">
             {page} / {result.meta.last_page}
           </span>
           <button

@@ -195,7 +195,7 @@ export function LeadReply({ lead, onSent }: { lead: Lead; onSent: (lead: Lead) =
   return (
     <section className="border border-[var(--hairline)] bg-[var(--panel)]">
       <header className="flex items-baseline justify-between gap-3 border-b border-[var(--hairline)] px-5 py-3.5">
-        <h2 className="font-mono text-[0.66rem] uppercase tracking-[0.14em]">Reply by email</h2>
+        <h2 className="font-mono text-[0.6875rem] uppercase tracking-[0.14em]">Reply by email</h2>
         <p className="text-xs text-[var(--fg-faint)]">
           {replies.length > 0 ? `${replies.length} sent` : "Not answered yet"}
         </p>
@@ -206,7 +206,7 @@ export function LeadReply({ lead, onSent }: { lead: Lead; onSent: (lead: Lead) =
           <button
             type="button"
             onClick={() => setOpen(true)}
-            className="bg-[var(--fg)] px-4 py-2.5 font-mono text-[0.66rem] uppercase tracking-[0.12em] text-[var(--ground)]"
+            className="bg-[var(--fg)] px-4 py-2.5 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--ground)]"
           >
             {replies.length > 0 ? "Write another reply" : "Write a reply"}
           </button>
@@ -214,7 +214,7 @@ export function LeadReply({ lead, onSent }: { lead: Lead; onSent: (lead: Lead) =
       ) : (
         <div className="flex flex-col gap-4 px-5 py-4">
           <label className="flex flex-col gap-1.5">
-            <span className="font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+            <span className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
               Start from a template
             </span>
             <select
@@ -279,14 +279,14 @@ export function LeadReply({ lead, onSent }: { lead: Lead; onSent: (lead: Lead) =
               type="button"
               onClick={draft}
               disabled={drafting}
-              className="self-start border border-[var(--hairline)] px-3 py-2 font-mono text-[0.66rem] uppercase tracking-[0.12em] text-[var(--link)] hover:border-[var(--link)] disabled:opacity-40"
+              className="self-start border border-[var(--hairline)] px-3 py-2 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--link)] hover:border-[var(--link)] disabled:opacity-40"
             >
               {drafting ? "Writing…" : "Draft with AI"}
             </button>
           </div>
 
           <label className="flex flex-col gap-1.5">
-            <span className="font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">Subject</span>
+            <span className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">Subject</span>
             <input
               value={subject}
               onChange={(e) => setSubject(e.target.value)}
@@ -297,7 +297,7 @@ export function LeadReply({ lead, onSent }: { lead: Lead; onSent: (lead: Lead) =
           </label>
 
           <label className="flex flex-col gap-1.5">
-            <span className="font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">Message</span>
+            <span className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">Message</span>
             <textarea
               value={body}
               onChange={(e) => setBody(e.target.value)}
@@ -309,7 +309,7 @@ export function LeadReply({ lead, onSent }: { lead: Lead; onSent: (lead: Lead) =
           </label>
 
           <div className="flex flex-col gap-2 border border-[var(--hairline)] p-3">
-            <p className="font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+            <p className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
               Change the text with AI
             </p>
             <div className="flex gap-2">
@@ -332,7 +332,7 @@ export function LeadReply({ lead, onSent }: { lead: Lead; onSent: (lead: Lead) =
                 type="button"
                 onClick={applyTweak}
                 disabled={tweaking || tweak.trim() === "" || body.trim() === ""}
-                className="shrink-0 border border-[var(--hairline)] px-3 py-2 font-mono text-[0.66rem] uppercase tracking-[0.12em] text-[var(--link)] hover:border-[var(--link)] disabled:opacity-40"
+                className="shrink-0 border border-[var(--hairline)] px-3 py-2 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--link)] hover:border-[var(--link)] disabled:opacity-40"
               >
                 {tweaking ? "Working…" : "Apply"}
               </button>
@@ -373,7 +373,7 @@ export function LeadReply({ lead, onSent }: { lead: Lead; onSent: (lead: Lead) =
               type="button"
               onClick={send}
               disabled={!ready || sending}
-              className="bg-[var(--fg)] px-4 py-2.5 font-mono text-[0.66rem] uppercase tracking-[0.12em] text-[var(--ground)] disabled:opacity-35"
+              className="bg-[var(--fg)] px-4 py-2.5 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--ground)] disabled:opacity-35"
             >
               {sending ? "Sending…" : "Send email"}
             </button>

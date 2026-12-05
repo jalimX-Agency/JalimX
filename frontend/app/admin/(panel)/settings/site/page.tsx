@@ -37,7 +37,7 @@ export default function SettingsPage() {
 
   if (!input) {
     return message ? (
-      <p role="alert" className="text-sm text-[var(--color-signal)]">{message}</p>
+      <p role="alert" className="text-sm text-[var(--signal-ink)]">{message}</p>
     ) : (
       <PageSkeleton>
         <PanelsSkeleton panels={2} />

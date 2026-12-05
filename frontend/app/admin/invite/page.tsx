@@ -66,7 +66,7 @@ function Invite() {
         </div>
 
         {dead ? (
-          <p role="alert" className="mt-8 text-sm text-[var(--color-signal)]">
+          <p role="alert" className="mt-8 text-sm text-[var(--signal-ink)]">
             {dead}
           </p>
         ) : !who ? (
@@ -88,7 +88,7 @@ function Invite() {
               <input name="confirmation" type="password" autoComplete="new-password" minLength={10} required disabled={busy} className="field border border-[var(--hairline)] bg-[var(--panel)] px-3 py-2.5" />
             </label>
             {error && (
-              <p role="alert" className="text-sm text-[var(--color-signal)]">
+              <p role="alert" className="text-sm text-[var(--signal-ink)]">
                 {error}
               </p>
             )}

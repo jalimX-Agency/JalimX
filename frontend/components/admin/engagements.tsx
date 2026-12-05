@@ -45,7 +45,7 @@ const STATUS_LABEL: Record<EngagementStatus, string> = {
 const STATUS_TONE: Record<EngagementStatus, string> = {
   planned: "text-[var(--fg-dim)]",
   active: "text-[var(--link)]",
-  paused: "text-[var(--color-signal)]",
+  paused: "text-[var(--signal-ink)]",
   done: "text-[var(--fg-dim)]",
   cancelled: "text-[var(--fg-faint)]",
 };
@@ -99,9 +99,9 @@ function timingHint(startsOn: string | null, timing: PaymentTiming): string {
 }
 
 const ACT =
-  "rounded-md border border-[var(--hairline)] bg-[var(--panel)] px-3.5 py-2 font-mono text-[0.66rem] uppercase tracking-[0.12em] transition-colors hover:border-[var(--fg)] disabled:opacity-40";
+  "rounded-md border border-[var(--hairline)] bg-[var(--panel)] px-3.5 py-2 font-mono text-[0.6875rem] uppercase tracking-[0.12em] transition-colors hover:border-[var(--fg)] disabled:opacity-40";
 const ACT_PRIMARY =
-  "rounded-md border border-[var(--fg)] bg-[var(--fg)] px-3.5 py-2 font-mono text-[0.66rem] uppercase tracking-[0.12em] text-[var(--ground)] transition-colors disabled:opacity-40";
+  "rounded-md border border-[var(--fg)] bg-[var(--fg)] px-3.5 py-2 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--ground)] transition-colors disabled:opacity-40";
 
 const inputFrom = (e: Engagement): EngagementInput => ({
   title: e.title,
@@ -202,13 +202,13 @@ export function Engagements({ client, signalNew }: { client: Client; signalNew?:
       {summary && <p className="mb-4 text-sm text-[var(--fg-dim)]">{summary}</p>}
       <section className="border border-[var(--hairline)] bg-[var(--panel)]">
         <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[var(--hairline)] px-5 py-3.5">
-          <h2 className="font-mono text-[0.66rem] uppercase tracking-[0.14em] text-[var(--fg-dim)]">
+          <h2 className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-dim)]">
             Work
           </h2>
           <button
             type="button"
             onClick={() => setOpen(open === "new" ? null : "new")}
-            className="font-mono text-[0.66rem] uppercase tracking-[0.12em] text-[var(--link)]"
+            className="font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--link)]"
           >
             {open === "new" ? "Cancel" : "+ Add work"}
           </button>
@@ -262,7 +262,7 @@ export function Engagements({ client, signalNew }: { client: Client; signalNew?:
                         </span>
                       )}
                       <span
-                        className={`font-mono text-[0.66rem] uppercase tracking-[0.12em] ${STATUS_TONE[row.status]}`}
+                        className={`font-mono text-[0.6875rem] uppercase tracking-[0.12em] ${STATUS_TONE[row.status]}`}
                       >
                         {STATUS_LABEL[row.status]}
                       </span>
@@ -287,7 +287,7 @@ export function Engagements({ client, signalNew }: { client: Client; signalNew?:
         {open === "new" ? (
           <div>
             <div className="max-h-[calc(100dvh-10rem)] overflow-y-auto px-6 pt-6 pb-4">
-              <p className="font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+              <p className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
                 New work
               </p>
               <div className="mt-4">
@@ -304,7 +304,7 @@ export function Engagements({ client, signalNew }: { client: Client; signalNew?:
                 />
               </div>
             </div>
-            <p className="border-t border-[var(--hairline)] px-6 py-3 font-mono text-[0.6rem] uppercase tracking-[0.12em] text-[var(--fg-faint)]">
+            <p className="border-t border-[var(--hairline)] px-6 py-3 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--fg-faint)]">
               Esc closes
             </p>
           </div>
@@ -486,7 +486,7 @@ function WorkModal({
         <span className="min-w-0 flex-1">{label}</span>
         {meta && (
           <span
-            className={`shrink-0 font-mono text-[0.6rem] uppercase tracking-[0.12em] ${
+            className={`shrink-0 font-mono text-[0.6875rem] uppercase tracking-[0.12em] ${
               active ? "text-[var(--link)]" : "text-[var(--fg-faint)]"
             }`}
           >
@@ -531,7 +531,7 @@ function WorkModal({
           type="button"
           disabled={busy}
           onClick={remove}
-          className="text-xs text-[var(--fg-faint)] hover:text-[var(--color-signal)]"
+          className="text-xs text-[var(--fg-faint)] hover:text-[var(--signal-ink)]"
         >
           Delete this work
         </button>
@@ -555,13 +555,13 @@ function WorkModal({
           full width above the two areas below. */}
       <div className="hidden items-center gap-4 border-b border-[var(--hairline)] px-6 py-3 sm:flex">
         <div className="min-w-0">
-          <p className="font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+          <p className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
             Work{kinds ? ` · ${kinds}` : ""}
           </p>
           <h3 className="mt-0.5 flex items-center gap-2.5 font-display text-lg font-semibold tracking-[-0.01em]">
             <span className="truncate">{engagement.title}</span>
             <span
-              className={`shrink-0 rounded-full bg-[var(--color-ink-wash)] px-2 py-0.5 font-mono text-[0.6rem] font-normal uppercase tracking-[0.1em] ${STATUS_TONE[engagement.status]}`}
+              className={`shrink-0 rounded-full bg-[var(--color-ink-wash)] px-2 py-0.5 font-mono text-[0.6875rem] font-normal uppercase tracking-[0.1em] ${STATUS_TONE[engagement.status]}`}
             >
               {STATUS_LABEL[engagement.status]}
             </span>
@@ -569,13 +569,13 @@ function WorkModal({
         </div>
         <div className="ml-auto flex shrink-0 gap-7">
           <span>
-            <span className="block font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+            <span className="block font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
               Charging
             </span>
             <span className="mt-0.5 block text-sm tabular-nums">{charging}</span>
           </span>
           <span>
-            <span className="block font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+            <span className="block font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
               {monthly ? "Running since" : "Started"}
             </span>
             <span className="mt-0.5 block text-sm text-[var(--fg-dim)]">{started}</span>
@@ -589,13 +589,13 @@ function WorkModal({
           type="button"
           onClick={() => setNavOpen(true)}
           aria-expanded={navOpen}
-          className="rounded-md border border-[var(--hairline)] px-2.5 py-1.5 font-mono text-[0.6rem] uppercase tracking-[0.12em] text-[var(--fg-dim)]"
+          className="rounded-md border border-[var(--hairline)] px-2.5 py-1.5 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--fg-dim)]"
         >
           ☰ Sections
         </button>
         <span className="min-w-0 flex-1 truncate text-sm font-medium">{engagement.title}</span>
         <span
-          className={`shrink-0 rounded-full bg-[var(--color-ink-wash)] px-2 py-0.5 font-mono text-[0.6rem] uppercase tracking-[0.1em] ${STATUS_TONE[engagement.status]}`}
+          className={`shrink-0 rounded-full bg-[var(--color-ink-wash)] px-2 py-0.5 font-mono text-[0.6875rem] uppercase tracking-[0.1em] ${STATUS_TONE[engagement.status]}`}
         >
           {STATUS_LABEL[engagement.status]}
         </span>
@@ -610,7 +610,7 @@ function WorkModal({
       </div>
 
       {/* The phone's fact line: the navbar's facts, one quiet row. */}
-      <p className="border-b border-[var(--hairline)] px-4 py-1.5 font-mono text-[0.6rem] uppercase tracking-[0.1em] text-[var(--fg-faint)] sm:hidden">
+      <p className="border-b border-[var(--hairline)] px-4 py-1.5 font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-[var(--fg-faint)] sm:hidden">
         {charging} · {monthly ? "Running since" : "Started"} {started}
       </p>
 
@@ -682,7 +682,7 @@ function WorkModal({
                 <button
                   type="button"
                   onClick={() => setNavOpen(false)}
-                  className="font-mono text-[0.66rem] uppercase tracking-[0.12em] text-[var(--link)]"
+                  className="font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--link)]"
                 >
                   ← Back
                 </button>
@@ -693,7 +693,7 @@ function WorkModal({
         )}
       </div>
 
-      <p className="hidden border-t border-[var(--hairline)] px-6 py-3 font-mono text-[0.6rem] uppercase tracking-[0.12em] text-[var(--fg-faint)] sm:block">
+      <p className="hidden border-t border-[var(--hairline)] px-6 py-3 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--fg-faint)] sm:block">
         Esc closes
       </p>
     </div>
@@ -793,7 +793,7 @@ function DetailsForm({
         </Field>
 
         <div className={`sm:col-span-2 ${wide ? "lg:col-span-3" : ""}`}>
-          <span className="mb-1.5 block font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+          <span className="mb-1.5 block font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
             Kind of work
           </span>
           {offered.length === 0 ? (
@@ -945,7 +945,7 @@ function DetailsForm({
               >
                 {engagement.case_study.title} ↗
               </Link>
-              <span className="font-mono text-[0.6rem] uppercase tracking-[0.12em] text-[var(--fg-faint)]">
+              <span className="font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--fg-faint)]">
                 {engagement.case_study.is_published ? "Published" : "Draft"}
               </span>
             </span>
