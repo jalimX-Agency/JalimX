@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 import { useAdminUser } from "@/app/admin/(panel)/layout";
 import { useConfirm } from "@/components/admin/confirm";
+import { ClientAccessModal } from "@/components/admin/client-access";
 import { DeviceRows } from "@/components/admin/devices";
 import { Modal } from "@/components/admin/modal";
 import { useToast } from "@/components/admin/toast";
@@ -47,6 +48,7 @@ export default function TeamPage() {
   const [catalog, setCatalog] = useState<PermissionGroup[]>([]);
   const [clients, setClients] = useState<{ id: number; name: string }[]>([]);
   const [picking, setPicking] = useState<number | null>(null);
+  const [accessOf, setAccessOf] = useState<TeamMember | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [invited, setInvited] = useState<InviteResult | null>(null);
   const [editing, setEditing] = useState<TeamRole | "new" | null>(null);
@@ -230,6 +232,15 @@ export default function TeamPage() {
                             .join(", ")}${m.client_ids.length > 3 ? "…" : ""}`}
                     </button>
                   )}
+                  {!m.sees_all_clients && m.client_ids.length > 0 && !lockedOwner && (
+                    <button
+                      type="button"
+                      onClick={() => setAccessOf(m)}
+                      className="mt-1 block min-h-11 text-xs font-medium text-[var(--link)] hover:underline lg:min-h-0"
+                    >
+                      What they can do per client
+                    </button>
+                  )}
                   <p className="mt-1 text-xs text-[var(--fg-faint)]">
                     {m.status === "invited"
                       ? `Link valid until ${date(m.invite_expires_at) ?? "—"}`
@@ -305,6 +316,24 @@ export default function TeamPage() {
           }}
         />
       </section>
+
+      <ClientAccessModal
+        member={accessOf ? members.find((x) => x.id === accessOf.id) ?? accessOf : null}
+        roles={roles}
+        clients={clients}
+        open={!!accessOf}
+        onClose={() => setAccessOf(null)}
+        onSave={async (clientId, levels) => {
+          if (!accessOf) return;
+          try {
+            replace(await admin.updateMember(accessOf.id, { client_access: { [String(clientId)]: levels } }));
+            toast.success("Saved.");
+          } catch (e) {
+            toast.error(e, "Could not save the access.");
+            throw e;
+          }
+        }}
+      />
 
       <Modal open={!!devicesOf} onClose={() => setDevicesOf(null)} label="Devices">
         {devicesOf && (

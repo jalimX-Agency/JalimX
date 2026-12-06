@@ -70,7 +70,7 @@ class User extends Authenticatable
     /** The clients assigned to this person on the Team page. */
     public function clients(): BelongsToMany
     {
-        return $this->belongsToMany(Client::class)->withTimestamps();
+        return $this->belongsToMany(Client::class)->withPivot('access')->withTimestamps();
     }
 
     /**

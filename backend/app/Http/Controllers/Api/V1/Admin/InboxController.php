@@ -35,7 +35,7 @@ class InboxController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $scoped = fn () => \App\Support\ClientScope::apply(WhatsAppContact::query(), $request->user(), 'client_id', 'inbox.unlinked');
+        $scoped = fn () => \App\Support\ClientScope::apply(WhatsAppContact::query(), $request->user(), 'client_id', 'inbox.unlinked', 'whatsapp');
 
         $contacts = $scoped()
             ->whereNotNull('last_message_at')
@@ -185,7 +185,7 @@ class InboxController extends Controller
         $like = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $q).'%';
 
         $hits = WhatsAppMessage::query()
-            ->whereHas('contact', fn ($c) => \App\Support\ClientScope::apply($c, $request->user(), 'client_id', 'inbox.unlinked'))
+            ->whereHas('contact', fn ($c) => \App\Support\ClientScope::apply($c, $request->user(), 'client_id', 'inbox.unlinked', 'whatsapp'))
             ->whereRaw("lower(body) like ? escape '!'", [mb_strtolower($like)])
             ->with('contact:id,name,wa_id,client_id', 'contact.client:id,name')
             ->orderByDesc('sent_at')
@@ -257,7 +257,7 @@ class InboxController extends Controller
      */
     public function avatar(Request $request, WhatsAppContact $contact): JsonResponse
     {
-        abort_unless(\App\Support\ClientScope::allows($request->user(), $contact->client_id, 'inbox.unlinked'), 404);
+        abort_unless(\App\Support\ClientScope::allowsArea($request->user(), $contact->client_id, 'whatsapp', 1, 'inbox.unlinked'), 404);
         $request->validate(['photo' => ['required', 'image', 'mimes:jpeg,png,webp', 'max:5120']]);
 
         $path = 'whatsapp-avatars/'.$contact->id.'-'.Str::random(8);
@@ -279,7 +279,7 @@ class InboxController extends Controller
     {
         $viewer = Auth::guard('web')->user();
         abort_unless($viewer && $viewer->is_active && $viewer->can('inbox.view'), 403);
-        abort_unless(\App\Support\ClientScope::allows($viewer, $contact->client_id, 'inbox.unlinked'), 404);
+        abort_unless(\App\Support\ClientScope::allowsArea($viewer, $contact->client_id, 'whatsapp', 1, 'inbox.unlinked'), 404);
         abort_unless($contact->avatar_path, 404);
 
         try {
@@ -417,7 +417,7 @@ class InboxController extends Controller
         $data = $request->validate(['client_id' => ['nullable', 'integer', 'exists:clients,id']]);
 
         // Only to a client this person may reach, and only unlinked by someone allowed to see unlinked ones.
-        abort_unless(\App\Support\ClientScope::allows($request->user(), $data['client_id'] ?? null, 'inbox.unlinked'), 404);
+        abort_unless(\App\Support\ClientScope::allowsArea($request->user(), $data['client_id'] ?? null, 'whatsapp', 3, 'inbox.unlinked'), 404);
 
         $contact->forceFill(['client_id' => $data['client_id']])->save();
         InboxPulse::bump();
@@ -434,7 +434,7 @@ class InboxController extends Controller
     {
         $viewer = Auth::guard('web')->user();
         abort_unless($viewer && $viewer->is_active && $viewer->can('inbox.view'), 403);
-        abort_unless(\App\Support\ClientScope::allows($viewer, $message->contact?->client_id, 'inbox.unlinked'), 404);
+        abort_unless(\App\Support\ClientScope::allowsArea($viewer, $message->contact?->client_id, 'whatsapp', 1, 'inbox.unlinked'), 404);
         abort_unless($message->media_path, 404);
 
         try {

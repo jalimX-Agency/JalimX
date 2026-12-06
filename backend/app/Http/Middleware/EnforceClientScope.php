@@ -31,16 +31,48 @@ class EnforceClientScope
         ClientScope::forget();
 
         if (ClientScope::limited($user)) {
-            foreach ($request->route()?->parameters() ?? [] as $value) {
+            $route = $request->route();
+            $needs = self::needs($route?->gatherMiddleware() ?? [], $route?->uri() ?? '');
+
+            foreach ($route?->parameters() ?? [] as $value) {
                 [$clientId, $unlinked] = self::clientOf($value);
                 if ($clientId === false) {
                     continue;
                 }
                 abort_unless(ClientScope::allows($user, $clientId, $unlinked), 404);
+
+                // Reachable is not the same as allowed: the assignment says
+                // what this person may do on this client, area by area.
+                if ($clientId !== null) {
+                    foreach ($needs as [$area, $rank]) {
+                        abort_unless(ClientScope::level($user, $clientId, $area) >= $rank, 403, 'You do not have access to this on this client.');
+                    }
+                }
             }
         }
 
         return $next($request);
+    }
+
+    /**
+     * The areas and levels a route asks for, read from its can: rules.
+     *
+     * @param  array<int, mixed>  $middleware
+     * @return list<array{0: string, 1: int}>
+     */
+    public static function needs(array $middleware, string $uri): array
+    {
+        $out = [];
+        foreach ($middleware as $m) {
+            if (is_string($m) && str_starts_with($m, 'can:')) {
+                $need = ClientScope::requirement(substr($m, 4), $uri);
+                if ($need) {
+                    $out[] = $need;
+                }
+            }
+        }
+
+        return $out;
     }
 
     /**

@@ -19,6 +19,15 @@ final class ClientScope
     /** @var array<int, list<int>|null> */
     private static array $cache = [];
 
+    /** @var array<int, array<int, array<string, string>|null>> client id => access map, per person */
+    private static array $access = [];
+
+    /** What each person may do on one assigned client, by area. */
+    public const AREAS = ['work', 'files', 'tasks', 'logins', 'money', 'whatsapp'];
+
+    /** none < see < reveal (logins only) < manage. */
+    public const RANK = ['none' => 0, 'see' => 1, 'reveal' => 2, 'manage' => 3];
+
     /** Null means every client. */
     public static function ids(?User $user): ?array
     {
@@ -34,6 +43,82 @@ final class ClientScope
     public static function forget(): void
     {
         self::$cache = [];
+        self::$access = [];
+    }
+
+    /**
+     * The area and level a permission stands for. Null: not tied to a client area.
+     *
+     * @return array{0: string, 1: int}|null
+     */
+    public static function requirement(string $permission, string $uri = ''): ?array
+    {
+        [$group, $verb] = array_pad(explode('.', $permission, 2), 2, '');
+        $rank = match ($verb) {
+            'view' => 1,
+            'reveal' => 2,
+            'manage', 'reply' => 3,
+            default => null,
+        };
+        $area = match ($group) {
+            'clients' => str_contains($uri, 'attachments') ? 'files' : 'work',
+            'tasks' => 'tasks',
+            'logins' => 'logins',
+            'money' => 'money',
+            'inbox' => 'whatsapp',
+            default => null,
+        };
+
+        return $area && $rank ? [$area, $rank] : null;
+    }
+
+    /**
+     * The level this person has on one client in one area, as a rank.
+     * Everyone who sees every client has full say, as their role allows.
+     * An assignment nobody has narrowed (no access map) leaves the role as is.
+     */
+    public static function level(?User $user, int $clientId, string $area): int
+    {
+        if (! $user) {
+            return 0;
+        }
+        if (self::ids($user) === null) {
+            return self::RANK['manage'];
+        }
+        if (! isset(self::$access[$user->id])) {
+            self::$access[$user->id] = [];
+            foreach ($user->clients()->get() as $client) {
+                $raw = $client->pivot->access ?? null;
+                self::$access[$user->id][(int) $client->id] = is_string($raw) ? (json_decode($raw, true) ?: null) : (is_array($raw) ? $raw : null);
+            }
+        }
+        if (! array_key_exists($clientId, self::$access[$user->id])) {
+            return 0;
+        }
+        $map = self::$access[$user->id][$clientId];
+
+        return self::RANK[$map[$area] ?? 'manage'] ?? 0;
+    }
+
+    /** Client ids where the person has at least this rank in the area. Null: every client. */
+    public static function idsFor(?User $user, string $area, int $rank = 1): ?array
+    {
+        $ids = self::ids($user);
+        if ($ids === null) {
+            return null;
+        }
+
+        return array_values(array_filter($ids, fn ($id) => self::level($user, $id, $area) >= $rank));
+    }
+
+    /** Like allows(), and the person's level on that client in the area is high enough. */
+    public static function allowsArea(?User $user, ?int $clientId, string $area, int $rank = 1, ?string $unlinkedPermission = null): bool
+    {
+        if (! self::allows($user, $clientId, $unlinkedPermission)) {
+            return false;
+        }
+
+        return $clientId === null || self::level($user, $clientId, $area) >= $rank;
     }
 
     public static function limited(?User $user): bool
@@ -60,9 +145,9 @@ final class ClientScope
     }
 
     /** Narrows a query to the reachable clients, on the given column. */
-    public static function apply(Builder $query, ?User $user, string $column = 'client_id', ?string $unlinkedPermission = null): Builder
+    public static function apply(Builder $query, ?User $user, string $column = 'client_id', ?string $unlinkedPermission = null, ?string $area = null, int $rank = 1): Builder
     {
-        $ids = self::ids($user);
+        $ids = $area ? self::idsFor($user, $area, $rank) : self::ids($user);
         if ($ids === null) {
             return $query;
         }

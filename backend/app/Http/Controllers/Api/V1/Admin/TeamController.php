@@ -115,6 +115,10 @@ class TeamController extends Controller
             // The clients this person works on, for a role limited to assigned clients.
             'client_ids' => ['sometimes', 'array'],
             'client_ids.*' => ['integer', 'exists:clients,id'],
+            // What they may do on each of those clients, by area: {"12": {"money": "none", ...}}
+            'client_access' => ['sometimes', 'array'],
+            'client_access.*' => ['nullable', 'array'],
+            'client_access.*.*' => ['string', Rule::in(array_keys(\App\Support\ClientScope::RANK))],
         ]);
 
         $me = $request->user();
@@ -154,6 +158,13 @@ class TeamController extends Controller
         if (array_key_exists('client_ids', $data)) {
             $this->guardClients($me, $data['client_ids']);
             $user->clients()->sync($data['client_ids']);
+        }
+
+        if (array_key_exists('client_access', $data)) {
+            if ($user->is($me) && ! $me->isOwner()) {
+                throw ValidationException::withMessages(['user' => 'You cannot change your own access. Ask an owner.']);
+            }
+            $this->saveAccess($me, $user, $data['client_access']);
         }
 
         $user->save();
@@ -230,6 +241,42 @@ class TeamController extends Controller
         }
     }
 
+    /**
+     * Narrows what someone may do on a client they are assigned to. Only
+     * clients already assigned, only known areas, and nobody can hand out
+     * more than they hold on that client themselves.
+     *
+     * @param  array<int|string, array<string, string>|null>  $map
+     */
+    private function saveAccess(User $me, User $member, array $map): void
+    {
+        $assigned = $member->clients()->pluck('clients.id')->map(fn ($id) => (int) $id)->all();
+        $areas = \App\Support\ClientScope::AREAS;
+        $rank = \App\Support\ClientScope::RANK;
+
+        foreach ($map as $clientId => $levels) {
+            $clientId = (int) $clientId;
+            if (! in_array($clientId, $assigned, true)) {
+                throw ValidationException::withMessages(['client_access' => 'Assign the client first.']);
+            }
+            $levels = collect($levels ?? [])->only($areas)->all();
+
+            foreach ($levels as $area => $level) {
+                if ($rank[$level] > \App\Support\ClientScope::level($me, $clientId, $area)) {
+                    throw ValidationException::withMessages(['client_access' => 'You can only give what you have on this client.']);
+                }
+                if ($level === 'reveal' && $area !== 'logins') {
+                    throw ValidationException::withMessages(['client_access' => 'Show passwords only applies to logins.']);
+                }
+            }
+
+            // Nothing narrowed means "as the role allows", stored as empty.
+            $narrowed = collect($levels)->contains(fn ($level) => $level !== 'manage');
+            $member->clients()->updateExistingPivot($clientId, ['access' => $narrowed ? json_encode($levels) : null]);
+        }
+        \App\Support\ClientScope::forget();
+    }
+
     /** Someone limited to their own clients can only share those clients. */
     private function guardClients(User $me, array $ids): void
     {
@@ -257,6 +304,12 @@ class TeamController extends Controller
             'role' => $u->roles->first()?->name,
             'sees_all_clients' => $u->seesAllClients(),
             'client_ids' => $u->clients->pluck('id')->values(),
+            'client_access' => (object) $u->clients->mapWithKeys(function ($c) {
+                $raw = $c->pivot->access;
+                $map = is_string($raw) ? json_decode($raw, true) : $raw;
+
+                return [(string) $c->id => $map ?: null];
+            })->all(),
             'status' => $u->status(),
             'is_you' => $u->is($me),
             'invite_expires_at' => $u->invite_accepted_at === null ? $u->invite_expires_at?->toIso8601String() : null,
