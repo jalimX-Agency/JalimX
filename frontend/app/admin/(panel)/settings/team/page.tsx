@@ -353,10 +353,10 @@ export default function TeamPage() {
         clients={clients}
         open={!!accessOf}
         onClose={() => setAccessOf(null)}
-        onSave={async (clientId, levels) => {
+        onSave={async (clientId, levels, items) => {
           if (!accessOf) return;
           try {
-            replace(await admin.updateMember(accessOf.id, { client_access: { [String(clientId)]: levels } }));
+            replace(await admin.updateMember(accessOf.id, { client_access: { [String(clientId)]: levels }, client_items: { [String(clientId)]: items } }));
             toast.success("Saved.");
           } catch (e) {
             toast.error(e, "Could not save the access.");
