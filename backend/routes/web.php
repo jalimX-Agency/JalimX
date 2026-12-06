@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\V1\Admin\DocumentPdfController;
 use App\Http\Controllers\Api\V1\Admin\InboxController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\InviteController;
+use App\Http\Controllers\PasswordResetController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -70,6 +71,17 @@ Route::get('/whatsapp/avatar/{contact}', [InboxController::class, 'avatarImage']
 Route::post('/invite/accept', [InviteController::class, 'accept'])
     ->middleware('throttle:10,1')
     ->name('invite.accept');
+
+/*
+ * Forgot password: ask for a link, then choose a new one from it. Public,
+ * rate limited, and the first answer never says whether the address exists.
+ */
+Route::post('/forgot-password', [PasswordResetController::class, 'forgot'])
+    ->middleware('throttle:5,1')
+    ->name('password.email');
+Route::post('/reset-password', [PasswordResetController::class, 'reset'])
+    ->middleware('throttle:10,1')
+    ->name('password.update');
 
 Route::post('/logout', [AuthController::class, 'logout'])
     ->middleware('auth:sanctum')

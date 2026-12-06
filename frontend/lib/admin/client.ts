@@ -1300,6 +1300,25 @@ export const admin = {
     }).then((r) => r.data);
   },
 
+  async forgotPassword(email: string) {
+    await csrf();
+    await request<{ message: string }>("/forgot-password", { method: "POST", body: JSON.stringify({ email }) });
+  },
+
+  async resetPassword(token: string, email: string, password: string, confirmation: string) {
+    await csrf();
+    return request<{ data: User }>("/reset-password", {
+      method: "POST",
+      body: JSON.stringify({ token, email, password, password_confirmation: confirmation }),
+    }).then((r) => r.data);
+  },
+
+  changePassword: (current: string, password: string, confirmation: string) =>
+    request<{ data: null }>("/api/v1/account/password", {
+      method: "PUT",
+      body: JSON.stringify({ current_password: current, password, password_confirmation: confirmation }),
+    }),
+
   projects: () =>
     request<{ data: ProjectSummary[] }>("/api/v1/admin/projects").then(
       (r) => r.data,
