@@ -32,7 +32,7 @@ class InvoiceListController extends Controller
             'q' => ['nullable', 'string', 'max:100'],
         ]);
 
-        $base = ClientScope::apply(Document::query(), $request->user())
+        $base = ClientScope::apply(Document::query(), $request->user(), 'client_id', null, 'money')
             ->when($request->filled('client_id'), fn ($q) => (int) $data['client_id'] === 0
                 ? $q->whereNull('client_id')
                 : $q->where('client_id', (int) $data['client_id']))
@@ -120,7 +120,7 @@ class InvoiceListController extends Controller
     /** @return array<string, mixed> */
     private function summary(Request $request): array
     {
-        $open = ClientScope::apply(Document::query(), $request->user())
+        $open = ClientScope::apply(Document::query(), $request->user(), 'client_id', null, 'money')
             ->where('type', 'invoice')->where('currency', 'MAD')
             ->whereIn('status', ['sent', 'draft'])
             ->with('items', 'payments')->get();
@@ -154,7 +154,7 @@ class InvoiceListController extends Controller
         $monthStart = Carbon::now()->startOfMonth()->toDateString();
         $payments = Payment::query()
             ->where('paid_on', '>=', $monthStart)
-            ->whereHas('document', fn ($q) => ClientScope::apply($q, $request->user())
+            ->whereHas('document', fn ($q) => ClientScope::apply($q, $request->user(), 'client_id', null, 'money')
                 ->where('type', 'invoice')->where('currency', 'MAD')->where('status', '!=', 'cancelled'))
             ->get();
 

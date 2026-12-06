@@ -24,7 +24,7 @@ class MoneyDetailController extends Controller
     public function owed(Request $request): JsonResponse
     {
         $now = Carbon::now();
-        $rows = ClientScope::apply(Document::query(), $request->user())
+        $rows = ClientScope::apply(Document::query(), $request->user(), 'client_id', null, 'money')
             ->where('type', 'invoice')->where('status', 'sent')
             ->with('items', 'payments', 'client:id,name')
             ->get()
@@ -54,7 +54,7 @@ class MoneyDetailController extends Controller
     {
         $now = Carbon::now();
         $rows = Payment::query()
-            ->whereHas('document', fn ($q) => ClientScope::apply($q, $request->user())
+            ->whereHas('document', fn ($q) => ClientScope::apply($q, $request->user(), 'client_id', null, 'money')
                 ->where('type', 'invoice')->where('status', '!=', 'cancelled'))
             ->whereBetween('paid_on', [$now->copy()->startOfMonth(), $now->copy()->endOfMonth()])
             ->with('document:id,number,subject,currency,client_id', 'document.client:id,name')
@@ -79,7 +79,7 @@ class MoneyDetailController extends Controller
 
     public function monthly(Request $request): JsonResponse
     {
-        $rows = ClientScope::apply(Engagement::query(), $request->user())
+        $rows = ClientScope::apply(Engagement::query(), $request->user(), 'client_id', null, 'money')
             ->where('billing', 'monthly')->running()
             ->with('client:id,name,currency')
             ->get()

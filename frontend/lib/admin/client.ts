@@ -103,6 +103,9 @@ export type User = {
   permissions?: string[];
 };
 
+export type AccessArea = "work" | "files" | "tasks" | "logins" | "money" | "whatsapp";
+export type AccessLevel = "none" | "see" | "reveal" | "manage";
+
 export type TeamMember = {
   id: number;
   name: string;
@@ -111,6 +114,8 @@ export type TeamMember = {
   /** False when their role is limited to the clients assigned to them. */
   sees_all_clients: boolean;
   client_ids: number[];
+  /** What they may do on each assigned client, by area. Null: as the role allows. */
+  client_access: Record<string, Partial<Record<AccessArea, AccessLevel>> | null>;
   status: "active" | "invited" | "disabled";
   is_you: boolean;
   invite_expires_at: string | null;
@@ -1271,7 +1276,13 @@ export const admin = {
 
   updateMember: (
     id: number,
-    change: { name?: string; role?: string; is_active?: boolean; client_ids?: number[] },
+    change: {
+      name?: string;
+      role?: string;
+      is_active?: boolean;
+      client_ids?: number[];
+      client_access?: Record<string, Partial<Record<AccessArea, AccessLevel>>>;
+    },
   ) =>
     request<{ data: TeamMember }>(`/api/v1/admin/team/${id}`, {
       method: "PATCH",

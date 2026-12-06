@@ -31,7 +31,7 @@ class TaskController extends Controller
     public function index(Request $request): JsonResponse
     {
         $user = $request->user();
-        $tasks = \App\Support\ClientScope::apply(Task::query(), $user)
+        $tasks = \App\Support\ClientScope::apply(Task::query(), $user, 'client_id', null, 'tasks')
             ->where(fn ($q) => $q
                 ->whereNull('done_at')
                 ->orWhere('done_at', '>=', now()->subDays(30)))
@@ -47,7 +47,7 @@ class TaskController extends Controller
 
         // What a task can be linked to: every client, and the work under
         // it that is not finished or dropped.
-        $links = \App\Support\ClientScope::apply(Client::query(), $user, 'id')
+        $links = \App\Support\ClientScope::apply(Client::query(), $user, 'id', null, 'tasks', 3)
             ->orderBy('name')
             ->with(['engagements' => fn ($q) => $q
                 ->whereNotIn('status', ['done', 'cancelled'])
@@ -140,7 +140,7 @@ class TaskController extends Controller
         ]);
 
         if ($data['action'] === 'delete') {
-            $deleted = \App\Support\ClientScope::apply(Task::query(), $request->user())->whereIn('id', $data['ids'])->pluck('id');
+            $deleted = \App\Support\ClientScope::apply(Task::query(), $request->user(), 'client_id', null, 'tasks', 3)->whereIn('id', $data['ids'])->pluck('id');
             Task::query()->whereIn('id', $deleted)->delete();
 
             return response()->json(['data' => [], 'next' => [], 'deleted' => $deleted->values()]);
@@ -152,7 +152,7 @@ class TaskController extends Controller
             $changed = [];
             $next = [];
 
-            foreach (\App\Support\ClientScope::apply(Task::query(), $request->user())->whereIn('id', $data['ids'])->get() as $task) {
+            foreach (\App\Support\ClientScope::apply(Task::query(), $request->user(), 'client_id', null, 'tasks', 3)->whereIn('id', $data['ids'])->get() as $task) {
                 $wasDone = $task->done_at !== null;
                 if ($wasDone === $done) {
                     continue;
@@ -270,7 +270,7 @@ class TaskController extends Controller
      */
     private function guardScope(Task $task): void
     {
-        if (! \App\Support\ClientScope::allows(auth()->user(), $task->client_id)) {
+        if (! \App\Support\ClientScope::allowsArea(auth()->user(), $task->client_id, 'tasks', 3)) {
             throw \Illuminate\Validation\ValidationException::withMessages([
                 'client_id' => 'Link the task to one of your clients.',
             ]);

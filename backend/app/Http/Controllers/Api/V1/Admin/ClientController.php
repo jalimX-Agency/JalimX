@@ -40,7 +40,7 @@ class ClientController extends Controller
     {
         $validated = $request->validate(['q' => ['nullable', 'string', 'max:120']]);
 
-        $clients = \App\Support\ClientScope::apply(Client::query(), $request->user(), 'id')
+        $clients = \App\Support\ClientScope::apply(Client::query(), $request->user(), 'id', null, 'work')
             ->withCount('engagements')
             ->when($validated['q'] ?? null, function ($query, $term) {
                 // ILIKE: Postgres LIKE is case-sensitive, and nobody types a
@@ -75,10 +75,14 @@ class ClientController extends Controller
 
         // Money and logins are loaded only for someone allowed to see them,
         // so a role without them gets nothing, not just a hidden tab.
+        // The same goes for what the assignment allows on this client.
+        $on = fn (string $area) => \App\Support\ClientScope::level($user, $client->id, $area) >= 1;
         $relations = array_merge(
-            ['engagements.caseStudy', 'engagements.workTypes', 'engagements.attachments', 'engagements.tasks.reminders'],
-            $user->can('money.view') ? ['documents.items', 'documents.payments', 'documents.latestWhatsApp'] : [],
-            $user->can('logins.view') ? ['credentials'] : [],
+            ['engagements.caseStudy', 'engagements.workTypes'],
+            $on('files') ? ['engagements.attachments'] : [],
+            $on('tasks') ? ['engagements.tasks.reminders'] : [],
+            $user->can('money.view') && $on('money') ? ['documents.items', 'documents.payments', 'documents.latestWhatsApp'] : [],
+            $user->can('logins.view') && $on('logins') ? ['credentials'] : [],
         );
 
         return new ClientResource($client->loadCount('engagements')->load($relations));

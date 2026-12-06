@@ -47,7 +47,7 @@ class ReportController extends Controller
 
     private function documents(Request $request, Carbon $from, Carbon $to)
     {
-        return ClientScope::apply(Document::query(), $request->user())
+        return ClientScope::apply(Document::query(), $request->user(), 'client_id', null, 'money')
             ->whereIn('type', ['invoice', 'credit_note'])
             ->where('status', 'sent')
             ->whereBetween('issue_date', [$from->toDateString(), $to->toDateString()])
@@ -61,7 +61,7 @@ class ReportController extends Controller
     {
         return Payment::query()
             ->whereBetween('paid_on', [$from->toDateString(), $to->toDateString()])
-            ->whereHas('document', fn ($q) => ClientScope::apply($q, $request->user())
+            ->whereHas('document', fn ($q) => ClientScope::apply($q, $request->user(), 'client_id', null, 'money')
                 ->where('type', 'invoice')
                 ->where('status', '!=', 'cancelled')
                 ->when($request->filled('client_id'), fn ($q2) => (string) $request->query('client_id') === '0'
@@ -119,7 +119,7 @@ class ReportController extends Controller
     /** What clients still owe now, in MAD centimes: issued invoices, all time. */
     private function owedNow(Request $request): int
     {
-        return ClientScope::apply(Document::query(), $request->user())
+        return ClientScope::apply(Document::query(), $request->user(), 'client_id', null, 'money')
             ->where('type', 'invoice')->where('status', 'sent')->where('currency', 'MAD')
             ->with('items', 'payments')
             ->get()

@@ -34,9 +34,9 @@ class OverviewController extends Controller
     private ?User $viewer = null;
 
     /** Limits a query to the clients the viewer may reach. */
-    private function scope(Builder $query, string $column = 'client_id'): Builder
+    private function scope(Builder $query, string $column = 'client_id', ?string $area = null): Builder
     {
-        return ClientScope::apply($query, $this->viewer, $column);
+        return ClientScope::apply($query, $this->viewer, $column, null, $area);
     }
 
     public function __invoke(Request $request): JsonResponse
@@ -72,7 +72,7 @@ class OverviewController extends Controller
      */
     private function money(Carbon $now): array
     {
-        $invoices = $this->scope(Document::query())
+        $invoices = $this->scope(Document::query(), 'client_id', 'money')
             ->where('type', 'invoice')
             ->whereIn('status', ['sent'])
             ->with('items', 'payments')
@@ -101,7 +101,7 @@ class OverviewController extends Controller
         // Paid this month is about when the money arrived, not when the
         // invoice was written: it is the answer to "what came in".
         $payments = Payment::query()
-            ->whereHas('document', fn ($q) => $this->scope($q)
+            ->whereHas('document', fn ($q) => $this->scope($q, 'client_id', 'money')
                 ->where('type', 'invoice')
                 ->where('status', '!=', 'cancelled'))
             ->whereBetween('paid_on', [$now->copy()->startOfMonth(), $now->copy()->endOfMonth()])
@@ -117,7 +117,7 @@ class OverviewController extends Controller
         }
 
         // What comes in every month if nothing changes.
-        $retainers = $this->scope(Engagement::query())
+        $retainers = $this->scope(Engagement::query(), 'client_id', 'money')
             ->where('billing', 'monthly')
             ->running()
             ->with('client:id,currency')
@@ -161,7 +161,7 @@ class OverviewController extends Controller
      */
     private function unbilledMonths(Carbon $now): array
     {
-        $retainers = $this->scope(Engagement::query())
+        $retainers = $this->scope(Engagement::query(), 'client_id', 'money')
             ->where('billing', 'monthly')
             ->whereIn('status', RetainerBilling::BILLABLE_STATUSES)
             ->with('client:id,name,currency')
@@ -202,7 +202,7 @@ class OverviewController extends Controller
     /** @return array<int, array<string, mixed>> */
     private function overdue(Carbon $now): array
     {
-        return $this->scope(Document::query())
+        return $this->scope(Document::query(), 'client_id', 'money')
             ->where('type', 'invoice')
             ->where('status', 'sent')
             ->whereNotNull('due_date')
@@ -236,7 +236,7 @@ class OverviewController extends Controller
     {
         $today = $now->copy()->startOfDay();
 
-        return $this->scope(Task::query())
+        return $this->scope(Task::query(), 'client_id', 'tasks')
             ->whereNull('done_at')
             ->whereNotNull('due_on')
             ->whereDate('due_on', '<=', $today->copy()->addDays(7)->toDateString())
@@ -268,7 +268,7 @@ class OverviewController extends Controller
     /** Written but never sent — the pile that quietly costs money. */
     private function drafts(): array
     {
-        return $this->scope(Document::query())
+        return $this->scope(Document::query(), 'client_id', 'money')
             ->where('status', 'draft')
             ->with('items', 'client:id,name')
             ->latest('id')
@@ -312,12 +312,12 @@ class OverviewController extends Controller
     private function counts(): array
     {
         return [
-            'clients' => $this->scope(Client::query(), 'id')->count(),
+            'clients' => $this->scope(Client::query(), 'id', 'work')->count(),
             // Without an ICE a Moroccan invoice is not compliant, so this
             // is the one missing field worth counting.
-            'clients_without_ice' => $this->scope(Client::query(), 'id')->where(fn ($q) => $q->whereNull('ice')->orWhere('ice', ''))->count(),
-            'active_work' => $this->scope(Engagement::query())->running()->count(),
-            'planned_work' => $this->scope(Engagement::query())->where('status', 'planned')->count(),
+            'clients_without_ice' => $this->scope(Client::query(), 'id', 'work')->where(fn ($q) => $q->whereNull('ice')->orWhere('ice', ''))->count(),
+            'active_work' => $this->scope(Engagement::query(), 'client_id', 'work')->running()->count(),
+            'planned_work' => $this->scope(Engagement::query(), 'client_id', 'work')->where('status', 'planned')->count(),
         ];
     }
 }
