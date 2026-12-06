@@ -4,10 +4,13 @@ import { useEffect, useState } from "react";
 
 import { useAdminUser } from "@/app/admin/(panel)/layout";
 import { useConfirm } from "@/components/admin/confirm";
+import { DeviceRows } from "@/components/admin/devices";
+import { Modal } from "@/components/admin/modal";
 import { useToast } from "@/components/admin/toast";
 import {
   admin,
   isSignedOut,
+  type DeviceList,
   type InviteResult,
   type PermissionGroup,
   type TeamMember,
@@ -49,6 +52,41 @@ export default function TeamPage() {
   const [editing, setEditing] = useState<TeamRole | "new" | null>(null);
 
   const iAmOwner = !!me?.roles?.includes("owner");
+  const [devicesOf, setDevicesOf] = useState<TeamMember | null>(null);
+  const [devices, setDevices] = useState<DeviceList | null>(null);
+  const [devBusy, setDevBusy] = useState(false);
+
+  async function openDevices(m: TeamMember) {
+    setDevicesOf(m);
+    setDevices(null);
+    try {
+      setDevices(await admin.memberSessions(m.id));
+    } catch (e) {
+      toast.error(e, "Could not load the devices.");
+      setDevicesOf(null);
+    }
+  }
+
+  async function signOutEverywhere(m: TeamMember) {
+    if (
+      !(await ask({
+        title: `Sign out ${m.name} everywhere?`,
+        body: "Every device they are signed in on is signed out. They can sign in again with their password. Nothing is deleted.",
+        confirmLabel: "Sign out everywhere",
+        tone: "danger",
+      }))
+    )
+      return;
+    setDevBusy(true);
+    try {
+      setDevices(await admin.signMemberOut(m.id));
+      toast.success(`${m.name} is signed out everywhere.`);
+    } catch (e) {
+      toast.error(e, "Could not sign them out.");
+    } finally {
+      setDevBusy(false);
+    }
+  }
 
   useEffect(() => {
     let live = true;
@@ -146,7 +184,9 @@ export default function TeamPage() {
   if (error) return <p role="alert" className="text-sm text-[var(--signal-ink)]">{error}</p>;
   if (!members) return <p className="text-sm text-[var(--fg-faint)]">Loading the team…</p>;
 
-  const assignable = roles.filter((r) => !r.locked || iAmOwner);
+  const mine = new Set(me?.permissions ?? []);
+  // An owner can give any role. Anyone else only roles that do no more than their own.
+  const assignable = roles.filter((r) => iAmOwner || (!r.locked && r.permissions.every((p) => mine.has(p))));
 
   return (
     <div className="flex flex-col gap-10">
@@ -227,6 +267,11 @@ export default function TeamPage() {
                       </button>
                     </>
                   )}
+                  {m.status === "active" && !lockedOwner && (
+                    <button type="button" onClick={() => openDevices(m)} className="min-h-11 text-[var(--link)] hover:underline lg:min-h-0">
+                      Devices
+                    </button>
+                  )}
                   {m.status !== "invited" && !m.is_you && !lockedOwner && (
                     <button
                       type="button"
@@ -261,19 +306,48 @@ export default function TeamPage() {
         />
       </section>
 
+      <Modal open={!!devicesOf} onClose={() => setDevicesOf(null)} label="Devices">
+        {devicesOf && (
+          <div className="w-full p-5 sm:min-w-[24rem]">
+            <h2 className="text-lg font-semibold">{devicesOf.name}</h2>
+            <p className="mb-2 mt-1 text-sm text-[var(--fg-dim)]">Where they are signed in.</p>
+            {devices ? <DeviceRows list={devices} /> : <p className="py-3 text-sm text-[var(--fg-faint)]">Loading…</p>}
+            <div className="mt-4 flex flex-wrap justify-end gap-2">
+              <button type="button" onClick={() => setDevicesOf(null)} className="min-h-11 border border-[var(--hairline)] bg-[var(--panel)] px-4 text-sm font-medium">
+                Close
+              </button>
+              {!devicesOf.is_you && (
+                <button
+                  type="button"
+                  disabled={devBusy}
+                  onClick={() => signOutEverywhere(devicesOf)}
+                  className="min-h-11 border border-[color-mix(in_oklab,var(--color-signal)_40%,transparent)] bg-[var(--panel)] px-4 text-sm font-medium text-[var(--signal-ink)] disabled:opacity-60"
+                >
+                  Sign out everywhere
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+      </Modal>
+
       {invited && <InviteLink result={invited} onClose={() => setInvited(null)} />}
 
       {/* ---- Roles ---- */}
       <section className="border border-[var(--hairline)] bg-[var(--panel)]">
         <header className="flex items-baseline justify-between gap-3 border-b border-[var(--hairline)] px-5 py-3.5">
           <h2 className="text-sm font-semibold">Roles</h2>
-          <button
-            type="button"
-            onClick={() => setEditing(editing === "new" ? null : "new")}
-            className="text-xs font-medium text-[var(--link)] hover:underline"
-          >
-            {editing === "new" ? "Cancel" : "+ New role"}
-          </button>
+          {iAmOwner ? (
+            <button
+              type="button"
+              onClick={() => setEditing(editing === "new" ? null : "new")}
+              className="text-xs font-medium text-[var(--link)] hover:underline"
+            >
+              {editing === "new" ? "Cancel" : "+ New role"}
+            </button>
+          ) : (
+            <p className="text-xs text-[var(--fg-faint)]">Only an owner edits roles</p>
+          )}
         </header>
 
         {editing === "new" && (
@@ -321,7 +395,7 @@ export default function TeamPage() {
                       {r.members} {r.members === 1 ? "person" : "people"}
                     </p>
                   </div>
-                  {!r.locked && (
+                  {!r.locked && iAmOwner && (
                     <button type="button" onClick={() => setEditing(r)} className="text-xs text-[var(--link)] hover:underline">
                       Edit
                     </button>

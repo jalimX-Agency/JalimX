@@ -44,6 +44,7 @@ class RoleController extends Controller
 
     public function store(Request $request): JsonResponse
     {
+        self::ownerOnly($request);
         $data = $this->validated($request);
 
         $role = Role::create(['name' => $data['name'], 'guard_name' => 'web']);
@@ -56,6 +57,7 @@ class RoleController extends Controller
 
     public function update(Request $request, Role $role): JsonResponse
     {
+        self::ownerOnly($request);
         $this->guardLocked($role);
         $data = $this->validated($request, $role);
 
@@ -66,8 +68,9 @@ class RoleController extends Controller
         return response()->json(['data' => self::rolesPayload()]);
     }
 
-    public function destroy(Role $role): JsonResponse
+    public function destroy(Request $request, Role $role): JsonResponse
     {
+        self::ownerOnly($request);
         $this->guardLocked($role);
 
         if ((self::memberCounts()[$role->id] ?? 0) > 0) {
@@ -116,6 +119,16 @@ class RoleController extends Controller
             'permissions' => array_values(array_unique($data['permissions'])),
             'client_scope' => $data['client_scope'] ?? 'all',
         ];
+    }
+
+    /**
+     * Building roles decides what everyone can do, so it is the owner's alone.
+     * Someone allowed to manage the team can invite people and give them an
+     * existing role, but cannot widen a role, their own included.
+     */
+    private static function ownerOnly(Request $request): void
+    {
+        abort_unless($request->user()?->isOwner(), 403, 'Only an owner can create or change roles.');
     }
 
     private function guardLocked(Role $role): void

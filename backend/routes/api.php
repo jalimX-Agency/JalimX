@@ -121,6 +121,8 @@ Route::prefix('v1')->group(function () {
                 Route::post('/team/{user}/invite', [TeamController::class, 'resend'])->middleware('throttle:20,1');
                 Route::patch('/team/{user}', [TeamController::class, 'update']);
                 Route::delete('/team/{user}', [TeamController::class, 'destroy']);
+                Route::get('/team/{user}/sessions', [\App\Http\Controllers\SessionController::class, 'ofMember']);
+                Route::post('/team/{user}/sign-out', [\App\Http\Controllers\SessionController::class, 'endAllOfMember'])->middleware('throttle:20,1');
                 Route::post('/roles', [RoleController::class, 'store']);
                 Route::put('/roles/{role}', [RoleController::class, 'update']);
                 Route::delete('/roles/{role}', [RoleController::class, 'destroy']);
@@ -447,6 +449,13 @@ Route::prefix('v1')->group(function () {
 
         // Your own password; ends your other sessions.
         Route::put('/account/password', [\App\Http\Controllers\AccountController::class, 'changePassword'])
+            ->middleware('throttle:10,1');
+
+        // Your own devices: see them, sign one out, sign out all the others.
+        Route::get('/account/sessions', [\App\Http\Controllers\SessionController::class, 'mine']);
+        Route::delete('/account/sessions/{id}', [\App\Http\Controllers\SessionController::class, 'end'])
+            ->where('id', '[A-Za-z0-9]+');
+        Route::post('/account/sessions/others', [\App\Http\Controllers\SessionController::class, 'endOthers'])
             ->middleware('throttle:10,1');
 
         Route::get('/auth/me', fn (Request $request) => response()->json([
