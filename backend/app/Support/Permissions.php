@@ -73,7 +73,7 @@ final class Permissions
             'label' => 'Settings',
             'items' => [
                 'settings.manage' => ['label' => 'Change settings', 'hint' => 'Invoicing details, work types, task templates and WhatsApp.'],
-                'team.manage' => ['label' => 'Manage the team', 'hint' => 'Invite people, create roles and choose what they can do.'],
+                'team.manage' => ['label' => 'Manage the team', 'hint' => 'Invite people, switch them off, and give them roles. Only the owner creates or edits roles.'],
             ],
         ],
         'ai' => [
