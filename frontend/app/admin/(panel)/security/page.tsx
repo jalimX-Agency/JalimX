@@ -1,9 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+
+import { useConfirm } from "@/components/admin/confirm";
+import { DeviceRows } from "@/components/admin/devices";
 
 import { useToast } from "@/components/admin/toast";
-import { admin, ApiError } from "@/lib/admin/client";
+import { admin, ApiError, isSignedOut, type DeviceList } from "@/lib/admin/client";
 
 /**
  * Your own sign-in: change the password. Open to everyone who can sign in,
@@ -11,9 +14,53 @@ import { admin, ApiError } from "@/lib/admin/client";
  */
 export default function SecurityPage() {
   const toast = useToast();
+  const ask = useConfirm();
+  const [devices, setDevices] = useState<DeviceList | null>(null);
+  const [devBusy, setDevBusy] = useState(false);
   const [busy, setBusy] = useState(false);
   const [show, setShow] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
+
+  const loadDevices = useCallback(
+    () => admin.mySessions().then(setDevices, (e) => !isSignedOut(e) && toast.error(e, "Could not load your devices.")),
+    [toast],
+  );
+  useEffect(() => {
+    loadDevices();
+  }, [loadDevices]);
+
+  async function end(id: string) {
+    setDevBusy(true);
+    try {
+      setDevices(await admin.endSession(id));
+      toast.success("Signed out on that device.");
+    } catch (e) {
+      toast.error(e, "Could not sign it out.");
+    } finally {
+      setDevBusy(false);
+    }
+  }
+
+  async function endOthers() {
+    if (
+      !(await ask({
+        title: "Sign out everywhere else?",
+        body: "Every other device is signed out. This one stays signed in.",
+        confirmLabel: "Sign out the others",
+        tone: "danger",
+      }))
+    )
+      return;
+    setDevBusy(true);
+    try {
+      setDevices(await admin.endOtherSessions());
+      toast.success("Your other devices are signed out.");
+    } catch (e) {
+      toast.error(e, "Could not sign them out.");
+    } finally {
+      setDevBusy(false);
+    }
+  }
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -53,7 +100,7 @@ export default function SecurityPage() {
   return (
     <div className="w-full max-w-xl">
       <h1 className="font-display text-2xl font-semibold tracking-tight">Security</h1>
-      <p className="mt-2 text-sm text-[var(--fg-dim)]">Your password.</p>
+      <p className="mt-2 text-sm text-[var(--fg-dim)]">Your password and where you are signed in.</p>
 
       <form onSubmit={onSubmit} className="mt-6 flex flex-col gap-4 border border-[var(--hairline)] bg-[var(--panel)] p-5">
         <h2 className="text-base font-semibold">Change password</h2>
@@ -84,6 +131,22 @@ export default function SecurityPage() {
           </button>
         </div>
       </form>
+
+      <section className="mt-4 border border-[var(--hairline)] bg-[var(--panel)] p-5">
+        <h2 className="text-base font-semibold">Where you are signed in</h2>
+        <p className="mb-2 mt-1 text-sm text-[var(--fg-dim)]">Sessions of your account.</p>
+        {devices ? <DeviceRows list={devices} onEnd={end} busy={devBusy} /> : <p className="py-3 text-sm text-[var(--fg-faint)]">Loading…</p>}
+        <div className="mt-4 flex justify-end">
+          <button
+            type="button"
+            onClick={endOthers}
+            disabled={devBusy}
+            className="min-h-11 border border-[color-mix(in_oklab,var(--color-signal)_40%,transparent)] bg-[var(--panel)] px-4 text-sm font-medium text-[var(--signal-ink)] disabled:opacity-60"
+          >
+            Sign out everywhere else
+          </button>
+        </div>
+      </section>
     </div>
   );
 }

@@ -142,6 +142,15 @@ export type ActivityPage = {
   };
 };
 
+export type DeviceSession = {
+  id: string;
+  device: string;
+  ip: string | null;
+  last_active: string;
+  current: boolean;
+};
+export type DeviceList = { supported: boolean; sessions: DeviceSession[] };
+
 export type TeamRole = {
   id: number;
   name: string;
@@ -1299,6 +1308,16 @@ export const admin = {
       body: JSON.stringify({ token, password, password_confirmation: confirmation }),
     }).then((r) => r.data);
   },
+
+  mySessions: () => request<{ data: DeviceList }>("/api/v1/account/sessions").then((r) => r.data),
+  endSession: (id: string) =>
+    request<{ data: DeviceList }>(`/api/v1/account/sessions/${id}`, { method: "DELETE" }).then((r) => r.data),
+  endOtherSessions: () =>
+    request<{ data: DeviceList }>("/api/v1/account/sessions/others", { method: "POST" }).then((r) => r.data),
+  memberSessions: (id: number) =>
+    request<{ data: DeviceList }>(`/api/v1/admin/team/${id}/sessions`).then((r) => r.data),
+  signMemberOut: (id: number) =>
+    request<{ data: DeviceList }>(`/api/v1/admin/team/${id}/sign-out`, { method: "POST" }).then((r) => r.data),
 
   async forgotPassword(email: string) {
     await csrf();

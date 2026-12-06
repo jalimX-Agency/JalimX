@@ -58,6 +58,7 @@ class TeamController extends Controller
         ]);
 
         $this->guardRole($request->user(), $data['role']);
+        $this->guardClients($request->user(), $data['client_ids'] ?? []);
 
         $member = DB::transaction(function () use ($data, $request) {
             $member = User::create([
@@ -119,6 +120,13 @@ class TeamController extends Controller
         $me = $request->user();
         $this->guardMember($me, $user);
 
+        // Your own clients are yours to choose only if you are an owner.
+        if ($user->is($me) && ! $me->isOwner() && array_key_exists('client_ids', $data)) {
+            throw ValidationException::withMessages([
+                'user' => 'You cannot change your own clients. Ask an owner.',
+            ]);
+        }
+
         if ($user->is($me) && (array_key_exists('role', $data) || array_key_exists('is_active', $data))) {
             throw ValidationException::withMessages([
                 'user' => 'You cannot change your own role or switch yourself off. Ask another owner.',
@@ -144,6 +152,7 @@ class TeamController extends Controller
         }
 
         if (array_key_exists('client_ids', $data)) {
+            $this->guardClients($me, $data['client_ids']);
             $user->clients()->sync($data['client_ids']);
         }
 
@@ -195,12 +204,40 @@ class TeamController extends Controller
         }
     }
 
-    /** Only an owner can give the owner role. */
+    /**
+     * Only an owner can give the owner role. Anyone else can hand out only
+     * roles that do no more than their own: nobody can lift another person,
+     * or themselves, above what they hold.
+     */
     private function guardRole(User $me, string $role): void
     {
         if ($role === Permissions::OWNER_ROLE && ! $me->isOwner()) {
             throw ValidationException::withMessages(['role' => 'Only an owner can make someone an owner.']);
         }
+        if ($me->isOwner()) {
+            return;
+        }
+
+        $target = Role::findByName($role, 'web');
+        $mine = $me->permissionNames();
+        $beyond = $target->permissions->pluck('name')->diff($mine);
+        $widerScope = ($target->client_scope ?? 'all') !== 'assigned' && ! $me->seesAllClients();
+
+        if ($beyond->isNotEmpty() || $widerScope) {
+            throw ValidationException::withMessages([
+                'role' => 'That role can do more than you can. Ask an owner to give it.',
+            ]);
+        }
+    }
+
+    /** Someone limited to their own clients can only share those clients. */
+    private function guardClients(User $me, array $ids): void
+    {
+        $mine = \App\Support\ClientScope::ids($me);
+        if ($mine === null || array_diff(array_map('intval', $ids), $mine) === []) {
+            return;
+        }
+        throw ValidationException::withMessages(['client_ids' => 'You can only share the clients you have yourself.']);
     }
 
     /** Only an owner can change an owner. */
