@@ -26,7 +26,7 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
   useEffect(() => setMenuOpen(false), [pathname]);
 
   return (
-    <div className="mx-auto max-w-6xl">
+    <div className="relative mx-auto max-w-6xl max-lg:min-h-[32rem]">
       <div className="lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-10">
         {/* Phone and tablet: a menu that opens and closes, the current section showing. */}
         <div className="mb-6 lg:hidden">
@@ -44,7 +44,7 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
             </span>
             <span aria-hidden className="text-lg text-[var(--fg-dim)]">☰</span>
           </button>
-          <div className={`fixed inset-0 z-[60] lg:hidden ${menuOpen ? "" : "pointer-events-none"}`} aria-hidden={!menuOpen}>
+          <div className={`absolute inset-0 z-30 overflow-hidden lg:hidden ${menuOpen ? "" : "pointer-events-none"}`} aria-hidden={!menuOpen}>
             <button
               type="button"
               tabIndex={-1}
@@ -57,7 +57,7 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
               aria-label="Settings sections"
               role="dialog"
               onKeyDown={(e) => e.key === "Escape" && setMenuOpen(false)}
-              className={`absolute inset-y-0 left-0 flex w-[82vw] max-w-sm flex-col overflow-y-auto border-r border-[var(--hairline)] bg-[var(--panel)] p-2 transition-transform duration-200 ${menuOpen ? "translate-x-0" : "-translate-x-full"}`}
+              className={`absolute inset-y-0 left-0 flex w-[72%] max-w-xs flex-col overflow-y-auto border-r border-[var(--hairline)] bg-[var(--panel)] p-2 transition-transform duration-200 ${menuOpen ? "translate-x-0" : "-translate-x-full"}`}
             >
               <div className="flex min-h-12 items-center justify-between px-3">
                 <p className="text-base font-semibold">Settings</p>
