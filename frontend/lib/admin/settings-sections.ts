@@ -9,6 +9,8 @@ export type SettingsSection = {
   label: string;
   hint: string;
   permission: string;
+  /** Shown to an owner only. */
+  owner?: boolean;
 };
 
 export const SETTINGS_SECTIONS: { group: string; items: SettingsSection[] }[] = [
@@ -16,6 +18,7 @@ export const SETTINGS_SECTIONS: { group: string; items: SettingsSection[] }[] = 
     group: "The agency",
     items: [
       { href: "/admin/settings/team", label: "Team", hint: "Who can sign in, and what they can do", permission: "team.manage" },
+      { href: "/admin/settings/activity", label: "Activity", hint: "Who did what, and when", permission: "team.manage", owner: true },
       { href: "/admin/settings/invoicing", label: "Invoicing", hint: "What goes on an invoice", permission: "settings.manage" },
       { href: "/admin/settings/work-types", label: "Work types", hint: "What kinds of work you do", permission: "settings.manage" },
       { href: "/admin/settings/task-templates", label: "Task templates", hint: "The steps a job always takes", permission: "settings.manage" },
@@ -34,10 +37,10 @@ export const SETTINGS_SECTIONS: { group: string; items: SettingsSection[] }[] = 
   },
 ];
 
-export function allowedSettings(permissions: string[] | undefined) {
+export function allowedSettings(permissions: string[] | undefined, isOwner = false) {
   const has = new Set(permissions ?? []);
   return SETTINGS_SECTIONS.map((group) => ({
     ...group,
-    items: group.items.filter((item) => has.has(item.permission)),
+    items: group.items.filter((item) => has.has(item.permission) && (!item.owner || isOwner)),
   })).filter((group) => group.items.length > 0);
 }

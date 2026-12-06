@@ -19,7 +19,7 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
   const pathname = usePathname();
   const router = useRouter();
   const user = useAdminUser();
-  const groups = allowedSettings(user?.permissions);
+  const groups = allowedSettings(user?.permissions, !!user?.roles?.includes("owner"));
   const items = groups.flatMap((g) => g.items);
   const current = items.find((item) => pathname.startsWith(item.href));
 

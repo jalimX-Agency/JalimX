@@ -50,6 +50,7 @@ class AuthController extends Controller
 
         if (! Auth::guard('web')->attempt($credentials, $request->boolean('remember'))) {
             RateLimiter::hit($key, 60);
+            \App\Support\Activity::record($request, null, 'signin.failed', 'Failed sign-in', $credentials['email'], 'signins', true, 'Unknown');
 
             // One message for both a wrong password and an unknown address:
             // saying which is which tells an attacker whose email is real.
@@ -65,6 +66,7 @@ class AuthController extends Controller
         $request->session()->regenerate();
 
         $request->user()->forceFill(['last_login_at' => now()])->save();
+        \App\Support\Activity::record($request, $request->user(), 'signin', 'Signed in', null, 'signins');
 
         return response()->json(['data' => $request->user()->profile()]);
     }
