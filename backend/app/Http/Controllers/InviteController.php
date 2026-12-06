@@ -45,6 +45,7 @@ class InviteController extends Controller
         ])->save();
 
         Auth::guard('web')->login($user, remember: true);
+        \App\Support\Activity::record($request, $user, 'invite.accepted', 'Accepted an invite and chose a password', null, 'signins');
         $request->session()->regenerate();
 
         return response()->json(['data' => $user->profile()]);

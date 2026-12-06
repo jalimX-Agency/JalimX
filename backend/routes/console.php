@@ -32,3 +32,6 @@ Schedule::command('invoices:send-reminders')->dailyAt('10:00')->withoutOverlappi
 Schedule::call(fn () => Cache::forever('scheduler.heartbeat', now()->toIso8601String()))
     ->name('scheduler-heartbeat')
     ->everyMinute();
+
+// The activity log keeps 12 months.
+Schedule::command('activity:prune')->dailyAt('03:30')->withoutOverlapping();

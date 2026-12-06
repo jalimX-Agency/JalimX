@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\Admin\ActivityController;
 use App\Http\Controllers\Api\V1\Admin\AiAssistController;
 use App\Http\Controllers\Api\V1\Admin\AiCredentialController;
 use App\Http\Controllers\Api\V1\Admin\AttachmentController;
@@ -106,7 +107,13 @@ Route::prefix('v1')->group(function () {
          * The dashboard. Everything under /admin can see unpublished work, so
          * nothing here is reachable without the session.
          */
-        Route::prefix('admin')->middleware('client.scope')->group(function () {
+        Route::prefix('admin')->middleware(['client.scope', 'activity'])->group(function () {
+            // Who did what: the owner only.
+            Route::middleware('owner')->group(function () {
+                Route::get('/activity', [ActivityController::class, 'index']);
+                Route::get('/activity.csv', [ActivityController::class, 'export']);
+            });
+
             // The team: who can sign in, and what each role may do.
             Route::middleware('can:team.manage')->group(function () {
                 Route::get('/team', [TeamController::class, 'index']);

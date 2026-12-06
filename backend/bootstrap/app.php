@@ -54,6 +54,10 @@ return Application::configure(basePath: dirname(__DIR__))
             'active' => \App\Http\Middleware\EnsureUserIsActive::class,
             // A role limited to assigned clients reaches nothing else, on any route.
             'client.scope' => \App\Http\Middleware\EnforceClientScope::class,
+            // Only the owner: the activity log.
+            'owner' => \App\Http\Middleware\EnsureOwner::class,
+            // Remembers who did what.
+            'activity' => \App\Http\Middleware\LogActivity::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

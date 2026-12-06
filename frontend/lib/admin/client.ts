@@ -118,6 +118,30 @@ export type TeamMember = {
   created_at: string | null;
 };
 
+export type ActivityRow = {
+  id: number;
+  actor: string;
+  user_id: number | null;
+  action: string;
+  summary: string;
+  subject: string | null;
+  category: string;
+  sensitive: boolean;
+  ip: string | null;
+  device: string | null;
+  at: string;
+};
+
+export type ActivityPage = {
+  data: ActivityRow[];
+  meta: {
+    total: number;
+    next: number | null;
+    categories: Record<string, string>;
+    people: { id: number; name: string }[];
+  };
+};
+
 export type TeamRole = {
   id: number;
   name: string;
@@ -1756,6 +1780,31 @@ export const admin = {
     const a = document.createElement("a");
     a.href = url;
     a.download = `invoices-${from}-${to}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  },
+
+  activity: (category: string, userId: string, before?: number | null) => {
+    const q = new URLSearchParams();
+    if (category) q.set("category", category);
+    if (userId) q.set("user_id", userId);
+    if (before) q.set("before", String(before));
+    return request<ActivityPage>(`/api/v1/admin/activity?${q}`);
+  },
+
+  async downloadActivityCsv(category: string, userId: string) {
+    const q = new URLSearchParams();
+    if (category) q.set("category", category);
+    if (userId) q.set("user_id", userId);
+    const res = await fetch(`${API}/api/v1/admin/activity.csv?${q}`, {
+      credentials: "include",
+      headers: { Accept: "text/csv" },
+    });
+    if (!res.ok) throw new ApiError(res.status, `Export failed (${res.status})`);
+    const url = URL.createObjectURL(await res.blob());
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "activity.csv";
     a.click();
     URL.revokeObjectURL(url);
   },
