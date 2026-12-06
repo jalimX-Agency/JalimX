@@ -121,6 +121,7 @@ Route::prefix('v1')->group(function () {
                 Route::post('/team/{user}/invite', [TeamController::class, 'resend'])->middleware('throttle:20,1');
                 Route::patch('/team/{user}', [TeamController::class, 'update']);
                 Route::delete('/team/{user}', [TeamController::class, 'destroy']);
+                Route::get('/team/{user}/clients/{client}/items', [TeamController::class, 'items']);
                 Route::get('/team/{user}/sessions', [\App\Http\Controllers\SessionController::class, 'ofMember']);
                 Route::post('/team/{user}/sign-out', [\App\Http\Controllers\SessionController::class, 'endAllOfMember'])->middleware('throttle:20,1');
                 Route::post('/roles', [RoleController::class, 'store']);

@@ -36,7 +36,8 @@ class OverviewController extends Controller
     /** Limits a query to the clients the viewer may reach. */
     private function scope(Builder $query, string $column = 'client_id', ?string $area = null): Builder
     {
-        return ClientScope::apply($query, $this->viewer, $column, null, $area);
+        // Tasks and works can be picked one by one, so their items count too.
+        return ClientScope::apply($query, $this->viewer, $column, null, $area, 1, in_array($area, ['tasks', 'work'], true) && $column === 'client_id');
     }
 
     public function __invoke(Request $request): JsonResponse

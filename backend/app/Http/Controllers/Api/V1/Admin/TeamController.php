@@ -119,6 +119,12 @@ class TeamController extends Controller
             'client_access' => ['sometimes', 'array'],
             'client_access.*' => ['nullable', 'array'],
             'client_access.*.*' => ['string', Rule::in(array_keys(\App\Support\ClientScope::RANK))],
+            // For areas set to "selected": {"12": {"logins": [{"id": 5, "level": "see"}]}}
+            'client_items' => ['sometimes', 'array'],
+            'client_items.*' => ['nullable', 'array'],
+            'client_items.*.*' => ['array'],
+            'client_items.*.*.*.id' => ['required', 'integer'],
+            'client_items.*.*.*.level' => ['required', Rule::in(['see', 'reveal', 'manage'])],
         ]);
 
         $me = $request->user();
@@ -164,7 +170,7 @@ class TeamController extends Controller
             if ($user->is($me) && ! $me->isOwner()) {
                 throw ValidationException::withMessages(['user' => 'You cannot change your own access. Ask an owner.']);
             }
-            $this->saveAccess($me, $user, $data['client_access']);
+            $this->saveAccess($me, $user, $data['client_access'], $data['client_items'] ?? []);
         }
 
         $user->save();
@@ -277,8 +283,9 @@ class TeamController extends Controller
      * more than they hold on that client themselves.
      *
      * @param  array<int|string, array<string, string>|null>  $map
+     * @param  array<int|string, array<string, list<array{id: int, level: string}>>|null>  $items
      */
-    private function saveAccess(User $me, User $member, array $map): void
+    private function saveAccess(User $me, User $member, array $map, array $items = []): void
     {
         $assigned = $member->clients()->pluck('clients.id')->map(fn ($id) => (int) $id)->all();
         $areas = \App\Support\ClientScope::AREAS;
@@ -300,11 +307,104 @@ class TeamController extends Controller
                 }
             }
 
+            foreach ($levels as $area => $level) {
+                if ($level === 'selected' && ! isset(\App\Support\ItemAccess::KINDS[$area])) {
+                    throw ValidationException::withMessages(['client_access' => 'That area cannot be picked item by item.']);
+                }
+            }
+            $this->saveItems($me, $member, $clientId, $levels, $items[$clientId] ?? []);
+
             // Nothing narrowed means "as the role allows", stored as empty.
             $narrowed = collect($levels)->contains(fn ($level) => $level !== 'manage');
             $member->clients()->updateExistingPivot($clientId, ['access' => $narrowed ? json_encode($levels) : null]);
         }
         \App\Support\ClientScope::forget();
+    }
+
+    /**
+     * The items picked one by one on a client, for areas set to "selected".
+     * An item must belong to that client, and nobody gives more on an item
+     * than they hold on it. Areas that are not "selected" keep no items.
+     *
+     * @param  array<string, string>  $levels
+     * @param  array<string, list<array{id: int, level: string}>>  $picked
+     */
+    private function saveItems(User $me, User $member, int $clientId, array $levels, array $picked): void
+    {
+        $owners = [
+            'work' => fn () => \App\Models\Engagement::query()->where('client_id', $clientId),
+            'files' => fn () => \App\Models\Attachment::query()->whereHas('engagement', fn ($q) => $q->where('client_id', $clientId)),
+            'tasks' => fn () => \App\Models\Task::query()->where(fn ($q) => $q->where('client_id', $clientId)->orWhereHas('engagement', fn ($e) => $e->where('client_id', $clientId))),
+            'logins' => fn () => \App\Models\Credential::query()->where('client_id', $clientId),
+        ];
+
+        foreach (\App\Support\ItemAccess::KINDS as $area => $kind) {
+            $selected = ($levels[$area] ?? null) === 'selected';
+            if (! $selected && ! array_key_exists($area, $picked)) {
+                // Left "selected": nothing stays granted.
+                if (array_key_exists($area, $levels)) {
+                    DB::table('client_item_access')->where(['user_id' => $member->id, 'client_id' => $clientId, 'kind' => $kind])->delete();
+                }
+                continue;
+            }
+            if (! $selected || ! array_key_exists($area, $picked)) {
+                // Not "selected", or no list sent: what was granted stays as it is.
+                continue;
+            }
+            $rows = collect($picked[$area] ?? [])->unique('id')->values();
+            $valid = $owners[$area]()->whereIn('id', $rows->pluck('id'))->pluck('id')->map(fn ($id) => (int) $id)->all();
+            if (count($valid) !== $rows->count()) {
+                throw ValidationException::withMessages(['client_items' => 'One of those does not belong to this client.']);
+            }
+            $mine = \App\Support\ClientScope::level($me, $clientId, $area);
+            foreach ($rows as $row) {
+                $have = $mine >= 1 ? $mine : \App\Support\ItemAccess::rank($me, $kind, $clientId, (int) $row['id']);
+                if (\App\Support\ClientScope::RANK[$row['level']] > $have) {
+                    throw ValidationException::withMessages(['client_items' => 'You can only give what you have yourself.']);
+                }
+                if ($row['level'] === 'reveal' && $area !== 'logins') {
+                    throw ValidationException::withMessages(['client_items' => 'Show passwords only applies to logins.']);
+                }
+            }
+            DB::transaction(function () use ($member, $clientId, $kind, $rows) {
+                DB::table('client_item_access')->where(['user_id' => $member->id, 'client_id' => $clientId, 'kind' => $kind])->delete();
+                foreach ($rows as $row) {
+                    DB::table('client_item_access')->insert([
+                        'user_id' => $member->id, 'client_id' => $clientId, 'kind' => $kind,
+                        'item_id' => (int) $row['id'], 'level' => $row['level'], 'created_at' => now(), 'updated_at' => now(),
+                    ]);
+                }
+            });
+        }
+        \App\Support\ClientScope::forget();
+    }
+
+    /** What can be picked on one client, and what this member already has. */
+    public function items(Request $request, User $user, \App\Models\Client $client): JsonResponse
+    {
+        $me = $request->user();
+        $lookup = fn (string $area, $query) => \App\Support\ItemAccess::visible($query, $me, $client->id, $area);
+
+        $granted = DB::table('client_item_access')->where(['user_id' => $user->id, 'client_id' => $client->id])->get()
+            ->groupBy('kind')->map(fn ($g) => $g->map(fn ($r) => ['id' => (int) $r->item_id, 'level' => $r->level])->values());
+
+        $taskQuery = \App\Models\Task::query()->where(fn ($q) => $q->where('client_id', $client->id)->orWhereHas('engagement', fn ($e) => $e->where('client_id', $client->id)));
+
+        return response()->json(['data' => [
+            'work' => $lookup('work', \App\Models\Engagement::query()->where('client_id', $client->id))->orderBy('title')->get(['id', 'title'])
+                ->map(fn ($e) => ['id' => $e->id, 'name' => (string) $e->title]),
+            'files' => $lookup('files', \App\Models\Attachment::query()->whereHas('engagement', fn ($q) => $q->where('client_id', $client->id)))
+                ->with('engagement:id,title')->orderBy('name')->get(['id', 'name', 'engagement_id'])
+                ->map(fn ($a) => ['id' => $a->id, 'name' => (string) $a->name, 'group' => (string) $a->engagement?->title]),
+            'tasks' => $lookup('tasks', $taskQuery)->orderBy('id')->get(['id', 'title'])
+                ->map(fn ($t) => ['id' => $t->id, 'name' => (string) $t->title]),
+            'logins' => $lookup('logins', \App\Models\Credential::query()->where('client_id', $client->id))->orderBy('label')->get(['id', 'label'])
+                ->map(fn ($c) => ['id' => $c->id, 'name' => (string) $c->label]),
+            'granted' => [
+                'work' => $granted['engagement'] ?? [], 'files' => $granted['attachment'] ?? [],
+                'tasks' => $granted['task'] ?? [], 'logins' => $granted['credential'] ?? [],
+            ],
+        ]]);
     }
 
     /** Someone limited to their own clients can only share those clients. */

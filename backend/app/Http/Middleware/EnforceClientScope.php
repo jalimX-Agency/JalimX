@@ -11,6 +11,7 @@ use App\Models\Payment;
 use App\Models\Task;
 use App\Models\WhatsAppContact;
 use App\Support\ClientScope;
+use App\Support\ItemAccess;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -45,13 +46,45 @@ class EnforceClientScope
                 // what this person may do on this client, area by area.
                 if ($clientId !== null) {
                     foreach ($needs as [$area, $rank]) {
-                        abort_unless(ClientScope::level($user, $clientId, $area) >= $rank, 403, 'You do not have access to this on this client.');
+                        abort_unless(self::reaches($user, $value, $clientId, $area, $rank), 403, 'You do not have access to this on this client.');
                     }
                 }
             }
         }
 
         return $next($request);
+    }
+
+    /**
+     * Whether the person may do this much here. Where an area is picked item
+     * by item, the item in the request must be one they were given; the client
+     * itself still opens, so the items they have can be reached.
+     */
+    private static function reaches(mixed $user, mixed $value, int $clientId, string $area, int $rank): bool
+    {
+        // A file also needs its work, when works are picked one by one.
+        if ($value instanceof Attachment && ClientScope::mode($user, $clientId, 'work') === 'selected'
+            && ItemAccess::rank($user, 'engagement', $clientId, (int) $value->engagement_id) < 1) {
+            return false;
+        }
+        if (ClientScope::mode($user, $clientId, $area) === 'selected') {
+            $kind = ItemAccess::KINDS[$area];
+            $own = match (true) {
+                $value instanceof Engagement => $kind === 'engagement' ? $value->id : null,
+                $value instanceof Attachment => $kind === 'attachment' ? $value->id : null,
+                $value instanceof Task => $kind === 'task' ? $value->id : null,
+                $value instanceof Credential => $kind === 'credential' ? $value->id : null,
+                default => null,
+            };
+            if ($own !== null) {
+                return ItemAccess::rank($user, $kind, $clientId, $own) >= $rank;
+            }
+            if ($value instanceof Client && $area === 'work' && $rank === 1) {
+                return true;
+            }
+        }
+
+        return ClientScope::level($user, $clientId, $area) >= $rank;
     }
 
     /**

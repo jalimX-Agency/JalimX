@@ -40,7 +40,7 @@ class ClientController extends Controller
     {
         $validated = $request->validate(['q' => ['nullable', 'string', 'max:120']]);
 
-        $clients = \App\Support\ClientScope::apply(Client::query(), $request->user(), 'id', null, 'work')
+        $clients = \App\Support\ClientScope::apply(Client::query(), $request->user(), 'id', null, 'work', \App\Support\ClientScope::SELECTED)
             ->withCount('engagements')
             ->when($validated['q'] ?? null, function ($query, $term) {
                 // ILIKE: Postgres LIKE is case-sensitive, and nobody types a
@@ -75,17 +75,33 @@ class ClientController extends Controller
 
         // Money and logins are loaded only for someone allowed to see them,
         // so a role without them gets nothing, not just a hidden tab.
-        // The same goes for what the assignment allows on this client.
-        $on = fn (string $area) => \App\Support\ClientScope::level($user, $client->id, $area) >= 1;
-        $relations = array_merge(
-            ['engagements.caseStudy', 'engagements.workTypes'],
-            $on('files') ? ['engagements.attachments'] : [],
-            $on('tasks') ? ['engagements.tasks.reminders'] : [],
-            $user->can('money.view') && $on('money') ? ['documents.items', 'documents.payments', 'documents.latestWhatsApp'] : [],
-            $user->can('logins.view') && $on('logins') ? ['credentials'] : [],
-        );
+        // The same goes for what the assignment allows on this client: whole
+        // areas, or only the items picked one by one.
+        $S = \App\Support\ClientScope::SELECTED;
+        $lvl = fn (string $area) => \App\Support\ClientScope::level($user, $client->id, $area);
+        $only = fn (string $area) => fn ($q) => \App\Support\ItemAccess::visible($q, $user, $client->id, $area);
 
-        return new ClientResource($client->loadCount('engagements')->load($relations));
+        $relations = [
+            'engagements' => $only('work'),
+            'engagements.caseStudy' => null,
+            'engagements.workTypes' => null,
+        ];
+        if ($lvl('files') >= $S) {
+            $relations['engagements.attachments'] = $only('files');
+        }
+        if ($lvl('tasks') >= $S) {
+            $relations['engagements.tasks'] = $only('tasks');
+            $relations[] = 'engagements.tasks.reminders';
+        }
+        if ($user->can('money.view') && $lvl('money') >= 1) {
+            array_push($relations, 'documents.items', 'documents.payments', 'documents.latestWhatsApp');
+        }
+        if ($user->can('logins.view') && $lvl('logins') >= $S) {
+            $relations['credentials'] = $only('logins');
+        }
+        $relations = collect($relations)->mapWithKeys(fn ($v, $k) => is_int($k) ? [$v => fn () => null] : [$k => $v ?? fn () => null])->all();
+
+        return new ClientResource($client->loadCount(['engagements' => $only('work')])->load($relations));
     }
 
     public function update(Request $request, Client $client): ClientResource

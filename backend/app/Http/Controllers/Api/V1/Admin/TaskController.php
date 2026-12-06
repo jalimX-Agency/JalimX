@@ -31,7 +31,7 @@ class TaskController extends Controller
     public function index(Request $request): JsonResponse
     {
         $user = $request->user();
-        $tasks = \App\Support\ClientScope::apply(Task::query(), $user, 'client_id', null, 'tasks')
+        $tasks = \App\Support\ClientScope::apply(Task::query(), $user, 'client_id', null, 'tasks', 1, true)
             ->where(fn ($q) => $q
                 ->whereNull('done_at')
                 ->orWhere('done_at', '>=', now()->subDays(30)))
@@ -140,7 +140,7 @@ class TaskController extends Controller
         ]);
 
         if ($data['action'] === 'delete') {
-            $deleted = \App\Support\ClientScope::apply(Task::query(), $request->user(), 'client_id', null, 'tasks', 3)->whereIn('id', $data['ids'])->pluck('id');
+            $deleted = \App\Support\ClientScope::apply(Task::query(), $request->user(), 'client_id', null, 'tasks', 3, true)->whereIn('id', $data['ids'])->pluck('id');
             Task::query()->whereIn('id', $deleted)->delete();
 
             return response()->json(['data' => [], 'next' => [], 'deleted' => $deleted->values()]);
@@ -152,7 +152,7 @@ class TaskController extends Controller
             $changed = [];
             $next = [];
 
-            foreach (\App\Support\ClientScope::apply(Task::query(), $request->user(), 'client_id', null, 'tasks', 3)->whereIn('id', $data['ids'])->get() as $task) {
+            foreach (\App\Support\ClientScope::apply(Task::query(), $request->user(), 'client_id', null, 'tasks', 3, true)->whereIn('id', $data['ids'])->get() as $task) {
                 $wasDone = $task->done_at !== null;
                 if ($wasDone === $done) {
                     continue;

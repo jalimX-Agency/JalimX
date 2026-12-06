@@ -104,7 +104,17 @@ export type User = {
 };
 
 export type AccessArea = "work" | "files" | "tasks" | "logins" | "money" | "whatsapp";
-export type AccessLevel = "none" | "see" | "reveal" | "manage";
+export type AccessLevel = "none" | "selected" | "see" | "reveal" | "manage";
+
+/** What can be picked one by one on a client, and what one person already has. */
+export type ItemCatalog = {
+  work: { id: number; name: string }[];
+  files: { id: number; name: string; group?: string }[];
+  tasks: { id: number; name: string }[];
+  logins: { id: number; name: string }[];
+  granted: Record<"work" | "files" | "tasks" | "logins", { id: number; level: "see" | "reveal" | "manage" }[]>;
+};
+export type PickedItems = Record<number, "see" | "reveal" | "manage">;
 
 export type TeamMember = {
   id: number;
@@ -1282,12 +1292,16 @@ export const admin = {
       is_active?: boolean;
       client_ids?: number[];
       client_access?: Record<string, Partial<Record<AccessArea, AccessLevel>>>;
+      client_items?: Record<string, Partial<Record<"work" | "files" | "tasks" | "logins", { id: number; level: string }[]>>>;
     },
   ) =>
     request<{ data: TeamMember }>(`/api/v1/admin/team/${id}`, {
       method: "PATCH",
       body: JSON.stringify(change),
     }).then((r) => r.data),
+
+  memberItems: (id: number, clientId: number) =>
+    request<{ data: ItemCatalog }>(`/api/v1/admin/team/${id}/clients/${clientId}/items`).then((r) => r.data),
 
   removeMember: (id: number) => request(`/api/v1/admin/team/${id}`, { method: "DELETE" }),
   /** Permanent. The address must match theirs. */
