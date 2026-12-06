@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -99,6 +100,11 @@ export default function LoginPage() {
           >
             {busy ? "Signing in…" : "Sign in"}
           </button>
+          <p className="mt-4 text-center">
+            <Link href="/admin/forgot-password" className="inline-flex min-h-11 items-center text-sm text-[var(--link)] hover:underline">
+              Forgot your password?
+            </Link>
+          </p>
         </form>
       </div>
     </main>

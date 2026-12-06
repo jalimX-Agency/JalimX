@@ -21,6 +21,7 @@ export default function MorePage() {
     { href: "/admin/leads", label: "Leads", badge: leads, show: can(user, "leads.view") },
     { href: "/admin/invoices", label: "Money", note: "Invoices, reports", show: can(user, "money.view") },
     { href: settings ?? "/admin/settings", label: "Settings", note: "Site, invoicing, templates", show: !!settings },
+    { href: "/admin/security", label: "Security", note: "Your password", show: true },
     { href: "/admin/tasks", label: "Tasks (old view)", note: "The list and board, until the Calendar has proved itself", show: can(user, "tasks.view") },
   ];
 

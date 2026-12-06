@@ -293,6 +293,9 @@ export default function PanelLayout({ children }: { children: React.ReactNode })
               >
                 View site ↗
               </a>
+              <Link href="/admin/security" className="whitespace-nowrap py-1.5 text-xs text-[var(--fg-dim)] hover:text-[var(--fg)]">
+                Security
+              </Link>
               <button
                 type="button"
                 onClick={signOut}

@@ -438,6 +438,10 @@ Route::prefix('v1')->group(function () {
                 ->middleware('can:leads.manage');
         });
 
+        // Your own password; ends your other sessions.
+        Route::put('/account/password', [\App\Http\Controllers\AccountController::class, 'changePassword'])
+            ->middleware('throttle:10,1');
+
         Route::get('/auth/me', fn (Request $request) => response()->json([
             'data' => $request->user()->profile(),
         ]));

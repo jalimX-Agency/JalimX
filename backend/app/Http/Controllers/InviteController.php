@@ -31,7 +31,7 @@ class InviteController extends Controller
     {
         $data = $request->validate([
             'token' => ['required', 'string', 'max:100'],
-            'password' => ['required', 'confirmed', Password::min(10)],
+            'password' => ['required', 'confirmed', Password::min(12)],
         ]);
 
         $user = $this->find($data['token']);

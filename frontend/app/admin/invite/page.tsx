@@ -76,16 +76,16 @@ function Invite() {
             <div>
               <h1 className="font-display text-xl font-semibold">Welcome, {who.name}</h1>
               <p className="mt-1 text-sm text-[var(--fg-dim)]">
-                Choose a password for <span className="text-[var(--fg)]">{who.email}</span>. At least 10 characters.
+                Choose a password for <span className="text-[var(--fg)]">{who.email}</span>. At least 12 characters.
               </p>
             </div>
             <label className="flex flex-col gap-1.5 text-xs text-[var(--fg-dim)]">
               Password
-              <input name="password" type="password" autoComplete="new-password" minLength={10} required disabled={busy} className="field border border-[var(--hairline)] bg-[var(--panel)] px-3 py-2.5" />
+              <input name="password" type="password" autoComplete="new-password" minLength={12} required disabled={busy} className="field border border-[var(--hairline)] bg-[var(--panel)] px-3 py-2.5" />
             </label>
             <label className="flex flex-col gap-1.5 text-xs text-[var(--fg-dim)]">
               The same password again
-              <input name="confirmation" type="password" autoComplete="new-password" minLength={10} required disabled={busy} className="field border border-[var(--hairline)] bg-[var(--panel)] px-3 py-2.5" />
+              <input name="confirmation" type="password" autoComplete="new-password" minLength={12} required disabled={busy} className="field border border-[var(--hairline)] bg-[var(--panel)] px-3 py-2.5" />
             </label>
             {error && (
               <p role="alert" className="text-sm text-[var(--signal-ink)]">

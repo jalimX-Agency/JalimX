@@ -28,6 +28,10 @@ class AppServiceProvider extends ServiceProvider
             fn ($user) => method_exists($user, 'isOwner') && $user->isOwner() ? true : null
         );
 
+        // The reset link opens the dashboard's own page, not a Laravel view.
+        \Illuminate\Auth\Notifications\ResetPassword::createUrlUsing(fn ($user, string $token) => rtrim((string) config('services.frontend.url'), '/')
+            .'/admin/reset-password?token='.$token.'&email='.urlencode($user->getEmailForPasswordReset()));
+
         // Any content change drops the matching cache tag on the frontend.
         foreach (RevalidatesSite::TAGS as $model => $tag) {
             $model::observe(RevalidatesSite::class);
