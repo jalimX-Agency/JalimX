@@ -97,6 +97,10 @@ class LogActivity
         if ($subject === null && $request->input('name') && str_starts_with($action, 'team.invite')) {
             $subject = (string) $request->input('name');
         }
+        if ($action === 'team.remove' && $request->filled('confirm_email')) {
+            $action = 'team.delete';
+            $label = 'Deleted a team member for good';
+        }
         if ($action === 'team.change' && $request->has('role') && $subject) {
             $label = 'Changed the role of a team member to '.$request->input('role');
         }

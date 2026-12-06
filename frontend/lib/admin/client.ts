@@ -1290,6 +1290,9 @@ export const admin = {
     }).then((r) => r.data),
 
   removeMember: (id: number) => request(`/api/v1/admin/team/${id}`, { method: "DELETE" }),
+  /** Permanent. The address must match theirs. */
+  deleteMember: (id: number, confirmEmail: string) =>
+    request(`/api/v1/admin/team/${id}`, { method: "DELETE", body: JSON.stringify({ confirm_email: confirmEmail }) }),
 
   createRole: (input: { name: string; permissions: string[]; client_scope: "all" | "assigned" }) =>
     request<{ data: TeamRole[] }>("/api/v1/admin/roles", {
