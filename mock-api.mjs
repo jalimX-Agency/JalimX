@@ -27,12 +27,30 @@ const demoInvoices = [
   { id: 3, number: "AV-2026-0003", type: "credit_note", status: "sent", state: "credit_note", client_id: 3, client: "Client C (demo)", bill_to: null, subject: null, issue_date: "2026-12-06", due_date: null, days_late: 0, currency: "MAD", total: "-1000.00", balance: "0.00" },
 ];
 
+const demoActivity = (() => {
+  const mk = (id, mins, actor, action, summary, subject, category, sensitive, ip, device) => ({ id, actor, user_id: 1, action, summary, subject, category, sensitive, ip, device, at: new Date(Date.now() - mins * 60000).toISOString() });
+  return [
+    mk(9, 5, "Owner (demo)", "login.reveal", "Showed a password", "Website login (Client A)", "logins", true, "192.0.2.10", "Mac, Chrome"),
+    mk(8, 20, "Sara (demo)", "login.send", "Sent the logins PDF by email", "Client B", "logins", true, "192.0.2.44", "iPhone, Safari"),
+    mk(7, 95, "Owner (demo)", "team.change", "Changed the role of a team member to Sales", "Karim (demo)", "team", true, "192.0.2.10", "Mac, Chrome"),
+    mk(6, 400, "Karim (demo)", "document.delete", "Deleted an invoice or quote", "Draft #6 (Client C)", "money", true, "198.51.100.7", "Windows, Edge"),
+    mk(5, 900, "Owner (demo)", "inbox.reply", "Replied on WhatsApp", "Lead D", "work", false, "192.0.2.10", "Mac, Chrome"),
+    mk(4, 1200, "Unknown", "signin.failed", "Failed sign-in", "sara@example.com", "signins", true, "203.0.113.9", "Android, Chrome"),
+    mk(3, 1300, "Sara (demo)", "signin", "Signed in", null, "signins", false, "192.0.2.44", "iPhone, Safari"),
+  ];
+})();
+const demoDevices = { supported: true, sessions: [
+  { id: "a1", device: "Mac, Chrome", ip: "192.0.2.10", last_active: new Date().toISOString(), current: true },
+  { id: "a2", device: "iPhone, Safari", ip: "192.0.2.44", last_active: new Date(Date.now() - 2 * 3600e3).toISOString(), current: false },
+  { id: "a3", device: "Windows, Edge", ip: "203.0.113.9", last_active: new Date(Date.now() - 3 * 86400e3).toISOString(), current: false },
+] };
+const demoDevices2 = { supported: true, sessions: demoDevices.sessions.slice(1).map((x) => ({ ...x, current: false })) };
 const user = {
   id: 1,
   name: "Mohamed Jalim",
   email: "jalimxagency@gmail.com",
   roles: ["owner"],
-  permissions: ["money.view", "money.manage", "logins.view", "logins.manage", "logins.reveal", "leads.view", "inbox.view", "inbox.reply", "clients.view", "clients.manage", "tasks.view", "tasks.manage", "ai.use"],
+  permissions: ["money.view", "money.manage", "logins.view", "logins.manage", "logins.reveal", "leads.view", "inbox.view", "inbox.reply", "clients.view", "clients.manage", "tasks.view", "tasks.manage", "ai.use", "team.manage", "settings.manage"],
 };
 
 const overview = {
@@ -110,11 +128,11 @@ const bareTask = {
 const tasks = [
   { ...bareTask, id: 71, title: "Renew domain riad-berber-towers.com", status: "todo", priority: "high", due_on: "2026-11-30", client_id: 5, client: "Riad Berber Towers" },
   { ...bareTask, id: 74, title: "Chase the text for the Villa Serena homepage", status: "waiting", priority: "normal", due_on: "2026-12-01", client_id: 6, client: "Villa Serena" },
-  { ...bareTask, id: 72, title: "Send the November invoice to Atlas Trekking", status: "doing", priority: "normal", due_on: "2026-12-02", client_id: 2, client: "Atlas Trekking", engagement_id: 11, work: "Site maintenance", progress: 50, checklist: [{ text: "Write the lines", done: true }, { text: "Check the ICE", done: false }] },
-  { ...bareTask, id: 75, title: "Call Karim B. about the desert camp site", status: "todo", priority: "normal", due_on: "2026-12-02" },
-  { ...bareTask, id: 73, title: "Prepare the quote for Villa Serena", status: "todo", priority: "high", due_on: "2026-12-03", client_id: 6, client: "Villa Serena" },
-  { ...bareTask, id: 76, title: "Backups and updates on the client sites", status: "todo", priority: "normal", due_on: "2026-12-05", repeat: "weekly", reminders: [0] },
-  { ...bareTask, id: 77, title: "Publish the Medina Tours hosting renewal notice", status: "todo", priority: "normal", due_on: "2026-12-06", client_id: 3, client: "Medina Tours" },
+  { ...bareTask, id: 72, title: "Send the November invoice to Atlas Trekking", status: "doing", priority: "normal", due_on: "2026-12-04", due_time: "11:00", client_id: 2, client: "Atlas Trekking", engagement_id: 11, work: "Site maintenance", progress: 50, checklist: [{ text: "Write the lines", done: true }, { text: "Check the ICE", done: false }] },
+  { ...bareTask, id: 75, title: "Call Karim B. about the desert camp site", status: "todo", priority: "normal", due_on: "2026-12-04" },
+  { ...bareTask, id: 73, title: "Prepare the quote for Villa Serena", status: "todo", priority: "high", due_on: "2026-12-04", due_time: "15:00", client_id: 6, client: "Villa Serena" },
+  { ...bareTask, id: 76, title: "Backups and updates on the client sites", status: "todo", priority: "normal", due_on: "2026-12-05", due_time: "09:30", repeat: "weekly", reminders: [0] },
+  { ...bareTask, id: 77, title: "Publish the Medina Tours hosting renewal notice", status: "todo", priority: "normal", due_on: "2026-12-07", due_time: "14:00", client_id: 3, client: "Medina Tours" },
   { ...bareTask, id: 78, title: "Quarterly review with Oasis Travel", status: "todo", priority: "normal", due_on: "2026-12-20", client_id: 1, client: "Oasis Travel", engagement_id: 12, work: "SEO retainer" },
   { ...bareTask, id: 79, title: "Renew the agency insurance", status: "todo", priority: "low", due_on: "2026-12-28" },
   { ...bareTask, id: 80, title: "Rewrite the portfolio page", status: "todo", priority: "low", due_on: null },
@@ -460,6 +478,33 @@ http.createServer(async (req, res) => {
     return json(res, 200, { data: user }, ["jalimx_session=mock-session; Path=/; HttpOnly; SameSite=Lax"]);
   }
   if (path === "/logout" && req.method === "POST") return json(res, 204, null);
+  if (path === "/forgot-password" && req.method === "POST") return json(res, 200, { message: "If that address belongs to an account, a link is on its way." });
+  if (path === "/reset-password" && req.method === "POST") return json(res, 200, { data: user });
+  if (path === "/api/v1/account/password" && req.method === "PUT") {
+    let raw = ""; req.on("data", (c) => (raw += c)); await new Promise((r) => req.on("end", r));
+    const b = JSON.parse(raw || "{}");
+    if (b.current_password !== "demo-current-pass") return json(res, 422, { message: "The given data was invalid.", errors: { current_password: ["That is not your current password."] } });
+    return json(res, 200, { data: null });
+  }
+  if (path === "/api/v1/account/sessions" && req.method === "GET") return json(res, 200, { data: demoDevices });
+  if (path === "/api/v1/account/sessions/others" && req.method === "POST") return json(res, 200, { data: { supported: true, sessions: demoDevices.sessions.filter((x) => x.current) } });
+  if (/^\/api\/v1\/admin\/team\/\d+\/sessions$/.test(path)) return json(res, 200, { data: demoDevices2 });
+  if (path === "/api/v1/admin/team" && req.method === "GET") {
+    const m = (id, name, role, extra = {}) => ({ id, name, email: name.split(" ")[0].toLowerCase() + "@example.test", role, sees_all_clients: true, client_ids: [], client_access: {}, status: "active", is_you: false, invite_expires_at: null, last_login_at: new Date().toISOString(), created_at: new Date().toISOString(), ...extra });
+    const sales = ["clients.view", "clients.manage", "tasks.view", "tasks.manage", "logins.view", "logins.reveal", "money.view", "inbox.view"];
+    return json(res, 200, { data: {
+      members: [m(1, "Owner (demo)", "owner", { is_you: true }), m(2, "Sara (demo)", "Sales", { sees_all_clients: false, client_ids: [1, 2], client_access: { "1": { work: "manage", files: "manage", tasks: "manage", logins: "see", money: "none", whatsapp: "see" } } })],
+      roles: [{ id: 1, name: "owner", locked: true, client_scope: "all", members: 1, permissions: [] }, { id: 2, name: "Sales", locked: false, client_scope: "assigned", members: 1, permissions: sales }],
+      permissions: [], clients: [{ id: 1, name: "Client A (demo)" }, { id: 2, name: "Client B (demo)" }] } });
+  }
+  if (/^\/api\/v1\/admin\/team\/\d+$/.test(path) && req.method === "PATCH") {
+    return json(res, 200, { data: { id: 2, name: "Sara (demo)", email: "sara@example.test", role: "Sales", sees_all_clients: false, client_ids: [1, 2], client_access: { "1": { work: "manage", files: "manage", tasks: "manage", logins: "see", money: "none", whatsapp: "see" } }, status: "active", is_you: false, invite_expires_at: null, last_login_at: new Date().toISOString(), created_at: new Date().toISOString() } });
+  }
+  if (path === "/api/v1/admin/activity") {
+    const cat = url.searchParams.get("category");
+    const data = demoActivity.filter((r) => !cat || r.category === cat);
+    return json(res, 200, { data, meta: { total: data.length, next: null, categories: { logins: "Passwords and logins", money: "Money", team: "Team and roles", signins: "Sign-ins", work: "Clients and work" }, people: [{ id: 1, name: "Owner (demo)" }, { id: 2, name: "Sara (demo)" }] } });
+  }
   if (path === "/api/v1/auth/me") return json(res, 200, { data: user });
   if (path === "/api/v1/admin/overview") return json(res, 200, { data: overview });
   if (path === "/api/v1/admin/leads") {

@@ -94,4 +94,63 @@ class TeamControlTest extends TestCase
         $this->postJson("/api/v1/admin/team/{$owner->id}/sign-out")->assertForbidden();
         $this->assertSame(1, DB::table('sessions')->where('user_id', $owner->id)->count());
     }
+
+    private function owner(): User
+    {
+        $owner = User::factory()->create();
+        $owner->assignRole(Role::findOrCreate('owner', 'web'));
+
+        return $owner;
+    }
+
+    private function member(): User
+    {
+        $member = $this->manager(['tasks.view']);
+        $member->forceFill(['invite_accepted_at' => now(), 'is_active' => true, 'email' => 'gone@example.test'])->save();
+
+        return $member;
+    }
+
+    public function test_an_owner_deletes_a_person_for_good_and_history_stays(): void
+    {
+        $owner = $this->owner();
+        $member = $this->member();
+        \App\Support\Activity::record(null, $member, 'signin', 'Signed in');
+        Sanctum::actingAs($owner);
+
+        $this->deleteJson("/api/v1/admin/team/{$member->id}", ['confirm_email' => 'GONE@example.test'])->assertNoContent();
+
+        $this->assertDatabaseMissing('users', ['id' => $member->id]);
+        $this->assertDatabaseHas('activity_logs', ['action' => 'signin', 'user_id' => null, 'actor' => $member->name]);
+        $this->assertDatabaseHas('activity_logs', ['action' => 'team.delete', 'user_id' => $owner->id, 'sensitive' => true]);
+    }
+
+    public function test_deleting_needs_the_right_address_and_an_owner(): void
+    {
+        $member = $this->member();
+        $other = $this->member();
+        $other->forceFill(['email' => 'other@example.test'])->save();
+
+        Sanctum::actingAs($this->owner());
+        $this->deleteJson("/api/v1/admin/team/{$member->id}", [])->assertUnprocessable();
+        $this->deleteJson("/api/v1/admin/team/{$member->id}", ['confirm_email' => 'wrong@example.test'])->assertUnprocessable();
+        $this->assertDatabaseHas('users', ['id' => $member->id]);
+
+        Sanctum::actingAs($this->manager(['team.manage']));
+        $this->deleteJson("/api/v1/admin/team/{$other->id}", ['confirm_email' => 'other@example.test'])->assertForbidden();
+        $this->assertDatabaseHas('users', ['id' => $other->id]);
+    }
+
+    public function test_an_owner_cannot_delete_themselves_or_another_owner(): void
+    {
+        $owner = $this->owner();
+        $second = $this->owner();
+        $second->forceFill(['invite_accepted_at' => now()])->save();
+        $owner->forceFill(['invite_accepted_at' => now()])->save();
+        Sanctum::actingAs($owner);
+
+        $this->deleteJson("/api/v1/admin/team/{$owner->id}", ['confirm_email' => $owner->email])->assertUnprocessable();
+        $this->deleteJson("/api/v1/admin/team/{$second->id}", ['confirm_email' => $second->email])->assertUnprocessable();
+        $this->assertDatabaseHas('users', ['id' => $second->id]);
+    }
 }

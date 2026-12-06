@@ -178,15 +178,45 @@ class TeamController extends Controller
      */
     public function destroy(Request $request, User $user): JsonResponse
     {
-        $this->guardMember($request->user(), $user);
+        $me = $request->user();
+        $this->guardMember($me, $user);
 
-        if ($user->invite_accepted_at !== null) {
-            throw ValidationException::withMessages([
-                'user' => 'This person has already signed in. Switch them off instead; their history stays.',
-            ]);
+        // An invite nobody accepted is just cancelled.
+        if ($user->invite_accepted_at === null) {
+            $user->delete();
+
+            return response()->json(null, 204);
         }
 
-        $user->delete();
+        /*
+         * Deleting someone who has worked here is permanent, so it is the
+         * owner's call, never for yourself or another owner, and the owner
+         * types the person's address to prove it is the right one. What they
+         * did stays in the history under their name: every record that points
+         * at them is set to "nobody" by the database, not deleted.
+         */
+        abort_unless($me->isOwner(), 403, 'Only an owner can delete a person for good.');
+        if ($user->is($me)) {
+            throw ValidationException::withMessages(['user' => 'You cannot delete yourself.']);
+        }
+        if ($user->isOwner()) {
+            throw ValidationException::withMessages(['user' => 'Make them a non-owner first. An owner cannot be deleted.']);
+        }
+        $request->validate(['confirm_email' => ['required', 'string']]);
+        if (mb_strtolower(trim((string) $request->input('confirm_email'))) !== mb_strtolower((string) $user->email)) {
+            throw ValidationException::withMessages(['confirm_email' => 'That is not their email address.']);
+        }
+
+        DB::transaction(function () use ($user) {
+            // Out everywhere first: browser sessions, "remember me" and API tokens.
+            $user->forceFill(['is_active' => false, 'remember_token' => Str::random(60)])->save();
+            if (config('session.driver') === 'database') {
+                DB::table(config('session.table', 'sessions'))->where('user_id', $user->id)->delete();
+            }
+            $user->tokens()->delete();
+            DB::table('password_reset_tokens')->where('email', $user->email)->delete();
+            $user->delete();
+        });
 
         return response()->json(null, 204);
     }

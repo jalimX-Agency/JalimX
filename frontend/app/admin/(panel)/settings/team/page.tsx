@@ -49,6 +49,10 @@ export default function TeamPage() {
   const [clients, setClients] = useState<{ id: number; name: string }[]>([]);
   const [picking, setPicking] = useState<number | null>(null);
   const [accessOf, setAccessOf] = useState<TeamMember | null>(null);
+  const [deleting, setDeleting] = useState<TeamMember | null>(null);
+  const [typed, setTyped] = useState("");
+  const [delBusy, setDelBusy] = useState(false);
+  const [delError, setDelError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [invited, setInvited] = useState<InviteResult | null>(null);
   const [editing, setEditing] = useState<TeamRole | "new" | null>(null);
@@ -159,6 +163,23 @@ export default function TeamPage() {
       toast.success(r.emailed ? `A new link was sent to ${m.email}.` : "New link ready. Send it yourself.");
     } catch (e) {
       toast.error(e, "Could not make a new link.");
+    }
+  }
+
+  async function deleteForGood() {
+    if (!deleting) return;
+    setDelBusy(true);
+    setDelError(null);
+    try {
+      await admin.deleteMember(deleting.id, typed);
+      setMembers((list) => (list ?? []).filter((x) => x.id !== deleting.id));
+      refreshRoles();
+      toast.success(`${deleting.name} was deleted.`);
+      setDeleting(null);
+    } catch (e) {
+      setDelError(e instanceof Error ? e.message : "Could not delete.");
+    } finally {
+      setDelBusy(false);
     }
   }
 
@@ -283,6 +304,15 @@ export default function TeamPage() {
                       Devices
                     </button>
                   )}
+                  {iAmOwner && m.status !== "invited" && !m.is_you && m.role !== "owner" && (
+                    <button
+                      type="button"
+                      onClick={() => { setTyped(""); setDelError(null); setDeleting(m); }}
+                      className="min-h-11 text-[var(--signal-ink)] hover:underline lg:min-h-0"
+                    >
+                      Delete
+                    </button>
+                  )}
                   {m.status !== "invited" && !m.is_you && !lockedOwner && (
                     <button
                       type="button"
@@ -334,6 +364,44 @@ export default function TeamPage() {
           }
         }}
       />
+
+      <Modal open={!!deleting} onClose={() => setDeleting(null)} label="Delete a person">
+        {deleting && (
+          <div className="w-full p-5 sm:min-w-[26rem]">
+            <h2 className="text-lg font-semibold">Delete {deleting.name} for good?</h2>
+            <ul className="mb-3 mt-2 list-disc space-y-1 pl-5 text-sm text-[var(--fg-dim)]">
+              <li>They are signed out everywhere and cannot sign in again.</li>
+              <li>What they did stays in the Activity history under their name.</li>
+              <li>This cannot be undone. To keep them for later, use Switch off instead.</li>
+            </ul>
+            <label className="block text-sm font-medium" htmlFor="confirm-email">
+              Type their email to confirm
+            </label>
+            <p className="mb-1.5 font-mono text-xs text-[var(--fg-dim)]">{deleting.email}</p>
+            <input
+              id="confirm-email"
+              value={typed}
+              onChange={(e) => setTyped(e.target.value)}
+              autoComplete="off"
+              className="min-h-11 w-full border border-[var(--hairline)] bg-transparent px-3 text-sm"
+            />
+            {delError && <p role="alert" className="mt-2 text-sm text-[var(--signal-ink)]">{delError}</p>}
+            <div className="mt-4 flex flex-wrap justify-end gap-2">
+              <button type="button" onClick={() => setDeleting(null)} className="min-h-11 border border-[var(--hairline)] bg-[var(--panel)] px-4 text-sm font-medium">
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={delBusy || typed.trim().toLowerCase() !== deleting.email.toLowerCase()}
+                onClick={deleteForGood}
+                className="min-h-11 border border-[var(--signal-ink)] bg-[var(--signal-ink)] px-4 text-sm font-semibold text-white disabled:opacity-40"
+              >
+                Delete for good
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
 
       <Modal open={!!devicesOf} onClose={() => setDevicesOf(null)} label="Devices">
         {devicesOf && (
