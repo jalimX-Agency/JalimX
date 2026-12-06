@@ -33,6 +33,7 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
           <button
             type="button"
             aria-expanded={menuOpen}
+            aria-haspopup="dialog"
             aria-controls="settings-menu"
             onClick={() => setMenuOpen((o) => !o)}
             className="flex min-h-12 w-full items-center justify-between gap-3 border border-[var(--hairline)] bg-[var(--panel)] px-3 text-left text-sm"
@@ -41,12 +42,31 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
               <span className="text-xs font-medium text-[var(--fg-faint)]">Settings</span>
               <span className="truncate font-semibold">{current?.label ?? "Choose"}</span>
             </span>
-            <span aria-hidden className={`text-[var(--fg-dim)] transition-transform ${menuOpen ? "rotate-180" : ""}`}>⌄</span>
+            <span aria-hidden className="text-lg text-[var(--fg-dim)]">☰</span>
           </button>
-          {menuOpen && (
-            <nav id="settings-menu" aria-label="Settings sections" className="border border-t-0 border-[var(--hairline)] bg-[var(--panel)] p-2">
+          <div className={`fixed inset-0 z-[60] lg:hidden ${menuOpen ? "" : "pointer-events-none"}`} aria-hidden={!menuOpen}>
+            <button
+              type="button"
+              tabIndex={-1}
+              aria-label="Close menu"
+              onClick={() => setMenuOpen(false)}
+              className={`absolute inset-0 bg-[color-mix(in_oklab,var(--fg)_40%,transparent)] transition-opacity duration-200 ${menuOpen ? "opacity-100" : "opacity-0"}`}
+            />
+            <nav
+              id="settings-menu"
+              aria-label="Settings sections"
+              role="dialog"
+              onKeyDown={(e) => e.key === "Escape" && setMenuOpen(false)}
+              className={`absolute inset-y-0 left-0 flex w-[82vw] max-w-sm flex-col overflow-y-auto border-r border-[var(--hairline)] bg-[var(--panel)] p-2 transition-transform duration-200 ${menuOpen ? "translate-x-0" : "-translate-x-full"}`}
+            >
+              <div className="flex min-h-12 items-center justify-between px-3">
+                <p className="text-base font-semibold">Settings</p>
+                <button type="button" onClick={() => setMenuOpen(false)} aria-label="Close menu" className="grid size-11 place-items-center text-xl text-[var(--fg-dim)]">
+                  <span aria-hidden>×</span>
+                </button>
+              </div>
               {groups.map((group) => (
-                <div key={group.group} className="mt-2 first:mt-0">
+                <div key={group.group} className="mt-2">
                   <p className="px-3 pb-1 pt-1 text-xs font-medium text-[var(--fg-faint)]">{group.group}</p>
                   <ul>
                     {group.items.map((item) => {
@@ -56,8 +76,9 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
                           <Link
                             href={item.href}
                             onClick={() => setMenuOpen(false)}
+                            tabIndex={menuOpen ? 0 : -1}
                             aria-current={active ? "page" : undefined}
-                            className={`flex min-h-11 items-center gap-2.5 px-3 text-sm ${active ? "bg-[color-mix(in_oklab,var(--link)_10%,transparent)] font-medium shadow-[inset_2px_0_0_var(--link)]" : "text-[var(--fg-dim)]"}`}
+                            className={`flex min-h-12 items-center gap-3 px-3 text-sm ${active ? "bg-[color-mix(in_oklab,var(--link)_10%,transparent)] font-medium shadow-[inset_2px_0_0_var(--link)]" : "text-[var(--fg-dim)]"}`}
                           >
                             <SettingsIcon name={item.href.split("/").pop() ?? ""} className={active ? "text-[var(--link)]" : "text-[var(--fg-faint)]"} />
                             {item.label}
@@ -69,8 +90,8 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
                 </div>
               ))}
             </nav>
-          )}
-          {current && !menuOpen && <p className="mt-2 text-xs text-[var(--fg-faint)]">{current.hint}</p>}
+          </div>
+          {current && <p className="mt-2 text-xs text-[var(--fg-faint)]">{current.hint}</p>}
         </div>
 
         {/* Desktop: a sidebar that stays in view while a long form scrolls. */}
