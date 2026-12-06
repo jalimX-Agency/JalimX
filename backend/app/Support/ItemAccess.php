@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -80,8 +81,12 @@ final class ItemAccess
      * Narrows a query of one client's items to what this person may reach in
      * the area: everything, only the granted ones, or nothing.
      */
-    public static function visible(Builder $query, ?User $user, int $clientId, string $area, string $column = 'id'): Builder
+    public static function visible(Builder|Relation $query, ?User $user, int $clientId, string $area, string $column = 'id'): Builder
     {
+        // Eager loading hands a constraint closure the relation, not a builder.
+        if ($query instanceof Relation) {
+            $query = $query->getQuery();
+        }
         $level = ClientScope::level($user, $clientId, $area);
         if ($level >= 1) {
             return $query;
