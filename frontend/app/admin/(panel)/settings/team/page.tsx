@@ -253,28 +253,36 @@ export default function TeamPage() {
         </button>
       </header>
 
-      {/* Browser-style tabs: the open one joins the card below it. */}
-      <div className="-mb-5 flex items-end gap-1 border-b border-[var(--hairline)] px-1" role="tablist" aria-label="Team sections">
-        {(["people", "roles"] as const).map((t) => (
-          <button
-            key={t}
-            type="button"
-            role="tab"
-            aria-selected={tab === t}
-            onClick={() => setTab(t)}
-            className={`relative -mb-px min-h-11 min-w-28 rounded-t-md border border-b-0 px-5 text-sm font-medium ${
-              tab === t
-                ? "z-10 border-[var(--hairline)] bg-[var(--panel)] font-semibold text-[var(--fg)] shadow-[inset_0_2px_0_var(--link)]"
-                : "border-transparent bg-[color-mix(in_oklab,var(--fg)_5%,transparent)] text-[var(--fg-dim)] hover:bg-[color-mix(in_oklab,var(--fg)_8%,transparent)]"
-            }`}
-          >
-            {t === "people" ? "People" : "Roles"}
-          </button>
-        ))}
+      {/* Browser tabs: the open one is the same colour as the card below and
+          flows into it, with small inverse curves where it meets the strip. */}
+      <div className="-mb-5 flex items-end rounded-t-md bg-[color-mix(in_oklab,var(--fg)_8%,var(--ground))] px-3 pt-1.5" role="tablist" aria-label="Team sections">
+        {(["people", "roles"] as const).map((t) => {
+          const on = tab === t;
+          return (
+            <button
+              key={t}
+              type="button"
+              role="tab"
+              aria-selected={on}
+              onClick={() => setTab(t)}
+              className={`group relative min-h-11 min-w-32 px-2 text-sm ${on ? "z-10 -mb-px rounded-t-lg bg-[var(--panel)] font-semibold text-[var(--fg)]" : "pb-1 text-[var(--fg-dim)]"}`}
+            >
+              {on && (
+                <>
+                  <span aria-hidden className="absolute -left-2 bottom-0 size-2" style={{ background: "radial-gradient(circle at 0 0, transparent 8px, var(--panel) 8.5px)" }} />
+                  <span aria-hidden className="absolute -right-2 bottom-0 size-2" style={{ background: "radial-gradient(circle at 100% 0, transparent 8px, var(--panel) 8.5px)" }} />
+                </>
+              )}
+              <span className={`flex min-h-9 items-center justify-center rounded-md px-3 ${on ? "" : "group-hover:bg-[color-mix(in_oklab,var(--fg)_8%,transparent)]"}`}>
+                {t === "people" ? "People" : "Roles"}
+              </span>
+            </button>
+          );
+        })}
       </div>
 
       {tab === "people" && (
-        <section className="border border-t-0 border-[var(--hairline)] bg-[var(--panel)]" aria-label="People">
+        <section className="border border-[var(--hairline)] bg-[var(--panel)]" aria-label="People">
           <ul>
             {members.map((m) => {
               const lockedOwner = m.role === "owner" && !iAmOwner;
@@ -570,7 +578,7 @@ export default function TeamPage() {
 
       {/* ---- Roles ---- */}
       {tab === "roles" && (
-      <section className="border border-t-0 border-[var(--hairline)] bg-[var(--panel)]">
+      <section className="border border-[var(--hairline)] bg-[var(--panel)]">
         <header className="flex items-baseline justify-between gap-3 border-b border-[var(--hairline)] px-5 py-3.5">
           <h2 className="text-sm font-semibold">Roles</h2>
           {iAmOwner ? (
