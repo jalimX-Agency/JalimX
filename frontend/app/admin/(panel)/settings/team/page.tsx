@@ -252,7 +252,8 @@ export default function TeamPage() {
         </button>
       </header>
 
-      <div className="flex gap-1.5" role="tablist" aria-label="Team sections">
+      {/* Browser-style tabs: the open one joins the card below it. */}
+      <div className="-mb-5 flex items-end gap-1 border-b border-[var(--hairline)] px-1" role="tablist" aria-label="Team sections">
         {(["people", "roles"] as const).map((t) => (
           <button
             key={t}
@@ -260,7 +261,11 @@ export default function TeamPage() {
             role="tab"
             aria-selected={tab === t}
             onClick={() => setTab(t)}
-            className={`min-h-11 border px-4 text-sm font-medium ${tab === t ? "border-[var(--link)] bg-[var(--wash,#edf4fa)] text-[var(--link)]" : "border-[var(--hairline)] bg-[var(--panel)] text-[var(--fg-dim)]"}`}
+            className={`relative -mb-px min-h-11 min-w-28 rounded-t-md border border-b-0 px-5 text-sm font-medium ${
+              tab === t
+                ? "z-10 border-[var(--hairline)] bg-[var(--panel)] font-semibold text-[var(--fg)] shadow-[inset_0_2px_0_var(--link)]"
+                : "border-transparent bg-[color-mix(in_oklab,var(--fg)_5%,transparent)] text-[var(--fg-dim)] hover:bg-[color-mix(in_oklab,var(--fg)_8%,transparent)]"
+            }`}
           >
             {t === "people" ? "People" : "Roles"}
           </button>
@@ -268,7 +273,7 @@ export default function TeamPage() {
       </div>
 
       {tab === "people" && (
-        <section className="border border-[var(--hairline)] bg-[var(--panel)]" aria-label="People">
+        <section className="border border-t-0 border-[var(--hairline)] bg-[var(--panel)]" aria-label="People">
           <ul>
             {members.map((m) => (
               <li key={m.id} className="border-b border-[var(--hairline)] last:border-b-0">
@@ -508,7 +513,7 @@ export default function TeamPage() {
 
       {/* ---- Roles ---- */}
       {tab === "roles" && (
-      <section className="border border-[var(--hairline)] bg-[var(--panel)]">
+      <section className="border border-t-0 border-[var(--hairline)] bg-[var(--panel)]">
         <header className="flex items-baseline justify-between gap-3 border-b border-[var(--hairline)] px-5 py-3.5">
           <h2 className="text-sm font-semibold">Roles</h2>
           {iAmOwner ? (
