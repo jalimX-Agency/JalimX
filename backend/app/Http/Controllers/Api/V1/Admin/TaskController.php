@@ -148,7 +148,7 @@ class TaskController extends Controller
 
         $done = $data['action'] === 'done';
 
-        [$changed, $next] = DB::transaction(function () use ($data, $done) {
+        [$changed, $next] = DB::transaction(function () use ($data, $done, $request) {
             $changed = [];
             $next = [];
 
