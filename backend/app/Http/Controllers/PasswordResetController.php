@@ -31,6 +31,7 @@ class PasswordResetController extends Controller
 
         if ($user && $user->is_active && $user->invite_accepted_at !== null) {
             Password::sendResetLink(['email' => $user->email]);
+            \App\Support\Activity::record($request, $user, 'password.reset_requested', 'Asked for a password reset link', null, 'logins', true);
         }
 
         return response()->json(['message' => 'If that address belongs to an account, a link is on its way.']);
@@ -65,6 +66,7 @@ class PasswordResetController extends Controller
             ])->status(410);
         }
 
+        \App\Support\Activity::record($request, $changed, 'password.reset', 'Chose a new password from a reset link', null, 'logins', true);
         Auth::guard('web')->login($changed);
         $request->session()->regenerate();
         $changed->forceFill(['last_login_at' => now()])->save();

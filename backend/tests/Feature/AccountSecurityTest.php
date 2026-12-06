@@ -103,4 +103,23 @@ class AccountSecurityTest extends TestCase
 
         $this->assertTrue(Hash::check('old-password-123', $user->fresh()->password));
     }
+
+    public function test_password_events_are_written_to_the_activity_log(): void
+    {
+        $user = $this->person(['email' => 'known@example.com']);
+        Notification::fake();
+        $this->postJson('/forgot-password', ['email' => 'known@example.com'])->assertOk();
+        $this->postJson('/forgot-password', ['email' => 'nobody@example.com'])->assertOk();
+        $this->assertDatabaseHas('activity_logs', ['user_id' => $user->id, 'action' => 'password.reset_requested', 'sensitive' => true]);
+        $this->assertSame(1, \App\Models\ActivityLog::where('action', 'password.reset_requested')->count());
+
+        $token = Password::createToken($user);
+        $this->postJson('/reset-password', ['token' => $token, 'email' => 'known@example.com', 'password' => 'brand-new-password-1', 'password_confirmation' => 'brand-new-password-1'])->assertOk();
+        $this->assertDatabaseHas('activity_logs', ['user_id' => $user->id, 'action' => 'password.reset']);
+
+        Sanctum::actingAs($user->fresh());
+        $this->putJson('/api/v1/account/password', ['current_password' => 'brand-new-password-1', 'password' => 'third-password-333', 'password_confirmation' => 'third-password-333'])->assertOk();
+        $this->assertDatabaseHas('activity_logs', ['user_id' => $user->id, 'action' => 'password.change']);
+        $this->assertStringNotContainsString('third-password', json_encode(\App\Models\ActivityLog::all()->toArray()));
+    }
 }

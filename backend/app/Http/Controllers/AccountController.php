@@ -43,6 +43,7 @@ class AccountController extends Controller
         ])->save();
 
         self::endOtherSessions($request, $user->id);
+        \App\Support\Activity::record($request, $user, 'password.change', 'Changed their own password', null, 'logins', true);
 
         return response()->json(['data' => null]);
     }

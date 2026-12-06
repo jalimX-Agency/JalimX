@@ -38,6 +38,7 @@ class SessionController extends Controller
     {
         self::table()->where('user_id', $request->user()->id)->where('id', '!=', $request->session()->getId())->delete();
         $request->user()->forceFill(['remember_token' => Str::random(60)])->save();
+        \App\Support\Activity::record($request, $request->user(), 'session.end_others', 'Signed out their other devices', null, 'logins', false);
 
         return response()->json(['data' => self::listFor($request->user(), $request->session()->getId())]);
     }
