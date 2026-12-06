@@ -1,0 +1,15 @@
+import { chromium } from "playwright";
+const b = await chromium.launch({ executablePath: "/usr/bin/google-chrome", args: ["--no-sandbox"] });
+const B = "http://localhost:3200";
+const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true });
+const p = await ctx.newPage();
+await p.goto(B + "/admin/login", { waitUntil: "networkidle" });
+await p.fill('input[type="email"]', "jalimxagency@gmail.com"); await p.fill('input[type="password"]', "password"); await p.keyboard.press("Enter");
+await p.waitForURL(/admin\/(?!login)/);
+await p.goto(B + "/admin/settings/team", { waitUntil: "networkidle" }); await p.waitForTimeout(1200);
+await p.screenshot({ path: `/downloads/team-new4-closed-phone.png` });
+await p.getByRole("button", { name: /Settings/ }).first().click(); await p.waitForTimeout(500);
+await p.screenshot({ path: `/downloads/team-new4-drawer-phone.png` });
+await p.getByRole("link", { name: "Activity" }).first().click(); await p.waitForTimeout(1500);
+await p.screenshot({ path: `/downloads/team-new4-after-phone.png` });
+await b.close();

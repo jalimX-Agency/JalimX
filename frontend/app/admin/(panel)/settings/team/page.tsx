@@ -48,6 +48,10 @@ export default function TeamPage() {
   const [catalog, setCatalog] = useState<PermissionGroup[]>([]);
   const [clients, setClients] = useState<{ id: number; name: string }[]>([]);
   const [picking, setPicking] = useState<number | null>(null);
+  const [tab, setTab] = useState<"people" | "roles">("people");
+  const [personId, setPersonId] = useState<number | null>(null);
+  const [menuFor, setMenuFor] = useState<number | null>(null);
+  const [inviteOpen, setInviteOpen] = useState(false);
   const [accessOf, setAccessOf] = useState<TeamMember | null>(null);
   const [deleting, setDeleting] = useState<TeamMember | null>(null);
   const [typed, setTyped] = useState("");
@@ -211,141 +215,283 @@ export default function TeamPage() {
   // An owner can give any role. Anyone else only roles that do no more than their own.
   const assignable = roles.filter((r) => iAmOwner || (!r.locked && r.permissions.every((p) => mine.has(p))));
 
+  const person = personId ? members.find((x) => x.id === personId) ?? null : null;
+  const pending = members.filter((m) => m.status === "invited").length;
+  const rowBtn = "flex min-h-12 w-full items-center justify-between gap-3 border-t border-[var(--hairline)] py-2 text-left text-sm";
+
+  function personTags(m: TeamMember) {
+    const status = STATUS[m.status];
+    return (
+      <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+        {m.role && <span className="border border-[var(--hairline)] px-2 py-0.5 font-mono text-xs text-[var(--fg-dim)]">{m.role}</span>}
+        <span className={`border px-2 py-0.5 font-mono text-xs ${status.tone}`}>
+          {m.status === "invited" ? `Invite until ${date(m.invite_expires_at) ?? "-"}` : status.label}
+        </span>
+        <span className="border border-[var(--hairline)] px-2 py-0.5 font-mono text-xs text-[var(--fg-dim)]">
+          {m.sees_all_clients ? "Every client" : `${m.client_ids.length} ${m.client_ids.length === 1 ? "client" : "clients"}`}
+        </span>
+      </div>
+    );
+  }
+
   return (
-    <div className="flex flex-col gap-10">
-      <header>
-        <h1 className="font-display text-2xl font-semibold tracking-tight">Team</h1>
-        <p className="mt-2 max-w-[62ch] text-sm leading-relaxed text-[var(--fg-dim)]">
-          Invite people, build roles from what they need to do, and switch someone off when they leave.
-          Each person chooses their own password from the invite link.
-        </p>
+    <div className="flex flex-col gap-5">
+      <header className="flex items-start justify-between gap-3">
+        <div>
+          <h1 className="font-display text-2xl font-semibold tracking-tight">Team</h1>
+          <p className="mt-1 text-sm text-[var(--fg-dim)]">
+            {members.length} {members.length === 1 ? "person" : "people"}
+            {pending > 0 ? ` · ${pending} ${pending === 1 ? "invite" : "invites"} waiting` : ""}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setInviteOpen(true)}
+          className="cta justify-center max-lg:fixed max-lg:bottom-24 max-lg:right-4 max-lg:z-20 max-lg:shadow-md"
+        >
+          + Invite person
+        </button>
       </header>
 
-      {/* ---- People ---- */}
-      <section className="border border-[var(--hairline)] bg-[var(--panel)]">
-        <header className="flex items-baseline justify-between gap-3 border-b border-[var(--hairline)] px-5 py-3.5">
-          <h2 className="text-sm font-semibold">People</h2>
-          <p className="text-xs text-[var(--fg-faint)]">{members.length} {members.length === 1 ? "person" : "people"}</p>
-        </header>
-        <ul>
-          {members.map((m) => {
-            const status = STATUS[m.status];
-            const lockedOwner = m.role === "owner" && !iAmOwner;
-            return (
-              <li key={m.id} className="flex flex-wrap items-center gap-x-6 gap-y-3 border-b border-[var(--hairline)] px-5 py-4 last:border-b-0">
-                <div className="min-w-[14rem] flex-1">
-                  <p className="text-sm font-medium">
-                    {m.name} {m.is_you && <span className="font-normal text-[var(--fg-faint)]">(you)</span>}
-                  </p>
-                  <p className="mt-0.5 text-xs text-[var(--fg-dim)]">{m.email}</p>
-                  {!m.sees_all_clients && (
+      {/* Browser tabs: the open one is the same colour as the card below and
+          flows into it, with small inverse curves where it meets the strip. */}
+      <div className="-mb-5 flex items-end rounded-t-md bg-[color-mix(in_oklab,var(--fg)_8%,var(--ground))] px-3 pt-1.5" role="tablist" aria-label="Team sections">
+        {(["people", "roles"] as const).map((t) => {
+          const on = tab === t;
+          return (
+            <button
+              key={t}
+              type="button"
+              role="tab"
+              aria-selected={on}
+              onClick={() => setTab(t)}
+              className={`group relative min-h-11 min-w-32 px-2 text-sm ${on ? "z-10 -mb-px rounded-t-lg bg-[var(--panel)] font-semibold text-[var(--fg)]" : "pb-1 text-[var(--fg-dim)]"}`}
+            >
+              {on && (
+                <>
+                  <span aria-hidden className="absolute -left-2 bottom-0 size-2" style={{ background: "radial-gradient(circle at 0 0, transparent 8px, var(--panel) 8.5px)" }} />
+                  <span aria-hidden className="absolute -right-2 bottom-0 size-2" style={{ background: "radial-gradient(circle at 100% 0, transparent 8px, var(--panel) 8.5px)" }} />
+                </>
+              )}
+              <span className={`flex min-h-9 items-center justify-center rounded-md px-3 ${on ? "" : "group-hover:bg-[color-mix(in_oklab,var(--fg)_8%,transparent)]"}`}>
+                {t === "people" ? "People" : "Roles"}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {tab === "people" && (
+        <section className="border border-[var(--hairline)] bg-[var(--panel)]" aria-label="People">
+          <ul>
+            {members.map((m) => {
+              const lockedOwner = m.role === "owner" && !iAmOwner;
+              const canDelete = iAmOwner && m.status !== "invited" && !m.is_you && m.role !== "owner";
+              const canSwitch = m.status !== "invited" && !m.is_you && !lockedOwner;
+              const dot = m.status === "active" ? "bg-[var(--link)]" : m.status === "invited" ? "bg-[var(--color-signal)]" : "bg-[var(--fg-faint)]";
+              const line = [
+                m.role,
+                m.status === "invited" ? `Invite until ${date(m.invite_expires_at) ?? "-"}` : STATUS[m.status].label,
+                m.sees_all_clients ? null : `${m.client_ids.length} ${m.client_ids.length === 1 ? "client" : "clients"}`,
+              ].filter(Boolean).join(" · ");
+              const act = (fn: () => void) => () => { setMenuFor(null); fn(); };
+              const item = "flex min-h-11 w-full items-center px-3 text-left text-sm hover:bg-[color-mix(in_oklab,var(--fg)_4%,transparent)]";
+              return (
+                <li key={m.id} className="relative flex items-center border-b border-[var(--hairline)] last:border-b-0">
+                  <button
+                    type="button"
+                    onClick={() => setPersonId(m.id)}
+                    className="flex min-h-[4.5rem] min-w-0 flex-1 items-center gap-3.5 py-3 pl-4 pr-1 text-left"
+                  >
+                    <span className={`grid size-10 shrink-0 place-items-center font-display text-base font-bold ${m.status === "invited" ? "bg-[var(--signal-wash,#fdf0e4)] text-[var(--signal-ink)]" : "bg-[var(--wash,#edf4fa)] text-[var(--link)]"}`}>
+                      {(m.name.trim()[0] ?? "?").toUpperCase()}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-semibold">
+                        {m.name} {m.is_you && <span className="font-normal text-[var(--fg-faint)]">you</span>}
+                      </span>
+                      <span className="block truncate text-xs text-[var(--fg-dim)]">{m.email}</span>
+                      <span className="mt-0.5 flex items-center gap-1.5 text-xs text-[var(--fg-dim)]">
+                        <span aria-hidden className={`size-1.5 shrink-0 rounded-full ${dot}`} />
+                        <span className="truncate">{line}</span>
+                      </span>
+                    </span>
+                  </button>
+                  {!lockedOwner && (
                     <button
                       type="button"
-                      onClick={() => setPicking(picking === m.id ? null : m.id)}
-                      className="mt-1.5 text-xs text-[var(--link)] hover:underline"
+                      aria-label={`Actions for ${m.name}`}
+                      aria-haspopup="menu"
+                      aria-expanded={menuFor === m.id}
+                      onClick={() => setMenuFor(menuFor === m.id ? null : m.id)}
+                      className="grid size-12 shrink-0 place-items-center text-xl leading-none text-[var(--fg-dim)] hover:text-[var(--fg)]"
                     >
-                      {m.client_ids.length === 0
-                        ? "No clients yet. Choose their clients"
-                        : `${m.client_ids.length} ${m.client_ids.length === 1 ? "client" : "clients"}: ${clients
-                            .filter((c) => m.client_ids.includes(c.id))
-                            .map((c) => c.name)
-                            .slice(0, 3)
-                            .join(", ")}${m.client_ids.length > 3 ? "…" : ""}`}
+                      <span aria-hidden>⋯</span>
                     </button>
                   )}
-                  {!m.sees_all_clients && m.client_ids.length > 0 && !lockedOwner && (
-                    <button
-                      type="button"
-                      onClick={() => setAccessOf(m)}
-                      className="mt-1 block min-h-11 text-xs font-medium text-[var(--link)] hover:underline lg:min-h-0"
-                    >
-                      What they can do per client
-                    </button>
-                  )}
-                  <p className="mt-1 text-xs text-[var(--fg-faint)]">
-                    {m.status === "invited"
-                      ? `Link valid until ${date(m.invite_expires_at) ?? "—"}`
-                      : m.last_login_at
-                        ? `Last signed in ${date(m.last_login_at)}`
-                        : "Never signed in"}
-                  </p>
-                </div>
-
-                <span className={`border px-2 py-0.5 text-xs ${status.tone}`}>{status.label}</span>
-
-                <select
-                  value={m.role ?? ""}
-                  disabled={m.is_you || lockedOwner}
-                  onChange={(e) => changeRole(m, e.target.value)}
-                  aria-label={`Role of ${m.name}`}
-                  className="border border-[var(--hairline)] bg-transparent px-2 py-1.5 text-sm disabled:opacity-60"
-                >
-                  {!m.role && <option value="">No role</option>}
-                  {(lockedOwner ? roles : assignable).map((r) => (
-                    <option key={r.id} value={r.name}>
-                      {r.name}
-                    </option>
-                  ))}
-                </select>
-
-                <div className="flex items-center gap-4 text-xs">
-                  {m.status === "invited" && (
+                  {menuFor === m.id && (
                     <>
-                      <button type="button" onClick={() => resend(m)} className="text-[var(--link)] hover:underline">
-                        New link
-                      </button>
-                      <button type="button" onClick={() => remove(m)} className="text-[var(--fg-dim)] hover:text-[var(--signal-ink)]">
-                        Cancel invite
-                      </button>
+                      <button type="button" aria-label="Close menu" onClick={() => setMenuFor(null)} className="fixed inset-0 z-20 cursor-default" />
+                      <div role="menu" className="absolute right-2 top-12 z-30 w-60 border border-[var(--hairline)] bg-[var(--panel)] py-1 shadow-md">
+                        <button role="menuitem" type="button" className={item} onClick={act(() => setPersonId(m.id))}>
+                          {m.status === "invited" ? "Open" : "Change role or clients"}
+                        </button>
+                        {m.status === "invited" && (
+                          <>
+                            <button role="menuitem" type="button" className={item} onClick={act(() => resend(m))}>New link</button>
+                            <button role="menuitem" type="button" className={`${item} text-[var(--signal-ink)]`} onClick={act(() => remove(m))}>Cancel invite</button>
+                          </>
+                        )}
+                        {m.status === "active" && (
+                          <button role="menuitem" type="button" className={item} onClick={act(() => openDevices(m))}>Devices</button>
+                        )}
+                        {canSwitch && (
+                          <button role="menuitem" type="button" className={item} onClick={act(() => toggleActive(m))}>
+                            {m.status === "disabled" ? "Switch back on" : "Switch off"}
+                          </button>
+                        )}
+                        {canDelete && (
+                          <button role="menuitem" type="button" className={`${item} border-t border-[var(--hairline)] font-semibold text-[var(--signal-ink)]`} onClick={act(() => { setTyped(""); setDelError(null); setDeleting(m); })}>
+                            Delete for good
+                          </button>
+                        )}
+                      </div>
                     </>
                   )}
-                  {m.status === "active" && !lockedOwner && (
-                    <button type="button" onClick={() => openDevices(m)} className="min-h-11 text-[var(--link)] hover:underline lg:min-h-0">
-                      Devices
-                    </button>
-                  )}
-                  {iAmOwner && m.status !== "invited" && !m.is_you && m.role !== "owner" && (
-                    <button
-                      type="button"
-                      onClick={() => { setTyped(""); setDelError(null); setDeleting(m); }}
-                      className="min-h-11 text-[var(--signal-ink)] hover:underline lg:min-h-0"
-                    >
-                      Delete
-                    </button>
-                  )}
-                  {m.status !== "invited" && !m.is_you && !lockedOwner && (
-                    <button
-                      type="button"
-                      onClick={() => toggleActive(m)}
-                      className={m.status === "disabled" ? "text-[var(--link)] hover:underline" : "text-[var(--fg-dim)] hover:text-[var(--signal-ink)]"}
-                    >
-                      {m.status === "disabled" ? "Switch back on" : "Switch off"}
-                    </button>
-                  )}
-                </div>
-                {picking === m.id && (
-                  <ClientPicker
-                    clients={clients}
-                    initial={m.client_ids}
-                    onCancel={() => setPicking(null)}
-                    onSave={(ids) => saveClients(m, ids)}
-                  />
-                )}
-              </li>
-            );
-          })}
-        </ul>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
 
-        <InviteForm
-          roles={assignable}
-          clients={clients}
-          onInvited={(r) => {
-            setMembers((list) => [...(list ?? []), r.member]);
-            setInvited(r);
-            refreshRoles();
-          }}
-        />
-      </section>
+      <Modal open={!!person} onClose={() => { setPersonId(null); setPicking(null); }} label="Person">
+        {person && (() => {
+          const m = person;
+          const lockedOwner = m.role === "owner" && !iAmOwner;
+          const closeThen = (fn: () => void) => { setPersonId(null); setPicking(null); fn(); };
+          return (
+            <div className="w-full p-5 sm:min-w-[28rem]">
+              <div className="flex items-center gap-3">
+                <span className="grid size-11 shrink-0 place-items-center bg-[var(--wash,#edf4fa)] font-display text-lg font-bold text-[var(--link)]">
+                  {(m.name.trim()[0] ?? "?").toUpperCase()}
+                </span>
+                <div className="min-w-0">
+                  <h2 className="truncate text-lg font-semibold">{m.name}</h2>
+                  <p className="truncate text-xs text-[var(--fg-dim)]">{m.email}</p>
+                </div>
+              </div>
+              {personTags(m)}
+              <p className="mt-1.5 text-xs text-[var(--fg-faint)]">
+                {m.status === "invited"
+                  ? `Link valid until ${date(m.invite_expires_at) ?? "-"}`
+                  : m.last_login_at ? `Last signed in ${date(m.last_login_at)}` : "Never signed in"}
+              </p>
+
+              <p className="mb-1 mt-4 font-mono text-[0.6875rem] uppercase tracking-[0.08em] text-[var(--fg-faint)]">Role</p>
+              <select
+                value={m.role ?? ""}
+                disabled={m.is_you || lockedOwner}
+                onChange={(e) => changeRole(m, e.target.value)}
+                aria-label={`Role of ${m.name}`}
+                className="min-h-11 w-full border border-[var(--hairline)] bg-transparent px-3 text-sm disabled:opacity-60"
+              >
+                {!m.role && <option value="">No role</option>}
+                {(lockedOwner ? roles : assignable).map((r) => (
+                  <option key={r.id} value={r.name}>{r.name}</option>
+                ))}
+              </select>
+
+              {!m.sees_all_clients && (
+                <>
+                  <p className="mb-1 mt-4 font-mono text-[0.6875rem] uppercase tracking-[0.08em] text-[var(--fg-faint)]">Clients</p>
+                  <button type="button" onClick={() => setPicking(picking === m.id ? null : m.id)} className={rowBtn}>
+                    <span>
+                      {m.client_ids.length === 0
+                        ? "No clients yet. Choose their clients"
+                        : clients.filter((c) => m.client_ids.includes(c.id)).map((c) => c.name).slice(0, 3).join(", ") + (m.client_ids.length > 3 ? "…" : "")}
+                    </span>
+                    <span className="text-xs font-medium text-[var(--link)]">{picking === m.id ? "Close" : "Choose"}</span>
+                  </button>
+                  {picking === m.id && (
+                    <ClientPicker clients={clients} initial={m.client_ids} onCancel={() => setPicking(null)} onSave={(ids) => saveClients(m, ids)} />
+                  )}
+                  {m.client_ids.length > 0 && !lockedOwner && (
+                    <button type="button" onClick={() => closeThen(() => setAccessOf(m))} className={rowBtn}>
+                      <span>What they can do per client</span>
+                      <span aria-hidden className="text-xl text-[var(--fg-faint)]">›</span>
+                    </button>
+                  )}
+                </>
+              )}
+
+              <p className="mb-1 mt-4 font-mono text-[0.6875rem] uppercase tracking-[0.08em] text-[var(--fg-faint)]">
+                {m.status === "invited" ? "Invite" : "Security"}
+              </p>
+              {m.status === "invited" && (
+                <>
+                  <button type="button" onClick={() => resend(m)} className={rowBtn}>
+                    <span>Make a new link<span className="block text-xs text-[var(--fg-dim)]">The old link stops working</span></span>
+                    <span className="text-xs font-medium text-[var(--link)]">New link</span>
+                  </button>
+                  <button type="button" onClick={() => closeThen(() => remove(m))} className={rowBtn}>
+                    <span className="text-[var(--signal-ink)]">Cancel invite</span>
+                  </button>
+                </>
+              )}
+              {m.status === "active" && !lockedOwner && (
+                <button type="button" onClick={() => closeThen(() => openDevices(m))} className={rowBtn}>
+                  <span>Devices<span className="block text-xs text-[var(--fg-dim)]">Where they are signed in</span></span>
+                  <span aria-hidden className="text-xl text-[var(--fg-faint)]">›</span>
+                </button>
+              )}
+              {m.status !== "invited" && !m.is_you && !lockedOwner && (
+                <button type="button" onClick={() => closeThen(() => toggleActive(m))} className={rowBtn}>
+                  <span>
+                    {m.status === "disabled" ? "Switch back on" : "Switch off"}
+                    <span className="block text-xs text-[var(--fg-dim)]">
+                      {m.status === "disabled" ? "They can sign in again" : "Blocks sign in, keeps everything"}
+                    </span>
+                  </span>
+                  <span className="border border-[var(--hairline)] px-3 py-2 text-xs font-medium">{m.status === "disabled" ? "Switch on" : "Switch off"}</span>
+                </button>
+              )}
+              {iAmOwner && m.status !== "invited" && !m.is_you && m.role !== "owner" && (
+                <button type="button" onClick={() => closeThen(() => { setTyped(""); setDelError(null); setDeleting(m); })} className={rowBtn}>
+                  <span className="font-semibold text-[var(--signal-ink)]">
+                    Delete for good
+                    <span className="block text-xs font-normal text-[var(--fg-dim)]">Owner only. You type their email to confirm.</span>
+                  </span>
+                  <span aria-hidden className="text-xl text-[var(--fg-faint)]">›</span>
+                </button>
+              )}
+              <div className="mt-4 flex justify-end">
+                <button type="button" onClick={() => { setPersonId(null); setPicking(null); }} className="min-h-11 border border-[var(--hairline)] bg-[var(--panel)] px-4 text-sm font-medium">
+                  Close
+                </button>
+              </div>
+            </div>
+          );
+        })()}
+      </Modal>
+
+      <Modal open={inviteOpen} onClose={() => setInviteOpen(false)} label="Invite a person">
+        <div className="w-full p-5 sm:min-w-[30rem]">
+          <h2 className="text-lg font-semibold">Invite a person</h2>
+          <p className="mb-1 mt-1 text-sm text-[var(--fg-dim)]">They get a one-time link and choose their own password.</p>
+          <InviteForm
+            roles={assignable}
+            clients={clients}
+            onCancel={() => setInviteOpen(false)}
+            onInvited={(r) => {
+              setMembers((list) => [...(list ?? []), r.member]);
+              setInvited(r);
+              refreshRoles();
+              setInviteOpen(false);
+            }}
+          />
+        </div>
+      </Modal>
 
       <ClientAccessModal
         member={accessOf ? members.find((x) => x.id === accessOf.id) ?? accessOf : null}
@@ -431,6 +577,7 @@ export default function TeamPage() {
       {invited && <InviteLink result={invited} onClose={() => setInvited(null)} />}
 
       {/* ---- Roles ---- */}
+      {tab === "roles" && (
       <section className="border border-[var(--hairline)] bg-[var(--panel)]">
         <header className="flex items-baseline justify-between gap-3 border-b border-[var(--hairline)] px-5 py-3.5">
           <h2 className="text-sm font-semibold">Roles</h2>
@@ -503,6 +650,7 @@ export default function TeamPage() {
           ))}
         </ul>
       </section>
+      )}
     </div>
   );
 }
@@ -511,10 +659,12 @@ function InviteForm({
   roles,
   clients,
   onInvited,
+  onCancel,
 }: {
   roles: TeamRole[];
   clients: { id: number; name: string }[];
   onInvited: (r: InviteResult) => void;
+  onCancel: () => void;
 }) {
   const toast = useToast();
   const choosable = roles.filter((r) => !r.locked);
@@ -554,20 +704,20 @@ function InviteForm({
   }
 
   return (
-    <form onSubmit={submit} className="grid gap-3 border-t border-[var(--hairline)] bg-[color-mix(in_oklab,var(--fg)_2%,transparent)] px-5 py-4 sm:grid-cols-[1fr_1fr_auto_auto] sm:items-end">
+    <form onSubmit={submit} className="mt-3 grid gap-3">
       <label className="flex flex-col gap-1.5 text-xs text-[var(--fg-dim)]">
         Name
-        <input value={name} onChange={(e) => setName(e.target.value)} required maxLength={120} className="border border-[var(--hairline)] bg-transparent px-3 py-2 text-sm text-[var(--fg)] outline-none" />
+        <input value={name} onChange={(e) => setName(e.target.value)} required maxLength={120} className="min-h-11 border border-[var(--hairline)] bg-transparent px-3 text-sm text-[var(--fg)] outline-none" />
         {errors.name && <span className="text-[var(--signal-ink)]">{errors.name[0]}</span>}
       </label>
       <label className="flex flex-col gap-1.5 text-xs text-[var(--fg-dim)]">
         Email
-        <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required maxLength={190} className="border border-[var(--hairline)] bg-transparent px-3 py-2 text-sm text-[var(--fg)] outline-none" />
+        <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required maxLength={190} className="min-h-11 border border-[var(--hairline)] bg-transparent px-3 text-sm text-[var(--fg)] outline-none" />
         {errors.email && <span className="text-[var(--signal-ink)]">{errors.email[0]}</span>}
       </label>
       <label className="flex flex-col gap-1.5 text-xs text-[var(--fg-dim)]">
         Role
-        <select value={chosen} onChange={(e) => setRole(e.target.value)} className="border border-[var(--hairline)] bg-transparent px-2 py-2 text-sm text-[var(--fg)]">
+        <select value={chosen} onChange={(e) => setRole(e.target.value)} className="min-h-11 border border-[var(--hairline)] bg-transparent px-2 text-sm text-[var(--fg)]">
           {roles.map((r) => (
             <option key={r.id} value={r.name}>
               {r.name}
@@ -575,19 +725,24 @@ function InviteForm({
           ))}
         </select>
       </label>
-      <button type="submit" disabled={busy || !chosen} className="bg-[var(--fg)] px-4 py-2.5 text-xs font-medium uppercase tracking-[0.08em] text-[var(--ground)] disabled:opacity-40">
-        {busy ? "Sending…" : "Send invite"}
-      </button>
+      <div className="flex flex-wrap justify-end gap-2">
+        <button type="button" onClick={onCancel} className="min-h-11 border border-[var(--hairline)] bg-[var(--panel)] px-4 text-sm font-medium">
+          Cancel
+        </button>
+        <button type="submit" disabled={busy || !chosen} className="cta justify-center disabled:opacity-60">
+          {busy ? "Sending…" : "Send invite"}
+        </button>
+      </div>
       {limited && (
-        <div className="sm:col-span-4">
+        <div>
           <p className="mb-2 text-xs text-[var(--fg-dim)]">
-            This role only sees the clients you choose. Pick theirs now, or later from the list above.
+            This role only sees the clients you choose. Pick theirs now, or later from their page.
           </p>
           <ClientChecklist clients={clients} picked={clientIds} onChange={setClientIds} />
         </div>
       )}
       {choosable.length === 0 && (
-        <p className="text-xs text-[var(--fg-faint)] sm:col-span-4">
+        <p className="text-xs text-[var(--fg-faint)]">
           Create a role below first, so the person you invite gets only what they need.
         </p>
       )}
