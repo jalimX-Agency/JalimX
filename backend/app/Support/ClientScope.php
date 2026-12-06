@@ -26,7 +26,10 @@ final class ClientScope
     public const AREAS = ['work', 'files', 'tasks', 'logins', 'money', 'whatsapp'];
 
     /** none < see < reveal (logins only) < manage. */
-    public const RANK = ['none' => 0, 'see' => 1, 'reveal' => 2, 'manage' => 3];
+    public const RANK = ['none' => 0, 'selected' => 0.5, 'see' => 1, 'reveal' => 2, 'manage' => 3];
+
+    /** Below "see": some items of the area, picked one by one. */
+    public const SELECTED = 0.5;
 
     /** Null means every client. */
     public static function ids(?User $user): ?array
@@ -44,6 +47,7 @@ final class ClientScope
     {
         self::$cache = [];
         self::$access = [];
+        ItemAccess::forget();
     }
 
     /**
@@ -77,7 +81,7 @@ final class ClientScope
      * Everyone who sees every client has full say, as their role allows.
      * An assignment nobody has narrowed (no access map) leaves the role as is.
      */
-    public static function level(?User $user, int $clientId, string $area): int
+    public static function level(?User $user, int $clientId, string $area): int|float
     {
         if (! $user) {
             return 0;
@@ -100,8 +104,19 @@ final class ClientScope
         return self::RANK[$map[$area] ?? 'manage'] ?? 0;
     }
 
+    /** "selected" when the area is picked item by item on this client, else null. */
+    public static function mode(?User $user, int $clientId, string $area): ?string
+    {
+        if (! $user || self::ids($user) === null) {
+            return null;
+        }
+        self::level($user, $clientId, $area);
+
+        return (self::$access[$user->id][$clientId][$area] ?? null) === 'selected' ? 'selected' : null;
+    }
+
     /** Client ids where the person has at least this rank in the area. Null: every client. */
-    public static function idsFor(?User $user, string $area, int $rank = 1): ?array
+    public static function idsFor(?User $user, string $area, int|float $rank = 1): ?array
     {
         $ids = self::ids($user);
         if ($ids === null) {
@@ -112,7 +127,7 @@ final class ClientScope
     }
 
     /** Like allows(), and the person's level on that client in the area is high enough. */
-    public static function allowsArea(?User $user, ?int $clientId, string $area, int $rank = 1, ?string $unlinkedPermission = null): bool
+    public static function allowsArea(?User $user, ?int $clientId, string $area, int|float $rank = 1, ?string $unlinkedPermission = null): bool
     {
         if (! self::allows($user, $clientId, $unlinkedPermission)) {
             return false;
@@ -145,7 +160,7 @@ final class ClientScope
     }
 
     /** Narrows a query to the reachable clients, on the given column. */
-    public static function apply(Builder $query, ?User $user, string $column = 'client_id', ?string $unlinkedPermission = null, ?string $area = null, int $rank = 1): Builder
+    public static function apply(Builder $query, ?User $user, string $column = 'client_id', ?string $unlinkedPermission = null, ?string $area = null, int|float $rank = 1, bool $items = false): Builder
     {
         $ids = $area ? self::idsFor($user, $area, $rank) : self::ids($user);
         if ($ids === null) {
@@ -154,8 +169,14 @@ final class ClientScope
 
         $withUnlinked = $unlinkedPermission !== null && $user->can($unlinkedPermission);
 
-        return $query->where(function (Builder $q) use ($ids, $column, $withUnlinked) {
+        // Items picked one by one on clients set to "selected".
+        $granted = $area && $items ? ItemAccess::ids($user, $area, (int) ceil($rank)) : [];
+
+        return $query->where(function (Builder $q) use ($ids, $column, $withUnlinked, $granted) {
             $q->whereIn($column, $ids === [] ? [0] : $ids);
+            if ($granted !== []) {
+                $q->orWhereIn('id', $granted);
+            }
             if ($withUnlinked) {
                 $q->orWhereNull($column);
             }

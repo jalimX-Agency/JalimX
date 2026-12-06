@@ -93,7 +93,7 @@ class AttachmentController extends Controller
     {
         $viewer = Auth::guard('web')->user();
         abort_unless($viewer && $viewer->is_active && $viewer->can('clients.view'), 403);
-        abort_unless(\App\Support\ClientScope::allowsArea($viewer, $attachment->engagement?->client_id, 'files'), 404);
+        abort_unless(\App\Support\ClientScope::allowsArea($viewer, $attachment->engagement?->client_id, 'files', \App\Support\ClientScope::SELECTED), 404);
 
         return $this->serve($attachment, 'attachment', 'application/octet-stream');
     }
@@ -110,7 +110,7 @@ class AttachmentController extends Controller
     {
         $viewer = Auth::guard('web')->user();
         abort_unless($viewer && $viewer->is_active && $viewer->can('clients.view'), 403);
-        abort_unless(\App\Support\ClientScope::allowsArea($viewer, $attachment->engagement?->client_id, 'files'), 404);
+        abort_unless(\App\Support\ClientScope::allowsArea($viewer, $attachment->engagement?->client_id, 'files', \App\Support\ClientScope::SELECTED), 404);
 
         $mime = (string) $attachment->mime;
 
