@@ -29,7 +29,7 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
     <div className="relative mx-auto max-w-6xl max-lg:min-h-[32rem]">
       <div className="lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-10">
         {/* Phone and tablet: a menu that opens and closes, the current section showing. */}
-        <div className="mb-6 lg:hidden">
+        <div className="mb-2 lg:hidden">
           <button
             type="button"
             aria-expanded={menuOpen}
@@ -37,7 +37,7 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
             aria-controls="settings-menu"
             onClick={() => setMenuOpen((o) => !o)}
             aria-label="Settings menu"
-            className="grid size-12 place-items-center border border-[var(--hairline)] bg-[var(--panel)] text-xl text-[var(--fg-dim)]"
+            className="-ml-3 grid size-12 place-items-center text-2xl text-[var(--fg)]"
           >
             <span aria-hidden>☰</span>
           </button>
