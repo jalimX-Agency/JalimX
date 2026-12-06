@@ -36,13 +36,10 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
             aria-haspopup="dialog"
             aria-controls="settings-menu"
             onClick={() => setMenuOpen((o) => !o)}
-            className="flex min-h-12 w-full items-center justify-between gap-3 border border-[var(--hairline)] bg-[var(--panel)] px-3 text-left text-sm"
+            aria-label="Settings menu"
+            className="grid size-12 place-items-center border border-[var(--hairline)] bg-[var(--panel)] text-xl text-[var(--fg-dim)]"
           >
-            <span className="flex min-w-0 items-center gap-2.5">
-              <span className="text-xs font-medium text-[var(--fg-faint)]">Settings</span>
-              <span className="truncate font-semibold">{current?.label ?? "Choose"}</span>
-            </span>
-            <span aria-hidden className="text-lg text-[var(--fg-dim)]">☰</span>
+            <span aria-hidden>☰</span>
           </button>
           <div className={`absolute inset-0 z-30 overflow-hidden lg:hidden ${menuOpen ? "" : "pointer-events-none"}`} aria-hidden={!menuOpen}>
             <button
