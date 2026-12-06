@@ -50,6 +50,7 @@ export default function TeamPage() {
   const [picking, setPicking] = useState<number | null>(null);
   const [tab, setTab] = useState<"people" | "roles">("people");
   const [personId, setPersonId] = useState<number | null>(null);
+  const [menuFor, setMenuFor] = useState<number | null>(null);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [accessOf, setAccessOf] = useState<TeamMember | null>(null);
   const [deleting, setDeleting] = useState<TeamMember | null>(null);
@@ -275,27 +276,83 @@ export default function TeamPage() {
       {tab === "people" && (
         <section className="border border-t-0 border-[var(--hairline)] bg-[var(--panel)]" aria-label="People">
           <ul>
-            {members.map((m) => (
-              <li key={m.id} className="border-b border-[var(--hairline)] last:border-b-0">
-                <button
-                  type="button"
-                  onClick={() => setPersonId(m.id)}
-                  className="flex min-h-[4.5rem] w-full items-center gap-3.5 px-4 py-3 text-left hover:bg-[color-mix(in_oklab,var(--fg)_2%,transparent)]"
-                >
-                  <span className={`grid size-10 shrink-0 place-items-center font-display text-base font-bold ${m.status === "invited" ? "bg-[var(--signal-wash,#fdf0e4)] text-[var(--signal-ink)]" : "bg-[var(--wash,#edf4fa)] text-[var(--link)]"}`}>
-                    {(m.name.trim()[0] ?? "?").toUpperCase()}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-semibold">
-                      {m.name} {m.is_you && <span className="font-normal text-[var(--fg-faint)]">you</span>}
+            {members.map((m) => {
+              const lockedOwner = m.role === "owner" && !iAmOwner;
+              const canDelete = iAmOwner && m.status !== "invited" && !m.is_you && m.role !== "owner";
+              const canSwitch = m.status !== "invited" && !m.is_you && !lockedOwner;
+              const dot = m.status === "active" ? "bg-[var(--link)]" : m.status === "invited" ? "bg-[var(--color-signal)]" : "bg-[var(--fg-faint)]";
+              const line = [
+                m.role,
+                m.status === "invited" ? `Invite until ${date(m.invite_expires_at) ?? "-"}` : STATUS[m.status].label,
+                m.sees_all_clients ? null : `${m.client_ids.length} ${m.client_ids.length === 1 ? "client" : "clients"}`,
+              ].filter(Boolean).join(" · ");
+              const act = (fn: () => void) => () => { setMenuFor(null); fn(); };
+              const item = "flex min-h-11 w-full items-center px-3 text-left text-sm hover:bg-[color-mix(in_oklab,var(--fg)_4%,transparent)]";
+              return (
+                <li key={m.id} className="relative flex items-center border-b border-[var(--hairline)] last:border-b-0">
+                  <button
+                    type="button"
+                    onClick={() => setPersonId(m.id)}
+                    className="flex min-h-[4.5rem] min-w-0 flex-1 items-center gap-3.5 py-3 pl-4 pr-1 text-left"
+                  >
+                    <span className={`grid size-10 shrink-0 place-items-center font-display text-base font-bold ${m.status === "invited" ? "bg-[var(--signal-wash,#fdf0e4)] text-[var(--signal-ink)]" : "bg-[var(--wash,#edf4fa)] text-[var(--link)]"}`}>
+                      {(m.name.trim()[0] ?? "?").toUpperCase()}
                     </span>
-                    <span className="block truncate text-xs text-[var(--fg-dim)]">{m.email}</span>
-                    {personTags(m)}
-                  </span>
-                  <span aria-hidden className="text-xl text-[var(--fg-faint)]">›</span>
-                </button>
-              </li>
-            ))}
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-semibold">
+                        {m.name} {m.is_you && <span className="font-normal text-[var(--fg-faint)]">you</span>}
+                      </span>
+                      <span className="block truncate text-xs text-[var(--fg-dim)]">{m.email}</span>
+                      <span className="mt-0.5 flex items-center gap-1.5 text-xs text-[var(--fg-dim)]">
+                        <span aria-hidden className={`size-1.5 shrink-0 rounded-full ${dot}`} />
+                        <span className="truncate">{line}</span>
+                      </span>
+                    </span>
+                  </button>
+                  {!lockedOwner && (
+                    <button
+                      type="button"
+                      aria-label={`Actions for ${m.name}`}
+                      aria-haspopup="menu"
+                      aria-expanded={menuFor === m.id}
+                      onClick={() => setMenuFor(menuFor === m.id ? null : m.id)}
+                      className="grid size-12 shrink-0 place-items-center text-xl leading-none text-[var(--fg-dim)] hover:text-[var(--fg)]"
+                    >
+                      <span aria-hidden>⋯</span>
+                    </button>
+                  )}
+                  {menuFor === m.id && (
+                    <>
+                      <button type="button" aria-label="Close menu" onClick={() => setMenuFor(null)} className="fixed inset-0 z-20 cursor-default" />
+                      <div role="menu" className="absolute right-2 top-12 z-30 w-60 border border-[var(--hairline)] bg-[var(--panel)] py-1 shadow-md">
+                        <button role="menuitem" type="button" className={item} onClick={act(() => setPersonId(m.id))}>
+                          {m.status === "invited" ? "Open" : "Change role or clients"}
+                        </button>
+                        {m.status === "invited" && (
+                          <>
+                            <button role="menuitem" type="button" className={item} onClick={act(() => resend(m))}>New link</button>
+                            <button role="menuitem" type="button" className={`${item} text-[var(--signal-ink)]`} onClick={act(() => remove(m))}>Cancel invite</button>
+                          </>
+                        )}
+                        {m.status === "active" && (
+                          <button role="menuitem" type="button" className={item} onClick={act(() => openDevices(m))}>Devices</button>
+                        )}
+                        {canSwitch && (
+                          <button role="menuitem" type="button" className={item} onClick={act(() => toggleActive(m))}>
+                            {m.status === "disabled" ? "Switch back on" : "Switch off"}
+                          </button>
+                        )}
+                        {canDelete && (
+                          <button role="menuitem" type="button" className={`${item} border-t border-[var(--hairline)] font-semibold text-[var(--signal-ink)]`} onClick={act(() => { setTyped(""); setDelError(null); setDeleting(m); })}>
+                            Delete for good
+                          </button>
+                        )}
+                      </div>
+                    </>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         </section>
       )}
