@@ -72,6 +72,16 @@ class EngagementController extends Controller
             return $engagement;
         });
 
+        // A member picked item by item who made this client joins the work's team.
+        $me = $request->user();
+        if (\App\Support\ClientScope::mode($me, $client->id, 'work') === 'selected' && (int) $client->created_by === (int) $me->id) {
+            DB::table('client_item_access')->updateOrInsert(
+                ['user_id' => $me->id, 'kind' => 'engagement', 'item_id' => $engagement->id],
+                ['client_id' => $client->id, 'level' => 'manage', 'created_at' => now(), 'updated_at' => now()],
+            );
+            \App\Support\ClientScope::forget();
+        }
+
         return response()->json(
             ['data' => new EngagementResource($this->loaded($engagement))],
             201,

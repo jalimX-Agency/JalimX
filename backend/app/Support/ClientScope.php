@@ -172,10 +172,15 @@ final class ClientScope
         // Items picked one by one on clients set to "selected".
         $granted = $area && $items ? ItemAccess::ids($user, $area, (int) ceil($rank)) : [];
 
-        return $query->where(function (Builder $q) use ($ids, $column, $withUnlinked, $granted) {
+        $followed = $area && $items ? ItemAccess::followedWorkIds($user, $area, (int) ceil($rank)) : [];
+
+        return $query->where(function (Builder $q) use ($ids, $column, $withUnlinked, $granted, $followed) {
             $q->whereIn($column, $ids === [] ? [0] : $ids);
             if ($granted !== []) {
                 $q->orWhereIn('id', $granted);
+            }
+            if ($followed !== []) {
+                $q->orWhereIn('engagement_id', $followed);
             }
             if ($withUnlinked) {
                 $q->orWhereNull($column);

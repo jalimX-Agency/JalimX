@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\V1\Admin\AiCredentialController;
 use App\Http\Controllers\Api\V1\Admin\AttachmentController;
 use App\Http\Controllers\Api\V1\Admin\BillingProfileController;
 use App\Http\Controllers\Api\V1\Admin\ClientController as AdminClientController;
+use App\Http\Controllers\Api\V1\Admin\WorkTeamController;
 use App\Http\Controllers\Api\V1\Admin\CredentialController;
 use App\Http\Controllers\Api\V1\Admin\CredentialSheetController;
 use App\Http\Controllers\Api\V1\Admin\DocumentController;
@@ -122,6 +123,10 @@ Route::prefix('v1')->group(function () {
                 Route::patch('/team/{user}', [TeamController::class, 'update']);
                 Route::delete('/team/{user}', [TeamController::class, 'destroy']);
                 Route::get('/team/{user}/clients/{client}/items', [TeamController::class, 'items']);
+                Route::get('/engagements/{engagement}/team', [WorkTeamController::class, 'index']);
+                Route::post('/engagements/{engagement}/team', [WorkTeamController::class, 'add']);
+                Route::patch('/engagements/{engagement}/team/{user}', [WorkTeamController::class, 'setLevel']);
+                Route::delete('/engagements/{engagement}/team/{user}', [WorkTeamController::class, 'remove']);
                 Route::get('/team/{user}/sessions', [\App\Http\Controllers\SessionController::class, 'ofMember']);
                 Route::post('/team/{user}/sign-out', [\App\Http\Controllers\SessionController::class, 'endAllOfMember'])->middleware('throttle:20,1');
                 Route::post('/roles', [RoleController::class, 'store']);

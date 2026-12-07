@@ -63,6 +63,7 @@ class ClientController extends Controller
     public function store(Request $request): JsonResponse
     {
         $client = Client::create($request->validate($this->rules()));
+        $client->forceFill(['created_by' => $request->user()->id])->save();
 
         $this->assignToCreator($request, $client);
 

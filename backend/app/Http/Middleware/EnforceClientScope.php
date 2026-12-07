@@ -46,7 +46,7 @@ class EnforceClientScope
                 // what this person may do on this client, area by area.
                 if ($clientId !== null) {
                     foreach ($needs as [$area, $rank]) {
-                        abort_unless(self::reaches($user, $value, $clientId, $area, $rank), 403, 'You do not have access to this on this client.');
+                        abort_unless(self::reaches($user, $value, $clientId, $area, $rank, $request->isMethod('POST') && str_ends_with($route->uri(), '/engagements')), 403, 'You do not have access to this on this client.');
                     }
                 }
             }
@@ -60,8 +60,13 @@ class EnforceClientScope
      * by item, the item in the request must be one they were given; the client
      * itself still opens, so the items they have can be reached.
      */
-    private static function reaches(mixed $user, mixed $value, int $clientId, string $area, int $rank): bool
+    private static function reaches(mixed $user, mixed $value, int $clientId, string $area, int $rank, bool $creatingWork = false): bool
     {
+        // Picked item by item, a member may still make works on a client they made.
+        if ($creatingWork && $area === 'work' && $value instanceof Client && (int) $value->created_by === (int) $user->id
+            && ClientScope::mode($user, $clientId, 'work') === 'selected') {
+            return true;
+        }
         // A file also needs its work, when works are picked one by one.
         if ($value instanceof Attachment && ClientScope::mode($user, $clientId, 'work') === 'selected'
             && ItemAccess::rank($user, 'engagement', $clientId, (int) $value->engagement_id) < 1) {
@@ -77,7 +82,10 @@ class EnforceClientScope
                 default => null,
             };
             if ($own !== null) {
-                return ItemAccess::rank($user, $kind, $clientId, $own) >= $rank;
+                // A task or a file also follows the team of its work.
+                $work = $value instanceof Task || $value instanceof Attachment ? (int) $value->engagement_id : 0;
+
+                return max(ItemAccess::rank($user, $kind, $clientId, $own), ItemAccess::viaWork($user, $clientId, $area, $work)) >= $rank;
             }
             if ($value instanceof Client && $area === 'work' && $rank === 1) {
                 return true;
