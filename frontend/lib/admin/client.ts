@@ -131,6 +131,8 @@ export type WorkShares = {
   expenses: number;
   base: number;
   fully_paid: boolean;
+  invoices: number;
+  invoiced: number;
   total_percent: number;
 };
 export type WorkTeam = { team: WorkPerson[]; candidates: Omit<WorkPerson, "source" | "level">[]; shares?: WorkShares | null };

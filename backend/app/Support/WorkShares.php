@@ -23,7 +23,7 @@ final class WorkShares
         return $e->billing === 'one_off' && $e->budget !== null;
     }
 
-    /** @return array{price:int,expenses:int,base:int,basis:string,fully_paid:bool,supported:bool,invoiced:int,paid:int} centimes */
+    /** @return array{price:int,expenses:int,base:int,basis:string,fully_paid:bool,supported:bool,invoices:int,invoiced:int,paid:int} centimes */
     public static function summary(Engagement $e): array
     {
         $price = (int) round((float) $e->budget * 100);
@@ -40,7 +40,7 @@ final class WorkShares
 
         return [
             'price' => $price, 'expenses' => $expenses, 'base' => $base, 'basis' => $basis,
-            'fully_paid' => $fully, 'supported' => self::supported($e), 'invoiced' => (int) $invoiced, 'paid' => (int) $paid,
+            'invoices' => $invoices->count(), 'fully_paid' => $fully, 'supported' => self::supported($e), 'invoiced' => (int) $invoiced, 'paid' => (int) $paid,
         ];
     }
 

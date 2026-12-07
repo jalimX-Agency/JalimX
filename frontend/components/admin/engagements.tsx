@@ -675,9 +675,11 @@ function WorkModal({
                   >
                     + Add a task
                   </button>
-                  <button type="button" disabled={busy} className={ACT} onClick={newInvoice}>
-                    New invoice for this work
-                  </button>
+                  {adminUser?.permissions?.includes("money.manage") && (
+                    <button type="button" disabled={busy} className={ACT} onClick={newInvoice}>
+                      New invoice for this work
+                    </button>
+                  )}
                 </div>
               </div>
               <div ref={tasksRef} className="mt-4">

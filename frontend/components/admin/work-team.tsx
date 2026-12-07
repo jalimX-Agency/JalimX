@@ -298,7 +298,13 @@ export function WorkTeamPanel({
                   </div>
                   <p className="mt-2 text-xs text-[var(--fg-faint)]">
                     Price {team.shares.price.toLocaleString("en-GB")} · costs {team.shares.expenses.toLocaleString("en-GB")} · worked out on {team.shares.base.toLocaleString("en-GB")} MAD.{" "}
-                    {team.shares.fully_paid ? "The client has paid in full: shares are owed." : "Not owed yet: the client has not paid in full."}
+                    {team.shares.fully_paid
+                      ? "The client has paid in full: shares are owed."
+                      : team.shares.invoices === 0
+                        ? "No invoice is linked to this work yet, so nothing can be owed. Pick this work when you write the invoice."
+                        : team.shares.invoiced < team.shares.price
+                          ? `Invoiced so far ${team.shares.invoiced.toLocaleString("en-GB")} of ${team.shares.price.toLocaleString("en-GB")}: not owed until the whole price is invoiced and paid.`
+                          : "Not owed yet: the client has not paid in full."}
                   </p>
                 </div>
               )}

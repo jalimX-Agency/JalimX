@@ -69,6 +69,8 @@ class WorkTeamController extends Controller
             'expenses' => $sum['expenses'] / 100,
             'base' => $sum['base'] / 100,
             'fully_paid' => $sum['fully_paid'],
+            'invoices' => $sum['invoices'],
+            'invoiced' => $sum['invoiced'] / 100,
             'total_percent' => (float) collect($team)->sum(fn ($p) => $p['share'] ?? 0),
         ] : null;
 
