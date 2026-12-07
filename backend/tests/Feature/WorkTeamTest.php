@@ -68,6 +68,37 @@ class WorkTeamTest extends TestCase
         $this->assertSame([], $works ?? []);
     }
 
+    public function test_a_person_gets_their_own_level_for_tasks_and_files(): void
+    {
+        $client = Client::create(['name' => 'Demo A', 'country' => 'Morocco', 'currency' => 'MAD']);
+        $a = Engagement::create(['client_id' => $client->id, 'title' => 'Picked work', 'status' => 'active']);
+        Task::create(['engagement_id' => $a->id, 'client_id' => $client->id, 'title' => 'On picked', 'status' => 'todo']);
+        $member = $this->member();
+        $url = "/api/v1/admin/engagements/{$a->id}/team";
+
+        Sanctum::actingAs(User::factory()->owner()->create());
+        $this->postJson($url, ['user_ids' => [$member->id], 'level' => 'see'])->assertOk()
+            ->assertJsonFragment(['id' => $member->id, 'tasks' => 'see', 'files' => 'see']);
+        // Beyond the role: this role can edit tasks but not files.
+        $this->patchJson("{$url}/{$member->id}", ['files' => 'manage'])->assertStatus(422);
+        $this->patchJson("{$url}/{$member->id}", ['tasks' => 'manage', 'files' => 'none'])->assertOk()
+            ->assertJsonFragment(['id' => $member->id, 'level' => 'see', 'tasks' => 'manage', 'files' => 'none']);
+        $this->assertDatabaseHas('client_item_access', ['user_id' => $member->id, 'item_id' => $a->id, 'tasks_level' => 'manage', 'files_level' => 'none']);
+
+        Sanctum::actingAs($member->fresh());
+        $titles = collect($this->getJson('/api/v1/admin/tasks')->assertOk()->json('data'))->pluck('title')->all();
+        $this->assertContains('On picked', $titles);
+
+        // Tasks off: the work stays, its tasks disappear.
+        Sanctum::actingAs(User::factory()->owner()->create());
+        $this->patchJson("{$url}/{$member->id}", ['tasks' => 'none'])->assertOk();
+        Sanctum::actingAs($member->fresh());
+        $titles = collect($this->getJson('/api/v1/admin/tasks')->assertOk()->json('data'))->pluck('title')->all();
+        $this->assertNotContains('On picked', $titles);
+        $works = collect($this->getJson("/api/v1/admin/clients/{$client->id}")->assertOk()->json('data.engagements'))->pluck('title')->all();
+        $this->assertSame(['Picked work'], $works);
+    }
+
     public function test_someone_with_the_whole_client_is_listed_as_via_client(): void
     {
         $client = Client::create(['name' => 'Demo A', 'country' => 'Morocco', 'currency' => 'MAD']);

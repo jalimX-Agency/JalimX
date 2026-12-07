@@ -116,6 +116,10 @@ export type WorkPerson = {
   /** owner and client: not changed here. work: picked for this work. */
   source: "owner" | "client" | "work";
   level?: "see" | "manage" | null;
+  /** Their own level for this work's tasks and files, and the most their role allows. */
+  tasks?: "none" | "see" | "manage";
+  files?: "none" | "see" | "manage";
+  max?: { work: "see" | "manage"; tasks: "none" | "see" | "manage"; files: "none" | "see" | "manage" };
 };
 export type WorkTeam = { team: WorkPerson[]; candidates: Omit<WorkPerson, "source" | "level">[] };
 
@@ -1322,10 +1326,10 @@ export const admin = {
       method: "POST",
       body: JSON.stringify({ user_ids: userIds, level }),
     }).then((r) => r.data),
-  setWorkLevel: (workId: number, userId: number, level: "see" | "manage") =>
+  setWorkLevel: (workId: number, userId: number, levels: { level?: "see" | "manage"; tasks?: "none" | "see" | "manage"; files?: "none" | "see" | "manage" }) =>
     request<{ data: WorkTeam }>(`/api/v1/admin/engagements/${workId}/team/${userId}`, {
       method: "PATCH",
-      body: JSON.stringify({ level }),
+      body: JSON.stringify(levels),
     }).then((r) => r.data),
   removeFromWork: (workId: number, userId: number) =>
     request<{ data: WorkTeam }>(`/api/v1/admin/engagements/${workId}/team/${userId}`, { method: "DELETE" }).then((r) => r.data),
