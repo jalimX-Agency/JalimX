@@ -32,7 +32,15 @@ final class ItemAccess
         if (! isset(self::$cache[$user->id])) {
             $out = [];
             foreach (DB::table('client_item_access')->where('user_id', $user->id)->get() as $row) {
-                $out[$row->kind][(int) $row->client_id][(int) $row->item_id] = ClientScope::RANK[$row->level] ?? 0;
+                $rank = ClientScope::RANK[$row->level] ?? 0;
+                $out[$row->kind][(int) $row->client_id][(int) $row->item_id] = $rank;
+                if ($row->kind === 'engagement') {
+                    // Tasks and files of a work: their own level, else the work's.
+                    foreach (['tasks', 'files'] as $area) {
+                        $own = $row->{$area.'_level'} ?? null;
+                        $out['engagement:'.$area][(int) $row->client_id][(int) $row->item_id] = $own === null ? $rank : (ClientScope::RANK[$own] ?? 0);
+                    }
+                }
             }
             self::$cache[$user->id] = $out;
         }
@@ -91,7 +99,7 @@ final class ItemAccess
             return [];
         }
 
-        return self::load($user)['engagement'][$clientId] ?? [];
+        return array_filter(self::load($user)['engagement:'.$area][$clientId] ?? [], fn ($rank) => $rank >= 1);
     }
 
     /** The rank a task or file gets from its work's team, 0 when none. */
