@@ -107,6 +107,18 @@ export type AccessArea = "work" | "files" | "tasks" | "logins" | "money" | "what
 export type AccessLevel = "none" | "selected" | "see" | "reveal" | "manage";
 
 /** What can be picked one by one on a client, and what one person already has. */
+export type WorkPerson = {
+  id: number;
+  name: string;
+  email: string;
+  role: string | null;
+  is_you: boolean;
+  /** owner and client: not changed here. work: picked for this work. */
+  source: "owner" | "client" | "work";
+  level?: "see" | "manage" | null;
+};
+export type WorkTeam = { team: WorkPerson[]; candidates: Omit<WorkPerson, "source" | "level">[] };
+
 export type ItemCatalog = {
   work: { id: number; name: string }[];
   files: { id: number; name: string; group?: string }[];
@@ -1302,6 +1314,21 @@ export const admin = {
 
   memberItems: (id: number, clientId: number) =>
     request<{ data: ItemCatalog }>(`/api/v1/admin/team/${id}/clients/${clientId}/items`).then((r) => r.data),
+
+  workTeam: (workId: number) =>
+    request<{ data: WorkTeam }>(`/api/v1/admin/engagements/${workId}/team`).then((r) => r.data),
+  addToWork: (workId: number, userIds: number[], level: "see" | "manage" = "see") =>
+    request<{ data: WorkTeam }>(`/api/v1/admin/engagements/${workId}/team`, {
+      method: "POST",
+      body: JSON.stringify({ user_ids: userIds, level }),
+    }).then((r) => r.data),
+  setWorkLevel: (workId: number, userId: number, level: "see" | "manage") =>
+    request<{ data: WorkTeam }>(`/api/v1/admin/engagements/${workId}/team/${userId}`, {
+      method: "PATCH",
+      body: JSON.stringify({ level }),
+    }).then((r) => r.data),
+  removeFromWork: (workId: number, userId: number) =>
+    request<{ data: WorkTeam }>(`/api/v1/admin/engagements/${workId}/team/${userId}`, { method: "DELETE" }).then((r) => r.data),
 
   removeMember: (id: number) => request(`/api/v1/admin/team/${id}`, { method: "DELETE" }),
   /** Permanent. The address must match theirs. */

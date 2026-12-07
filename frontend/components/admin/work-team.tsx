@@ -1,0 +1,213 @@
+"use client";
+
+import { useState } from "react";
+
+import { Modal } from "@/components/admin/modal";
+import { RowMenu } from "@/components/admin/row-menu";
+import { useToast } from "@/components/admin/toast";
+import { admin, type WorkPerson, type WorkTeam } from "@/lib/admin/client";
+
+const initial = (name: string) => (name.trim()[0] ?? "?").toUpperCase();
+
+/** A few initials in a row, for the work's header: who is on it, at a glance. */
+export function AvatarStack({ team, onOpen }: { team: WorkTeam | null; onOpen: () => void }) {
+  if (!team) return null;
+  const shown = team.team.slice(0, 4);
+  const more = team.team.length - shown.length;
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-label={`Team: ${team.team.length} people. Open the team.`}
+      className="flex min-h-11 items-center gap-2 rounded-[6px] px-1.5 hover:bg-[color-mix(in_oklab,var(--fg)_5%,transparent)] lg:min-h-9"
+    >
+      <span className="flex -space-x-1.5">
+        {shown.map((p) => (
+          <span
+            key={p.id}
+            title={p.name}
+            className="grid size-7 place-items-center rounded-[4px] border border-[var(--hairline)] bg-[var(--panel)] font-mono text-[0.6875rem] text-[var(--link)]"
+          >
+            {initial(p.name)}
+          </span>
+        ))}
+      </span>
+      {more > 0 && <span className="font-mono text-[0.6875rem] text-[var(--fg-faint)]">+{more}</span>}
+    </button>
+  );
+}
+
+const LEVEL_LABEL = { see: "Can view", manage: "Can edit" } as const;
+
+function status(p: WorkPerson) {
+  if (p.source === "owner") return "Sees everything";
+  if (p.source === "client") return "Has the whole client";
+  return LEVEL_LABEL[p.level ?? "see"];
+}
+
+/** The team of one work, edited from the work itself. */
+export function WorkTeamPanel({
+  workId,
+  team,
+  error,
+  onChange,
+}: {
+  workId: number;
+  team: WorkTeam | null;
+  error: string | null;
+  onChange: (next: WorkTeam) => void;
+}) {
+  const toast = useToast();
+  const [adding, setAdding] = useState(false);
+  const [picked, setPicked] = useState<number[]>([]);
+  const [level, setLevel] = useState<"see" | "manage">("see");
+  const [busy, setBusy] = useState(false);
+
+  async function run(job: () => Promise<WorkTeam>, done: string) {
+    setBusy(true);
+    try {
+      onChange(await job());
+      toast.success(done);
+      return true;
+    } catch (e) {
+      toast.error(e, "That did not work.");
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (error) return <p className="px-5 py-5 text-sm text-[var(--signal-ink)] sm:px-6">{error}</p>;
+  if (!team) return <p className="px-5 py-5 text-sm text-[var(--fg-faint)] sm:px-6">Loading the team…</p>;
+
+  const onlyOwner = team.team.every((p) => p.source === "owner");
+
+  return (
+    <div className="flex-1 overflow-y-auto px-5 py-5 sm:px-6">
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        <p className="max-w-[48ch] text-sm text-[var(--fg-dim)]">
+          People who see this work, its tasks and its files. The owner always sees everything.
+        </p>
+        <button
+          type="button"
+          className="cta"
+          disabled={team.candidates.length === 0}
+          onClick={() => {
+            setPicked([]);
+            setLevel("see");
+            setAdding(true);
+          }}
+        >
+          + Add person
+        </button>
+      </div>
+
+      <ul className="mt-5 border border-[var(--hairline)] bg-[var(--panel)]">
+        {team.team.map((p) => (
+          <li key={p.id} className="flex min-h-16 items-center gap-3 border-b border-[var(--hairline)] px-3 py-2 last:border-b-0">
+            <span
+              className={`grid size-10 shrink-0 place-items-center rounded-[4px] font-mono text-sm ${
+                p.source === "owner" ? "bg-[var(--color-signal-wash)] text-[var(--signal-ink)]" : "bg-[var(--color-ink-wash)] text-[var(--link)]"
+              }`}
+            >
+              {initial(p.name)}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-medium">
+                {p.name}
+                {p.is_you && <span className="ml-1.5 font-normal text-[var(--fg-faint)]">you</span>}
+              </span>
+              <span className="block truncate text-xs text-[var(--fg-dim)]">
+                {p.role && p.source !== "owner" ? `${p.role} · ` : ""}
+                {status(p)}
+              </span>
+            </span>
+            {p.source === "work" && (
+              <RowMenu
+                label={`Actions for ${p.name}`}
+                items={[
+                  p.level === "manage"
+                    ? { label: "Make viewer", icon: <span aria-hidden>👁</span>, run: () => run(() => admin.setWorkLevel(workId, p.id, "see"), `${p.name} can view.`) }
+                    : { label: "Make editor", icon: <span aria-hidden>✎</span>, run: () => run(() => admin.setWorkLevel(workId, p.id, "manage"), `${p.name} can edit.`) },
+                  { label: "Remove from this work", icon: <span aria-hidden>×</span>, hot: true, run: () => run(() => admin.removeFromWork(workId, p.id), `${p.name} removed.`) },
+                ]}
+              />
+            )}
+          </li>
+        ))}
+      </ul>
+
+      {onlyOwner && (
+        <p className="mt-3 text-sm text-[var(--fg-dim)]">
+          Nobody else is on this work yet. Add a person to share it.
+        </p>
+      )}
+      <p className="mt-3 max-w-[56ch] text-xs text-[var(--fg-faint)]">
+        Passwords (Logins) stay separate: pick them per person in Settings, Team. Someone who has the whole client is changed there too.
+      </p>
+
+      <Modal open={adding} onClose={() => setAdding(false)} label="Add people to this work">
+        <div className="flex items-center justify-between border-b border-[var(--hairline)] px-5 py-4">
+          <h3 className="font-display text-lg font-semibold">Add people to this work</h3>
+          <button type="button" onClick={() => setAdding(false)} aria-label="Close" className="grid size-11 place-items-center text-xl text-[var(--fg-dim)]">
+            ×
+          </button>
+        </div>
+        <ul className="max-h-[50dvh] overflow-y-auto">
+          {team.candidates.map((c) => {
+            const on = picked.includes(c.id);
+            return (
+              <li key={c.id}>
+                <label className="flex min-h-14 cursor-pointer items-center gap-3 border-b border-[var(--hairline)] px-5 py-2">
+                  <input
+                    type="checkbox"
+                    checked={on}
+                    onChange={() => setPicked((p) => (on ? p.filter((id) => id !== c.id) : [...p, c.id]))}
+                    className="size-5 accent-[var(--link)]"
+                  />
+                  <span className="grid size-9 shrink-0 place-items-center rounded-[4px] bg-[var(--color-ink-wash)] font-mono text-sm text-[var(--link)]">{initial(c.name)}</span>
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm font-medium">{c.name}</span>
+                    <span className="block truncate text-xs text-[var(--fg-dim)]">{c.role ?? c.email}</span>
+                  </span>
+                </label>
+              </li>
+            );
+          })}
+        </ul>
+        <div className="flex items-center gap-2 px-5 pt-4" role="radiogroup" aria-label="What they can do">
+          {(["see", "manage"] as const).map((l) => (
+            <button
+              key={l}
+              type="button"
+              role="radio"
+              aria-checked={level === l}
+              onClick={() => setLevel(l)}
+              className={`min-h-11 flex-1 rounded-[6px] border px-3 text-sm ${
+                level === l ? "border-[var(--link)] bg-[color-mix(in_oklab,var(--link)_8%,transparent)] font-medium" : "border-[var(--hairline)] text-[var(--fg-dim)]"
+              }`}
+            >
+              {LEVEL_LABEL[l]}
+            </button>
+          ))}
+        </div>
+        <p className="px-5 pt-2 text-xs text-[var(--fg-faint)]">You can change this later, person by person.</p>
+        <div className="flex justify-end gap-2 px-5 py-4">
+          <button type="button" className="min-h-11 rounded-[6px] border border-[var(--hairline)] px-4 text-sm" onClick={() => setAdding(false)}>
+            Cancel
+          </button>
+          <button
+            type="button"
+            className="cta"
+            disabled={busy || picked.length === 0}
+            onClick={async () => {
+              if (await run(() => admin.addToWork(workId, picked, level), picked.length === 1 ? "Person added." : "People added.")) setAdding(false);
+            }}
+          >
+            {picked.length ? `Add ${picked.length} ${picked.length === 1 ? "person" : "people"}` : "Add"}
+          </button>
+        </div>
+      </Modal>
+    </div>
+  );
+}

@@ -10,6 +10,8 @@ import { createDocumentGuarded } from "@/components/admin/guarded-create";
 import { Field } from "@/components/admin/fields";
 import { Tasks, sortTasks } from "@/components/admin/tasks";
 import { useToast } from "@/components/admin/toast";
+import { AvatarStack, WorkTeamPanel } from "@/components/admin/work-team";
+import { useAdminUser } from "@/app/admin/(panel)/layout";
 import {
   admin,
   ApiError,
@@ -22,6 +24,7 @@ import {
   type Engagement,
   type EngagementInput,
   type EngagementStatus,
+  type WorkTeam,
   type WorkType,
 } from "@/lib/admin/client";
 
@@ -339,7 +342,7 @@ export function Engagements({ client, signalNew }: { client: Client; signalNew?:
  * drawer, the close stays in the top bar, and the panel shows one
  * section at a time, same as desktop.
  */
-type WorkSection = "tasks" | "details" | "files";
+type WorkSection = "tasks" | "details" | "files" | "team";
 
 /* Line icons for the section navigation: always next to the label, never
    alone - an icon reinforces the word, it does not replace it. */
@@ -366,6 +369,14 @@ const DetailsIcon = () => (
     <circle cx="6" cy="6" r="1.1" fill="currentColor" stroke="none" />
   </svg>
 );
+const TeamIcon = () => (
+  <svg {...iconProps}>
+    <circle cx="6" cy="5.5" r="2.2" />
+    <path d="M1.8 13c0-2.3 1.9-3.8 4.2-3.8s4.2 1.5 4.2 3.8" />
+    <circle cx="11.5" cy="6.2" r="1.7" />
+    <path d="M11.5 9.6c1.7 0 2.9 1.1 2.9 2.9" />
+  </svg>
+);
 const FilesIcon = () => (
   <svg {...iconProps}>
     <path d="M2 4.5a1 1 0 0 1 1-1h3.2l1.6 1.8H13a1 1 0 0 1 1 1V11a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V4.5z" />
@@ -390,6 +401,22 @@ function WorkModal({
   const [busy, setBusy] = useState(false);
   const [section, setSection] = useState<WorkSection>("tasks");
   const [navOpen, setNavOpen] = useState(false);
+  // The team is only for people who manage the team; others never see the section.
+  const adminUser = useAdminUser();
+  const canTeam = !!adminUser?.permissions?.includes("team.manage");
+  const [team, setTeam] = useState<WorkTeam | null>(null);
+  const [teamError, setTeamError] = useState<string | null>(null);
+  useEffect(() => {
+    if (!canTeam || !engagement.id) return;
+    let live = true;
+    admin
+      .workTeam(engagement.id)
+      .then((t) => live && setTeam(t))
+      .catch(() => live && setTeamError("Could not load the team."));
+    return () => {
+      live = false;
+    };
+  }, [canTeam, engagement.id]);
   const tasksRef = useRef<HTMLDivElement>(null);
   const ask = useConfirm();
   const toast = useToast();
@@ -510,6 +537,7 @@ function WorkModal({
           <FilesIcon />,
           engagement.attachments.length ? String(engagement.attachments.length) : undefined,
         )}
+        {canTeam && navItem("team", "Team", <TeamIcon />, team ? String(team.team.length) : undefined)}
       </nav>
 
       <div className="mt-4 space-y-2">
@@ -567,7 +595,15 @@ function WorkModal({
             </span>
           </h3>
         </div>
-        <div className="ml-auto flex shrink-0 gap-7">
+        <div className="ml-auto flex shrink-0 items-center gap-7">
+          {canTeam && (
+            <span>
+              <span className="block font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">Team</span>
+              <span className="-ml-1.5 mt-0.5 block">
+                <AvatarStack team={team} onOpen={() => setSection("team")} />
+              </span>
+            </span>
+          )}
           <span>
             <span className="block font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
               Charging
@@ -589,9 +625,10 @@ function WorkModal({
           type="button"
           onClick={() => setNavOpen(true)}
           aria-expanded={navOpen}
-          className="rounded-md border border-[var(--hairline)] px-2.5 py-1.5 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--fg-dim)]"
+          aria-label="Sections"
+          className="grid size-11 shrink-0 place-items-center rounded-md border border-[var(--hairline)] text-lg leading-none text-[var(--fg-dim)]"
         >
-          ☰ Sections
+          ☰
         </button>
         <span className="min-w-0 flex-1 truncate text-sm font-medium">{engagement.title}</span>
         <span
@@ -603,7 +640,7 @@ function WorkModal({
           type="button"
           onClick={onClose}
           aria-label="Close"
-          className="shrink-0 rounded-md border border-[var(--hairline)] px-2.5 py-1.5 text-sm leading-none text-[var(--fg-dim)] hover:text-[var(--fg)]"
+          className="grid size-11 shrink-0 place-items-center rounded-md border border-[var(--hairline)] text-sm leading-none text-[var(--fg-dim)] hover:text-[var(--fg)]"
         >
           ✕
         </button>
@@ -660,6 +697,10 @@ function WorkModal({
                 onChanged(await admin.updateEngagement(engagement.id, input));
               }}
             />
+          )}
+
+          {section === "team" && canTeam && (
+            <WorkTeamPanel workId={engagement.id} team={team} error={teamError} onChange={setTeam} />
           )}
 
           {section === "files" && (

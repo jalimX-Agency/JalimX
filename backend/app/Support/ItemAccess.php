@@ -78,6 +78,47 @@ final class ItemAccess
     }
 
     /**
+     * The works this person was given, one by one, whose tasks or files they
+     * follow: only where both the works and the area are picked item by item.
+     *
+     * @return array<int, int> work id => rank
+     */
+    public static function workRanks(?User $user, int $clientId, string $area): array
+    {
+        if (! $user || ! in_array($area, ['tasks', 'files'], true)
+            || ClientScope::mode($user, $clientId, 'work') !== 'selected'
+            || ClientScope::mode($user, $clientId, $area) !== 'selected') {
+            return [];
+        }
+
+        return self::load($user)['engagement'][$clientId] ?? [];
+    }
+
+    /** The rank a task or file gets from its work's team, 0 when none. */
+    public static function viaWork(?User $user, int $clientId, string $area, ?int $workId): int
+    {
+        return $workId ? (self::workRanks($user, $clientId, $area)[$workId] ?? 0) : 0;
+    }
+
+    /** Work ids to follow for tasks or files, across every client, at least this rank. @return list<int> */
+    public static function followedWorkIds(?User $user, string $area, int $minRank = 1): array
+    {
+        if (! $user || ClientScope::ids($user) === null) {
+            return [];
+        }
+        $out = [];
+        foreach (self::load($user)['engagement'] ?? [] as $clientId => $items) {
+            foreach (self::workRanks($user, (int) $clientId, $area) as $id => $rank) {
+                if ($rank >= $minRank) {
+                    $out[] = $id;
+                }
+            }
+        }
+
+        return $out;
+    }
+
+    /**
      * Narrows a query of one client's items to what this person may reach in
      * the area: everything, only the granted ones, or nothing.
      */
@@ -93,6 +134,11 @@ final class ItemAccess
         }
         if (ClientScope::mode($user, $clientId, $area) === 'selected') {
             $ids = array_keys(self::load($user)[self::KINDS[$area]][$clientId] ?? []);
+
+            $via = array_keys(self::workRanks($user, $clientId, $area));
+            if ($via !== []) {
+                return $query->where(fn ($q) => $q->whereIn($column, $ids === [] ? [0] : $ids)->orWhereIn('engagement_id', $via));
+            }
 
             return $query->whereIn($column, $ids === [] ? [0] : $ids);
         }

@@ -77,7 +77,10 @@ class EnforceClientScope
                 default => null,
             };
             if ($own !== null) {
-                return ItemAccess::rank($user, $kind, $clientId, $own) >= $rank;
+                // A task or a file also follows the team of its work.
+                $work = $value instanceof Task || $value instanceof Attachment ? (int) $value->engagement_id : 0;
+
+                return max(ItemAccess::rank($user, $kind, $clientId, $own), ItemAccess::viaWork($user, $clientId, $area, $work)) >= $rank;
             }
             if ($value instanceof Client && $area === 'work' && $rank === 1) {
                 return true;
