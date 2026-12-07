@@ -79,4 +79,62 @@ class WorkTeamTest extends TestCase
         $this->getJson("/api/v1/admin/engagements/{$a->id}/team")->assertOk()
             ->assertJsonFragment(['id' => $member->id, 'source' => 'client']);
     }
+
+    private function narrowedMember(Client $client): User
+    {
+        $role = Role::create(['name' => 'Maker', 'guard_name' => 'web']);
+        $role->forceFill(['client_scope' => 'assigned'])->save();
+        $role->syncPermissions(['clients.view', 'clients.manage']);
+        $user = User::factory()->create();
+        $user->assignRole($role);
+        $user->clients()->sync([$client->id => ['access' => json_encode(['work' => 'selected', 'files' => 'selected', 'tasks' => 'selected'])]]);
+
+        return $user;
+    }
+
+    private function work(): array
+    {
+        return ['title' => 'New work', 'status' => 'active', 'billing' => 'one_off', 'work_type_ids' => []];
+    }
+
+    public function test_a_member_picked_one_by_one_can_make_works_only_on_a_client_they_made(): void
+    {
+        $mine = Client::create(['name' => 'Mine', 'country' => 'Morocco', 'currency' => 'MAD']);
+        $other = Client::create(['name' => 'Other', 'country' => 'Morocco', 'currency' => 'MAD']);
+        $member = $this->narrowedMember($mine);
+        $member->clients()->syncWithoutDetaching([$other->id => ['access' => json_encode(['work' => 'selected'])]]);
+        $mine->forceFill(['created_by' => $member->id])->save();
+
+        Sanctum::actingAs($member);
+        $this->postJson("/api/v1/admin/clients/{$other->id}/engagements", $this->work())->assertForbidden();
+        $this->postJson("/api/v1/admin/clients/{$mine->id}/engagements", $this->work())->assertCreated();
+        // Editing the client itself stays closed.
+        $this->putJson("/api/v1/admin/clients/{$mine->id}", ['name' => 'X', 'country' => 'Morocco', 'currency' => 'MAD'])->assertForbidden();
+    }
+
+    public function test_the_creator_is_added_to_the_new_works_team_and_sees_it(): void
+    {
+        $mine = Client::create(['name' => 'Mine', 'country' => 'Morocco', 'currency' => 'MAD']);
+        $member = $this->narrowedMember($mine);
+        $mine->forceFill(['created_by' => $member->id])->save();
+
+        Sanctum::actingAs($member);
+        $id = $this->postJson("/api/v1/admin/clients/{$mine->id}/engagements", $this->work())->assertCreated()->json('data.id');
+        $titles = collect($this->getJson("/api/v1/admin/clients/{$mine->id}")->assertOk()->json('data.engagements'))->pluck('title')->all();
+        $this->assertSame(['New work'], $titles);
+        $this->assertDatabaseHas('client_item_access', ['user_id' => $member->id, 'kind' => 'engagement', 'item_id' => $id, 'level' => 'manage']);
+    }
+
+    public function test_a_new_client_records_who_made_it(): void
+    {
+        $role = Role::create(['name' => 'Maker', 'guard_name' => 'web']);
+        $role->forceFill(['client_scope' => 'assigned'])->save();
+        $role->syncPermissions(['clients.view', 'clients.manage']);
+        $user = User::factory()->create();
+        $user->assignRole($role);
+
+        Sanctum::actingAs($user);
+        $id = $this->postJson('/api/v1/admin/clients', ['name' => 'Fresh', 'country' => 'Morocco', 'currency' => 'MAD'])->assertCreated()->json('data.id');
+        $this->assertSame($user->id, (int) Client::find($id)->created_by);
+    }
 }
