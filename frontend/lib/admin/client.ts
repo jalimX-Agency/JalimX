@@ -1440,8 +1440,21 @@ export const admin = {
       ),
     ),
 
+  /*
+   * The server leaves out what the person may not see: no tasks when their
+   * tasks level is None, no files when files is None. The page reads those
+   * lists everywhere, so a missing one is an empty one, never undefined.
+   */
   client: (id: number | string) =>
-    request<{ data: Client }>(`/api/v1/admin/clients/${id}`).then((r) => r.data),
+    request<{ data: Client }>(`/api/v1/admin/clients/${id}`).then((r) => ({
+      ...r.data,
+      engagements: r.data.engagements?.map((e) => ({
+        ...e,
+        tasks: e.tasks ?? [],
+        attachments: e.attachments ?? [],
+        work_types: e.work_types ?? [],
+      })),
+    })),
 
   createClient: (input: ClientInput) =>
     request<{ data: Client }>("/api/v1/admin/clients", {
