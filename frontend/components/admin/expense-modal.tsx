@@ -33,7 +33,12 @@ export function ExpenseModal({
   expense,
   onClose,
   onSaved,
+  works,
+  defaultWork,
 }: {
+  /** The works of one client, when the expense may belong to one. */
+  works?: { id: number; title: string }[];
+  defaultWork?: number | null;
   open: boolean;
   /** Null adds a new one. */
   expense: Expense | null;
@@ -50,6 +55,7 @@ export function ExpenseModal({
   const [note, setNote] = useState("");
   const [repeats, setRepeats] = useState(false);
   const [deductible, setDeductible] = useState(true);
+  const [work, setWork] = useState<number | null>(null);
   const [errors, setErrors] = useState<Record<string, string[]>>({});
   const [busy, setBusy] = useState(false);
   const wasOpen = useRef(false);
@@ -65,6 +71,7 @@ export function ExpenseModal({
       setNote(expense?.note ?? "");
       setRepeats(expense?.repeats ?? false);
       setDeductible(expense?.tva_deductible ?? true);
+      setWork(expense?.engagement_id ?? defaultWork ?? null);
       setErrors({});
       setBusy(false);
     }
@@ -88,6 +95,7 @@ export function ExpenseModal({
         category,
         note: note.trim() || null,
         repeats,
+        ...(works ? { engagement_id: work } : {}),
       });
       toast.success(expense ? "Expense saved." : "Expense added.");
       onSaved();
@@ -154,6 +162,25 @@ export function ExpenseModal({
             </div>
             {err("amount") && <p className="mt-1 text-xs text-[var(--signal-ink)]">{err("amount")}</p>}
           </label>
+
+          {works && (
+            <label className="mt-4 block">
+              <FieldLabel>For which work</FieldLabel>
+              <select
+                aria-label="For which work"
+                className="mt-1 min-h-11 w-full rounded-[6px] border border-[var(--hairline)] bg-[var(--ground)] px-3 text-sm"
+                value={work ?? ""}
+                onChange={(e) => setWork(e.target.value ? Number(e.target.value) : null)}
+              >
+                <option value="">None, a general cost</option>
+                {works.map((w) => (
+                  <option key={w.id} value={w.id}>
+                    {w.title}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
 
           <div className="mt-4">
             <FieldLabel>Category</FieldLabel>

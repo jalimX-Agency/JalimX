@@ -27,6 +27,8 @@ class ExpenseController extends Controller
             'category_label' => Expense::CATEGORIES[$e->category] ?? $e->category,
             'note' => $e->note,
             'repeats' => $e->repeats,
+            'engagement_id' => $e->engagement_id,
+            'engagement_title' => $e->engagement_id ? \App\Models\Engagement::find($e->engagement_id)?->title : null,
         ];
     }
 
@@ -37,12 +39,14 @@ class ExpenseController extends Controller
             'to' => ['nullable', 'date', 'after_or_equal:from'],
             'category' => ['nullable', Rule::in(array_keys(Expense::CATEGORIES))],
             'limit' => ['nullable', 'integer', 'min:1', 'max:500'],
+            'client_id' => ['nullable', 'integer'],
         ]);
 
         $query = Expense::query()
             ->when($data['from'] ?? null, fn ($q, $d) => $q->whereDate('spent_on', '>=', $d))
             ->when($data['to'] ?? null, fn ($q, $d) => $q->whereDate('spent_on', '<=', $d))
-            ->when($data['category'] ?? null, fn ($q, $c) => $q->where('category', $c));
+            ->when($data['category'] ?? null, fn ($q, $c) => $q->where('category', $c))
+            ->when($data['client_id'] ?? null, fn ($q, $c) => $q->whereIn('engagement_id', \App\Models\Engagement::where('client_id', $c)->select('id')));
 
         $total = (clone $query)->count();
         $rows = $query->orderByDesc('spent_on')->orderByDesc('id')->limit($data['limit'] ?? 100)->get();
@@ -64,6 +68,7 @@ class ExpenseController extends Controller
             'note' => ['nullable', 'string', 'max:500'],
             'tva_deductible' => ['nullable', 'boolean'],
             'repeats' => ['nullable', 'boolean'],
+            'engagement_id' => ['nullable', 'integer', 'exists:engagements,id'],
         ];
     }
 

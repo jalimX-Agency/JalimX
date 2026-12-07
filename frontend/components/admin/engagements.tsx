@@ -10,7 +10,7 @@ import { createDocumentGuarded } from "@/components/admin/guarded-create";
 import { Field } from "@/components/admin/fields";
 import { Tasks, sortTasks } from "@/components/admin/tasks";
 import { useToast } from "@/components/admin/toast";
-import { AvatarStack, WorkTeamPanel } from "@/components/admin/work-team";
+import { AvatarStack, MyShareLine, WorkTeamPanel } from "@/components/admin/work-team";
 import { useAdminUser } from "@/app/admin/(panel)/layout";
 import {
   admin,
@@ -596,6 +596,7 @@ function WorkModal({
           </h3>
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-7">
+          {!canTeam && engagement.id ? <MyShareLine workId={engagement.id} /> : null}
           {canTeam && (
             <span>
               <span className="block font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">Team</span>

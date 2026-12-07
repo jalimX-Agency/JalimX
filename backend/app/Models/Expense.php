@@ -26,7 +26,7 @@ class Expense extends Model
     /** The VAT rates in force in Morocco since the 2024-2026 reform (CGI art. 99); 0 means none on the receipt. */
     public const TVA_RATES = [0, 10, 20];
 
-    protected $fillable = ['title', 'spent_on', 'amount', 'tva_rate', 'tva_deductible', 'category', 'note', 'repeats'];
+    protected $fillable = ['title', 'spent_on', 'amount', 'tva_rate', 'tva_deductible', 'category', 'note', 'repeats', 'engagement_id'];
 
     protected function casts(): array
     {

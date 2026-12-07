@@ -7,6 +7,7 @@ use App\Models\Engagement;
 use App\Models\User;
 use App\Support\ClientScope;
 use App\Support\ItemAccess;
+use App\Support\WorkShares;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -31,6 +32,7 @@ class WorkTeamController extends Controller
             ->where(['client_id' => $clientId, 'kind' => 'engagement', 'item_id' => $engagement->id])
             ->get()->keyBy('user_id');
 
+        $sum = WorkShares::summary($engagement);
         $team = [];
         $candidates = [];
         foreach (User::with(['roles', 'clients'])->orderBy('name')->get() as $u) {
@@ -51,6 +53,8 @@ class WorkTeamController extends Controller
                     'level' => $row->level,
                     'tasks' => $row->tasks_level ?? $row->level,
                     'files' => $row->files_level ?? $row->level,
+                    'share' => $row->share_percent !== null ? (float) $row->share_percent : null,
+                    'share_amount' => $row->share_percent !== null ? WorkShares::amount($sum['base'], (float) $row->share_percent) / 100 : null,
                     'max' => ['work' => 'manage', 'tasks' => $this->ceiling($u, 'tasks'), 'files' => $this->ceiling($u, 'files')],
                 ];
             } elseif ($u->can('clients.view')) {
@@ -58,7 +62,17 @@ class WorkTeamController extends Controller
             }
         }
 
-        return response()->json(['data' => ['team' => $team, 'candidates' => $candidates]]);
+        $shares = $request->user()?->can('money.view') ? [
+            'supported' => $sum['supported'],
+            'basis' => $sum['basis'],
+            'price' => $sum['price'] / 100,
+            'expenses' => $sum['expenses'] / 100,
+            'base' => $sum['base'] / 100,
+            'fully_paid' => $sum['fully_paid'],
+            'total_percent' => (float) collect($team)->sum(fn ($p) => $p['share'] ?? 0),
+        ] : null;
+
+        return response()->json(['data' => ['team' => $team, 'candidates' => $candidates, 'shares' => $shares]]);
     }
 
     public function add(Request $request, Engagement $engagement): JsonResponse
@@ -119,8 +133,12 @@ class WorkTeamController extends Controller
             'level' => ['nullable', 'in:see,manage'],
             'tasks' => ['nullable', 'in:none,see,manage'],
             'files' => ['nullable', 'in:none,see,manage'],
+            'share' => ['nullable', 'numeric', 'min:0', 'max:100'],
         ]);
         $set = ['updated_at' => now()];
+        if ($request->has('share')) {
+            $this->setShare($request, $engagement, $user, $data['share'] ?? null, $set);
+        }
         if (isset($data['level'])) {
             $this->guardLevel($request->user(), $engagement, $data['level']);
             $set['level'] = $data['level'];
@@ -182,5 +200,41 @@ class WorkTeamController extends Controller
         if (ClientScope::RANK[$level] > ClientScope::RANK[$this->ceiling($me, $area)]) {
             throw ValidationException::withMessages([$area => 'You can only give what you have yourself.']);
         }
+    }
+
+    /** Setting a share is money work: it needs money.manage, and the shares of a work stay within 100%. */
+    private function setShare(Request $request, Engagement $engagement, User $user, ?float $percent, array &$set): void
+    {
+        abort_unless($request->user()->can('money.manage'), 403);
+        if ($percent !== null && $percent > 0) {
+            if (! WorkShares::supported($engagement)) {
+                throw ValidationException::withMessages(['share' => 'Shares need a work with a fixed price.']);
+            }
+            $others = (float) DB::table('client_item_access')
+                ->where(['kind' => 'engagement', 'item_id' => $engagement->id])->where('user_id', '!=', $user->id)->sum('share_percent');
+            if ($others + $percent > 100) {
+                throw ValidationException::withMessages(['share' => 'The shares of one work cannot add up to more than 100%.']);
+            }
+        }
+        $set['share_percent'] = $percent !== null && $percent > 0 ? $percent : null;
+    }
+
+    /** Which amount the shares are worked out on: the price, or the price less the work's expenses. */
+    public function basis(Request $request, Engagement $engagement): JsonResponse
+    {
+        abort_unless($request->user()->can('money.manage'), 403);
+        $data = $request->validate(['basis' => ['required', 'in:price,net']]);
+        $engagement->forceFill(['share_basis' => $data['basis']])->save();
+
+        return $this->index($request, $engagement);
+    }
+
+    /** What the signed-in person is owed on a work: only their own line, never the price, the expenses or others. */
+    public function mine(Request $request, Engagement $engagement): JsonResponse
+    {
+        $share = WorkShares::forUser($engagement, $request->user()->id);
+        abort_if($share === null, 404);
+
+        return response()->json(['data' => ['work' => $engagement->title] + $share]);
     }
 }
