@@ -120,8 +120,21 @@ export type WorkPerson = {
   tasks?: "none" | "see" | "manage";
   files?: "none" | "see" | "manage";
   max?: { work: "see" | "manage"; tasks: "none" | "see" | "manage"; files: "none" | "see" | "manage" };
+  /** Their percent of the work price, and what it comes to in MAD. */
+  share?: number | null;
+  share_amount?: number | null;
 };
-export type WorkTeam = { team: WorkPerson[]; candidates: Omit<WorkPerson, "source" | "level">[] };
+export type WorkShares = {
+  supported: boolean;
+  basis: "price" | "net";
+  price: number;
+  expenses: number;
+  base: number;
+  fully_paid: boolean;
+  total_percent: number;
+};
+export type WorkTeam = { team: WorkPerson[]; candidates: Omit<WorkPerson, "source" | "level">[]; shares?: WorkShares | null };
+export type MyShare = { work: string; percent: number; amount: number; owed: boolean };
 
 export type ItemCatalog = {
   work: { id: number; name: string }[];
@@ -539,8 +552,12 @@ export type Expense = {
   category_label: string;
   note: string | null;
   repeats: boolean;
+  /** The work this cost belongs to, when it belongs to one. */
+  engagement_id?: number | null;
+  engagement_title?: string | null;
 };
 export type ExpenseInput = {
+  engagement_id?: number | null;
   title: string;
   spent_on: string;
   amount: string;
@@ -1326,11 +1343,20 @@ export const admin = {
       method: "POST",
       body: JSON.stringify({ user_ids: userIds, level }),
     }).then((r) => r.data),
-  setWorkLevel: (workId: number, userId: number, levels: { level?: "see" | "manage"; tasks?: "none" | "see" | "manage"; files?: "none" | "see" | "manage" }) =>
+  setWorkLevel: (workId: number, userId: number, levels: { level?: "see" | "manage"; tasks?: "none" | "see" | "manage"; files?: "none" | "see" | "manage"; share?: number | null }) =>
     request<{ data: WorkTeam }>(`/api/v1/admin/engagements/${workId}/team/${userId}`, {
       method: "PATCH",
       body: JSON.stringify(levels),
     }).then((r) => r.data),
+  setShareBasis: (workId: number, basis: "price" | "net") =>
+    request<{ data: WorkTeam }>(`/api/v1/admin/engagements/${workId}/share-basis`, {
+      method: "PATCH",
+      body: JSON.stringify({ basis }),
+    }).then((r) => r.data),
+  myShare: (workId: number) =>
+    request<{ data: MyShare }>(`/api/v1/admin/engagements/${workId}/my-share`).then((r) => r.data),
+  clientExpenses: (clientId: number) =>
+    request<{ data: Expense[] }>(`/api/v1/admin/expenses?client_id=${clientId}&limit=100`).then((r) => r.data),
   removeFromWork: (workId: number, userId: number) =>
     request<{ data: WorkTeam }>(`/api/v1/admin/engagements/${workId}/team/${userId}`, { method: "DELETE" }).then((r) => r.data),
 

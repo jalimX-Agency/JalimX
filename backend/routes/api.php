@@ -115,6 +115,9 @@ Route::prefix('v1')->group(function () {
                 Route::get('/activity.csv', [ActivityController::class, 'export']);
             });
 
+            // What I am owed on a work: my own line only.
+            Route::get('/engagements/{engagement}/my-share', [WorkTeamController::class, 'mine']);
+
             // The team: who can sign in, and what each role may do.
             Route::middleware('can:team.manage')->group(function () {
                 Route::get('/team', [TeamController::class, 'index']);
@@ -125,6 +128,7 @@ Route::prefix('v1')->group(function () {
                 Route::get('/team/{user}/clients/{client}/items', [TeamController::class, 'items']);
                 Route::get('/engagements/{engagement}/team', [WorkTeamController::class, 'index']);
                 Route::post('/engagements/{engagement}/team', [WorkTeamController::class, 'add']);
+                Route::patch('/engagements/{engagement}/share-basis', [WorkTeamController::class, 'basis']);
                 Route::patch('/engagements/{engagement}/team/{user}', [WorkTeamController::class, 'setLevel']);
                 Route::delete('/engagements/{engagement}/team/{user}', [WorkTeamController::class, 'remove']);
                 Route::get('/team/{user}/sessions', [\App\Http\Controllers\SessionController::class, 'ofMember']);

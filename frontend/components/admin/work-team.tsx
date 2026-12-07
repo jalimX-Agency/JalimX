@@ -1,11 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { Modal } from "@/components/admin/modal";
 import { RowMenu } from "@/components/admin/row-menu";
 import { useToast } from "@/components/admin/toast";
-import { admin, type WorkPerson, type WorkTeam } from "@/lib/admin/client";
+import { admin, type MyShare, type WorkPerson, type WorkTeam } from "@/lib/admin/client";
 
 const initial = (name: string) => (name.trim()[0] ?? "?").toUpperCase();
 
@@ -83,6 +83,7 @@ function Chips({ p }: { p: WorkPerson }) {
   ];
   return (
     <span className="mt-1 flex flex-wrap gap-1.5">
+      {p.share ? <span className="rounded-[4px] border border-[var(--signal-ink)] px-1.5 font-mono text-[0.6875rem] text-[var(--signal-ink)]">Share {p.share}%</span> : null}
       {items.map(([n, l]) => (
         <span
           key={n}
@@ -122,7 +123,7 @@ export function WorkTeamPanel({
   const [level, setLevel] = useState<"see" | "manage">("see");
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<number | null>(null);
-  const [draft, setDraft] = useState<{ level: "see" | "manage"; tasks: Lvl; files: Lvl }>({ level: "see", tasks: "see", files: "see" });
+  const [draft, setDraft] = useState<{ level: "see" | "manage"; tasks: Lvl; files: Lvl; share: string }>({ level: "see", tasks: "see", files: "see", share: "" });
   const editedPerson = team?.team.find((p) => p.id === editing && p.source === "work") ?? null;
 
   async function run(job: () => Promise<WorkTeam>, done: string) {
@@ -196,7 +197,7 @@ export function WorkTeamPanel({
                 type="button"
                 className="min-h-11 rounded-[6px] border border-[var(--hairline)] px-3 text-sm"
                 onClick={() => {
-                  setDraft({ level: p.level ?? "see", tasks: p.tasks ?? p.level ?? "see", files: p.files ?? p.level ?? "see" });
+                  setDraft({ level: p.level ?? "see", tasks: p.tasks ?? p.level ?? "see", files: p.files ?? p.level ?? "see", share: p.share ? String(p.share) : "" });
                   setEditing(p.id);
                 }}
               >
@@ -258,6 +259,49 @@ export function WorkTeamPanel({
                 onChange={(l) => setDraft((d) => ({ ...d, files: l }))}
                 note={editedPerson.max?.files !== "manage" ? `Edit is off: ${editedPerson.name}'s role allows files up to ${WORD[editedPerson.max?.files ?? "none"]}.` : undefined}
               />
+              {team?.shares?.supported && (
+                <div className="border-b border-[var(--hairline)] px-5 py-4">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <b className="text-sm font-semibold">Share of the price</b>
+                    <span className="text-xs text-[var(--fg-dim)]">paid when the client has paid in full</span>
+                  </div>
+                  <div className="mt-2 flex items-center gap-2">
+                    <input
+                      inputMode="decimal"
+                      aria-label="Share in percent"
+                      placeholder="0"
+                      value={draft.share}
+                      onChange={(e) => setDraft((d) => ({ ...d, share: e.target.value.replace(",", ".") }))}
+                      className="min-h-11 w-24 rounded-[6px] border border-[var(--hairline)] bg-[var(--ground)] px-3 text-right font-mono text-sm tabular-nums"
+                    />
+                    <span className="font-mono text-sm text-[var(--fg-dim)]">%</span>
+                    <span className="ml-auto font-mono text-sm tabular-nums text-[var(--fg-dim)]">
+                      = {(((Number(draft.share) || 0) / 100) * team.shares.base).toLocaleString("en-GB", { maximumFractionDigits: 2 })} MAD
+                    </span>
+                  </div>
+                  <div className="mt-2 flex gap-2" role="radiogroup" aria-label="Worked out on">
+                    {(["price", "net"] as const).map((b) => (
+                      <button
+                        key={b}
+                        type="button"
+                        role="radio"
+                        aria-checked={team.shares?.basis === b}
+                        disabled={busy}
+                        onClick={() => run(() => admin.setShareBasis(workId, b), b === "net" ? "Shares now come off the price less costs." : "Shares now come off the price.")}
+                        className={`min-h-11 flex-1 rounded-[6px] border px-3 text-sm ${
+                          team.shares?.basis === b ? "border-[var(--link)] bg-[color-mix(in_oklab,var(--link)_8%,transparent)] font-medium" : "border-[var(--hairline)] text-[var(--fg-dim)]"
+                        }`}
+                      >
+                        {b === "price" ? "Of the price" : "Of price less costs"}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="mt-2 text-xs text-[var(--fg-faint)]">
+                    Price {team.shares.price.toLocaleString("en-GB")} · costs {team.shares.expenses.toLocaleString("en-GB")} · worked out on {team.shares.base.toLocaleString("en-GB")} MAD.{" "}
+                    {team.shares.fully_paid ? "The client has paid in full: shares are owed." : "Not owed yet: the client has not paid in full."}
+                  </p>
+                </div>
+              )}
               <p className="px-5 py-3 text-xs text-[var(--fg-faint)]">Passwords (Logins) stay separate: set them per person in Settings, Team.</p>
             </div>
             <div className="flex justify-end gap-2 px-5 py-4">
@@ -269,7 +313,7 @@ export function WorkTeamPanel({
                 className="cta"
                 disabled={busy}
                 onClick={async () => {
-                  if (await run(() => admin.setWorkLevel(workId, editedPerson.id, draft), `${editedPerson.name} updated.`)) setEditing(null);
+                  if (await run(() => admin.setWorkLevel(workId, editedPerson.id, { level: draft.level, tasks: draft.tasks, files: draft.files, share: draft.share === "" ? null : Number(draft.share) }), `${editedPerson.name} updated.`)) setEditing(null);
                 }}
               >
                 Save
@@ -342,5 +386,27 @@ export function WorkTeamPanel({
         </div>
       </Modal>
     </div>
+  );
+}
+
+/** What the signed-in person is owed on this work: their own line, nothing else. Shows nothing when they have no share. */
+export function MyShareLine({ workId }: { workId: number }) {
+  const [share, setShare] = useState<MyShare | null>(null);
+  useEffect(() => {
+    let live = true;
+    admin.myShare(workId).then((s) => live && setShare(s)).catch(() => live && setShare(null));
+    return () => {
+      live = false;
+    };
+  }, [workId]);
+  if (!share) return null;
+  return (
+    <span>
+      <span className="block font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">Your share</span>
+      <span className="mt-0.5 block text-sm tabular-nums">
+        {share.percent}% · {share.amount.toLocaleString("en-GB", { maximumFractionDigits: 2 })} MAD{" "}
+        <span className={share.owed ? "text-[var(--link)]" : "text-[var(--fg-faint)]"}>{share.owed ? "owed" : "after the client pays in full"}</span>
+      </span>
+    </span>
   );
 }

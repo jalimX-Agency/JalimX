@@ -8,6 +8,7 @@ import { useAdminUser } from "@/app/admin/(panel)/layout";
 import { useConfirm } from "@/components/admin/confirm";
 import { ClientForm } from "@/components/admin/client-form";
 import { Documents } from "@/components/admin/documents";
+import { WorkExpenses } from "@/components/admin/work-expenses";
 import { Engagements } from "@/components/admin/engagements";
 import { Logins } from "@/components/admin/logins";
 import { PageSkeleton, PanelsSkeleton } from "@/components/admin/skeleton";
@@ -138,6 +139,7 @@ export default function ClientPage() {
       (client.engagements ?? []).some((e) => e.work_types.some((t) => t.needs_logins)));
   // A role without money sees no Money tab; the API sends none either.
   const seesMoney = can(user, "money.view");
+  const canManageMoney = can(user, "money.manage");
 
   const reach = [
     client.contact_name,
@@ -381,6 +383,7 @@ export default function ClientPage() {
       {seesMoney && (
         <div className="mt-8 max-w-5xl" hidden={tab !== "Money"}>
           <Documents client={client} signalStart={docSignal} />
+          <WorkExpenses client={client} canManage={canManageMoney} />
         </div>
       )}
 
