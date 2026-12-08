@@ -644,5 +644,109 @@
     "heading": "Ce que nous mesurons, et ce que nous trouvons.",
     "intro": "Des notes courtes, de première main, issues de la construction et du test de sites. Des chiffres réels, avec leurs limites.",
     "minutes": "{count} min de lecture"
+  },
+  "bp": {
+    "eyebrow": "Plan JX-001 · Rév. A",
+    "heroTitle": "Sites, identité, contenu et référencement, dessinés et construits à la mesure de votre entreprise.",
+    "heroSub": "Chaque pièce est fabriquée, aucune n'est prise sur étagère.",
+    "dimW": "100,00",
+    "dimH": "58,70",
+    "dimUnit": "mm",
+    "callouts": {
+      "a": "Marque, pièce 1",
+      "b": "Marque, pièce 2",
+      "c": "Ligne d'ajustement"
+    },
+    "title": {
+      "project": "Projet",
+      "client": "Pour",
+      "clientVal": "Votre entreprise",
+      "sheet": "Feuille",
+      "scale": "Échelle",
+      "scaleVal": "1:1",
+      "drawn": "Dessiné par",
+      "drawnVal": "JalimX"
+    },
+    "layers": {
+      "sheet": "Feuille 02 · Vue éclatée",
+      "heading": "Cinq couches, chacune faite pour le travail.",
+      "intro": "Démontez un site terminé et voilà ce qu'il contient. Rien n'y vient d'un gabarit.",
+      "items": {
+        "structure": {
+          "t": "Structure et textes",
+          "b": "Ce que chaque page doit faire, et les phrases qui le font."
+        },
+        "type": {
+          "t": "Typographie et couleur",
+          "b": "Ajustées à votre marque, pas choisies dans un menu."
+        },
+        "motion": {
+          "t": "Mouvement",
+          "b": "Seulement là où il aide à comprendre."
+        },
+        "build": {
+          "t": "Fabrication",
+          "b": "Écrite depuis un fichier vide, rien de superflu."
+        },
+        "care": {
+          "t": "Suivi",
+          "b": "Hébergement, mises à jour et quelqu'un à appeler."
+        }
+      }
+    },
+    "bom": {
+      "sheet": "Feuille 03 · Nomenclature",
+      "heading": "Ce que nous fabriquons",
+      "intro": "Quatre lignes sur la liste. Elles s'emboîtent, et la plupart des projets commencent par la première.",
+      "code": "Réf.",
+      "item": "Élément",
+      "note": "Note",
+      "open": "Ouvrir la pièce",
+      "codes": [
+        "JX-W01",
+        "JX-B02",
+        "JX-C03",
+        "JX-S04"
+      ]
+    },
+    "notes": {
+      "heading": "Notes générales",
+      "items": {
+        "call": {
+          "k": "1 appel",
+          "v": "pour comprendre le besoin"
+        },
+        "writing": {
+          "k": "Par écrit",
+          "v": "périmètre et prix ferme"
+        },
+        "days": {
+          "k": "9 jours",
+          "v": "première version, en général"
+        },
+        "person": {
+          "k": "1 personne",
+          "v": "qui vous répond"
+        }
+      },
+      "example": "Chiffre d'exemple"
+    },
+    "register": {
+      "sheet": "Feuille 04 · Registre des plans",
+      "heading": "Plans émis",
+      "all": "Registre complet",
+      "rev": "Rév. A",
+      "open": "Ouvrir le plan"
+    },
+    "stamp": {
+      "approved": "Contrôlé · Approuvé",
+      "placeholder": "Espace réservé : la citation du client ira ici une fois approuvée par écrit.",
+      "resultPlaceholder": "Espace réservé : ligne de résultat, à remplir avec un vrai chiffre."
+    },
+    "rfq": {
+      "label": "Demande de devis",
+      "heading": "Envoyez-nous le cahier des charges. Nous le dessinons.",
+      "body": "Un appel, puis un périmètre écrit à prix ferme. Sans engagement, dans un sens comme dans l'autre."
+    }
   }
 }

@@ -35,12 +35,14 @@ import { DrawnMark } from "@/components/motion/drawn-mark";
  */
 
 type Props = {
+  /** Blueprint annotations drawn behind the copy and the mark. */
+  sheet?: React.ReactNode;
   headline: string;
   body: string;
   labels: { cta: string; seeWork: string; eyebrow: string };
 };
 
-export function CinematicHero({ headline, body, labels }: Props) {
+export function CinematicHero({ headline, body, labels, sheet }: Props) {
   const root = useRef<HTMLElement>(null);
   const [first, ...rest] = headline.split(",");
 
@@ -299,6 +301,7 @@ export function CinematicHero({ headline, body, labels }: Props) {
         }}
       />
       <div aria-hidden="true" className="grain -z-20" />
+      {sheet}
 
       {/*
         Two compositions, one DOM order. Stacked and centred up to `lg`; a
