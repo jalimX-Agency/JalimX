@@ -644,5 +644,109 @@
     "heading": "What we measure, and what we find.",
     "intro": "Short, first-hand notes from building and testing websites. Real numbers, with the limits stated.",
     "minutes": "{count} min read"
+  },
+  "bp": {
+    "eyebrow": "Drawing JX-001 · Rev A",
+    "heroTitle": "Websites, brand, content and search, drawn up and built to fit your business.",
+    "heroSub": "Every part made, none bought off a shelf.",
+    "dimW": "100.00",
+    "dimH": "58.70",
+    "dimUnit": "mm",
+    "callouts": {
+      "a": "Mark, part 1",
+      "b": "Mark, part 2",
+      "c": "Fit line"
+    },
+    "title": {
+      "project": "Project",
+      "client": "For",
+      "clientVal": "Your business",
+      "sheet": "Sheet",
+      "scale": "Scale",
+      "scaleVal": "1:1",
+      "drawn": "Drawn by",
+      "drawnVal": "JalimX"
+    },
+    "layers": {
+      "sheet": "Sheet 02 · Exploded view",
+      "heading": "Five layers, each made for the job.",
+      "intro": "Pull a finished site apart and this is what is inside. Nothing in it is a template.",
+      "items": {
+        "structure": {
+          "t": "Structure and words",
+          "b": "What each page has to do, and the sentences that do it."
+        },
+        "type": {
+          "t": "Type and colour",
+          "b": "Fitted to your brand, not picked from a menu."
+        },
+        "motion": {
+          "t": "Motion",
+          "b": "Only where it helps someone understand."
+        },
+        "build": {
+          "t": "Build",
+          "b": "Written from an empty file, so nothing extra ships."
+        },
+        "care": {
+          "t": "Care",
+          "b": "Hosting, updates and a person to call."
+        }
+      }
+    },
+    "bom": {
+      "sheet": "Sheet 03 · Bill of materials",
+      "heading": "What we make",
+      "intro": "Four lines on the list. They fit together, and most projects start with the first.",
+      "code": "Ref",
+      "item": "Item",
+      "note": "Note",
+      "open": "Open the part",
+      "codes": [
+        "JX-W01",
+        "JX-B02",
+        "JX-C03",
+        "JX-S04"
+      ]
+    },
+    "notes": {
+      "heading": "General notes",
+      "items": {
+        "call": {
+          "k": "1 call",
+          "v": "to understand the job"
+        },
+        "writing": {
+          "k": "In writing",
+          "v": "scope and a fixed price"
+        },
+        "days": {
+          "k": "9 days",
+          "v": "typical first draft"
+        },
+        "person": {
+          "k": "1 person",
+          "v": "who answers you"
+        }
+      },
+      "example": "Example figure"
+    },
+    "register": {
+      "sheet": "Sheet 04 · Drawing register",
+      "heading": "Drawings issued",
+      "all": "Full register",
+      "rev": "Rev A",
+      "open": "Open the drawing"
+    },
+    "stamp": {
+      "approved": "Inspected · Approved",
+      "placeholder": "Placeholder: client quote goes here once approved in writing.",
+      "resultPlaceholder": "Placeholder: result line, to be filled with a real figure."
+    },
+    "rfq": {
+      "label": "Request for quotation",
+      "heading": "Send us the brief. We draw it up.",
+      "body": "A call, then a written scope with a fixed price. No obligation either way."
+    }
   }
 }

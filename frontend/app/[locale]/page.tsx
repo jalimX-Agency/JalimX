@@ -6,9 +6,13 @@ import { Header } from "@/components/site/header";
 import { CinematicHero } from "@/components/site/cinematic-hero";
 import { ClientStrip } from "@/components/site/client-strip";
 import { ProcessSection } from "@/components/site/process-section";
-import { ServicesSection } from "@/components/site/services-section";
-import { TestimonialsSection } from "@/components/site/testimonials-section";
-import { WorkSection } from "@/components/site/work-section";
+import {
+  BomSection,
+  HeroSheet,
+  LayersSheet,
+  RegisterSection,
+  StampSection,
+} from "@/components/site/blueprint-home";
 import { routing } from "@/i18n/routing";
 import type {
   Locale,
@@ -132,6 +136,7 @@ export default async function Home({
           <CinematicHero
             headline={tr(pick(settings, "hero_headline", FALLBACK.headline), active)}
             body={tr(pick(settings, "hero_body", FALLBACK.body), active)}
+            sheet={<HeroSheet />}
             labels={{
               eyebrow: hero("eyebrow"),
               cta: nav("cta"),
@@ -141,10 +146,11 @@ export default async function Home({
           <div className="mx-auto max-w-6xl px-6 pb-24 pt-20 sm:px-10 md:pb-28">
             <ClientStrip projects={published} />
           </div>
-          <ServicesSection services={services} locale={active} />
-          <WorkSection projects={featured} shots={shots} locale={active} />
+          <LayersSheet />
+          <BomSection services={services} locale={active} />
+          <RegisterSection projects={featured} shots={shots} locale={active} />
           <ProcessSection />
-          <TestimonialsSection testimonials={testimonials} locale={active} />
+          <StampSection testimonials={testimonials} locale={active} />
         </main>
       </div>
 
