@@ -117,4 +117,42 @@ class WorkSharesTest extends TestCase
         Sanctum::actingAs($stranger);
         $this->getJson("/api/v1/admin/engagements/{$this->work->id}/my-share")->assertNotFound();
     }
+
+    public function test_payout_is_recorded_only_when_owed_and_shows_in_my_earnings(): void
+    {
+        $this->patchJson($this->url("/{$this->member->id}"), ['share' => 20])->assertOk();
+        $doc = $this->invoice(18000, 6000);
+
+        // Not owed yet: refused, nothing recorded.
+        $this->patchJson($this->url("/{$this->member->id}"), ['paid' => true])->assertStatus(422);
+
+        $owner = request()->user();
+        Sanctum::actingAs($this->member);
+        $this->getJson('/api/v1/admin/my-earnings')->assertOk()
+            ->assertJsonPath('data.rows.0.status', 'waiting')
+            ->assertJsonPath('data.totals.waiting', 3600);
+
+        $doc->payments()->create(['amount' => 12000, 'paid_on' => now(), 'method' => 'cash']);
+        $doc->update(['status' => 'paid']);
+        $this->getJson('/api/v1/admin/my-earnings')->assertJsonPath('data.rows.0.status', 'owed')->assertJsonPath('data.totals.owed', 3600);
+
+        // A member cannot record a payout for himself.
+        $this->patchJson($this->url("/{$this->member->id}"), ['paid' => true])->assertStatus(403);
+
+        Sanctum::actingAs(User::factory()->owner()->create());
+        $this->patchJson($this->url("/{$this->member->id}"), ['paid' => true])->assertOk();
+        $this->patchJson($this->url("/{$this->member->id}"), ['share' => 30])->assertStatus(422);
+
+        Sanctum::actingAs($this->member);
+        $r = $this->getJson('/api/v1/admin/my-earnings')->assertOk()
+            ->assertJsonPath('data.rows.0.status', 'paid')->assertJsonPath('data.totals.paid', 3600)->assertJsonPath('data.totals.owed', 0);
+        $this->assertStringNotContainsString('18000', $r->getContent());
+        $this->assertArrayNotHasKey('price', $r->json('data.rows.0'));
+
+        // Undo.
+        Sanctum::actingAs(User::factory()->owner()->create());
+        $this->patchJson($this->url("/{$this->member->id}"), ['paid' => false])->assertOk();
+        Sanctum::actingAs($this->member);
+        $this->getJson('/api/v1/admin/my-earnings')->assertJsonPath('data.rows.0.status', 'owed');
+    }
 }

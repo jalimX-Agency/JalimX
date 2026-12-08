@@ -43,7 +43,7 @@ export const useLeadsUnread = () => useContext(LeadsUnreadContext);
  */
 // Each item names the permission it needs; the menu shows only what the
 // person's role allows. The API checks again on every request.
-const NAV: { group: string; items: { href: string; label: string; permission?: string }[] }[] = [
+const NAV: { group: string; items: { href: string; label: string; permission?: string; needs?: "earnings" }[] }[] = [
   {
     group: "Agency",
     items: [
@@ -53,6 +53,8 @@ const NAV: { group: string; items: { href: string; label: string; permission?: s
       { href: "/admin/leads", label: "Leads", permission: "leads.view" },
       { href: "/admin/clients", label: "Clients", permission: "clients.view" },
       { href: "/admin/invoices", label: "Money", permission: "money.view" },
+      // Only for people who have a share in a work.
+      { href: "/admin/earnings", label: "My earnings", needs: "earnings" },
     ],
   },
   {
@@ -132,6 +134,7 @@ export default function PanelLayout({ children }: { children: React.ReactNode })
   const [user, setUser] = useState<User | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [unread, setUnread] = useState(0);
+  const [earn, setEarn] = useState<{ any: boolean; owed: boolean }>({ any: false, owed: false });
   // On a phone the menu scrolls sideways; a fade on the right edge says there is more, and goes at the end.
   const navRef = useRef<HTMLElement>(null);
   const [moreRight, setMoreRight] = useState(false);
@@ -161,6 +164,12 @@ export default function PanelLayout({ children }: { children: React.ReactNode })
     if (!user || !can(user, "leads.view")) return;
     admin.leads().then((r) => setUnread(r.meta.unread), () => {});
   }, [user, leadsPath]);
+
+  // The menu item exists only for people who have a share; the dot says money is owed.
+  useEffect(() => {
+    if (!user) return;
+    admin.myEarnings().then((r) => setEarn({ any: r.rows.length > 0, owed: r.totals.owed > 0 }), () => {});
+  }, [user, pathname === "/admin/earnings"]);
 
   // WhatsApp is where people write without warning: every page keeps
   // asking, cheaply. See components/admin/inbox-pulse.
@@ -208,6 +217,7 @@ export default function PanelLayout({ children }: { children: React.ReactNode })
               const firstSettings = allowedSettings(user?.permissions)[0]?.items[0]?.href;
               const items = section.items
                 .filter((item) => !item.permission || can(user, item.permission))
+                .filter((item) => item.needs !== "earnings" || earn.any)
                 .filter((item) => item.href !== "/admin/settings" || !!firstSettings)
                 .map((item) =>
                   item.href === "/admin/settings" && firstSettings ? { ...item, href: firstSettings } : item,
@@ -252,6 +262,9 @@ export default function PanelLayout({ children }: { children: React.ReactNode })
                           <span className="min-w-5 bg-[var(--color-signal)] px-1.5 text-center font-mono text-[0.6875rem] leading-[1.15rem] tabular-nums text-white">
                             {unread}
                           </span>
+                        )}
+                        {item.href === "/admin/earnings" && earn.owed && (
+                          <span aria-label="Money is owed to you" className="h-2 w-2 rounded-full bg-[var(--color-signal)]" />
                         )}
                         {item.href === "/admin/inbox" && inboxUnread > 0 && (
                           <span className="min-w-5 bg-[var(--color-signal)] px-1.5 text-center font-mono text-[0.6875rem] leading-[1.15rem] tabular-nums text-white">
