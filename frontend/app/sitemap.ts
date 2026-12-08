@@ -21,34 +21,42 @@ import { SERVICE_SLUGS, servicePath } from "@/lib/services";
  * to index and then sent away from.
  */
 
+/**
+ * One entry per language version of a page. Google asks that every version is
+ * listed on its own, each carrying the full set of alternates including itself,
+ * and an x-default for visitors no language fits. Listing only the English
+ * address (and the French one only as an alternate) leaves the /fr pages out
+ * of the list of addresses the site offers for crawling.
+ */
 function entry(
   path: string,
   options: Partial<MetadataRoute.Sitemap[number]> = {}
-): MetadataRoute.Sitemap[number] {
-  return {
-    url: absoluteUrl(routing.defaultLocale, path),
-    alternates: {
-      languages: Object.fromEntries(
-        routing.locales.map((locale) => [locale, absoluteUrl(locale, path)])
-      ),
-    },
+): MetadataRoute.Sitemap {
+  const languages: Record<string, string> = Object.fromEntries(
+    routing.locales.map((locale) => [locale, absoluteUrl(locale, path)])
+  );
+  languages["x-default"] = absoluteUrl(routing.defaultLocale, path);
+
+  return routing.locales.map((locale) => ({
+    url: absoluteUrl(locale, path),
+    alternates: { languages },
     ...options,
-  };
+  }));
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const fixed = [
-    entry("/", { changeFrequency: "monthly", priority: 1 }),
-    entry("/work", { changeFrequency: "monthly", priority: 0.9 }),
-    entry("/approach", { changeFrequency: "yearly", priority: 0.8 }),
-    entry("/about", { changeFrequency: "yearly", priority: 0.6 }),
-    entry("/contact", { changeFrequency: "yearly", priority: 0.7 }),
-    entry("/tourism-websites", { changeFrequency: "monthly", priority: 0.9 }),
-    entry("/services", { changeFrequency: "monthly", priority: 0.8 }),
-    ...SERVICE_SLUGS.map((slug) =>
+  const fixed: MetadataRoute.Sitemap = [
+    ...entry("/", { changeFrequency: "monthly", priority: 1 }),
+    ...entry("/work", { changeFrequency: "monthly", priority: 0.9 }),
+    ...entry("/approach", { changeFrequency: "yearly", priority: 0.8 }),
+    ...entry("/about", { changeFrequency: "yearly", priority: 0.6 }),
+    ...entry("/contact", { changeFrequency: "yearly", priority: 0.7 }),
+    ...entry("/tourism-websites", { changeFrequency: "monthly", priority: 0.9 }),
+    ...entry("/services", { changeFrequency: "monthly", priority: 0.8 }),
+    ...SERVICE_SLUGS.flatMap((slug) =>
       entry(servicePath(slug), { changeFrequency: "monthly", priority: 0.8 })
     ),
-    entry("/privacy", { changeFrequency: "yearly", priority: 0.3 }),
+    ...entry("/privacy", { changeFrequency: "yearly", priority: 0.3 }),
   ];
 
   try {
@@ -56,7 +64,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
     return [
       ...fixed,
-      ...projects.map((project) =>
+      ...projects.flatMap((project) =>
         entry(`/work/${project.slug}`, {
           // When it last changed, so an edit tells search engines to look again.
           lastModified: project.updated_at
