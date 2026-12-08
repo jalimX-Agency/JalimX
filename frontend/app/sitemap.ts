@@ -4,6 +4,7 @@ import { routing } from "@/i18n/routing";
 import { api } from "@/lib/api/client";
 import { absoluteUrl } from "@/lib/seo";
 import { degrade } from "@/lib/api/degrade";
+import { POSTS } from "@/lib/blog";
 import { SERVICE_SLUGS, servicePath } from "@/lib/services";
 
 /**
@@ -55,6 +56,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...entry("/services", { changeFrequency: "monthly", priority: 0.8 }),
     ...SERVICE_SLUGS.flatMap((slug) =>
       entry(servicePath(slug), { changeFrequency: "monthly", priority: 0.8 })
+    ),
+    ...entry("/blog", { changeFrequency: "monthly", priority: 0.7 }),
+    ...POSTS.flatMap((post) =>
+      entry(`/blog/${post.slug}`, { lastModified: new Date(post.published), changeFrequency: "yearly", priority: 0.7 })
     ),
     ...entry("/privacy", { changeFrequency: "yearly", priority: 0.3 }),
   ];
