@@ -748,5 +748,137 @@
       "heading": "Envoyez-nous le cahier des charges. Nous le dessinons.",
       "body": "Un appel, puis un périmètre écrit à prix ferme. Sans engagement, dans un sens comme dans l'autre."
     }
+  },
+  "svc": {
+    "eyebrow": "Services",
+    "heading1": "Quatre choses.",
+    "heading2": "Elles se renforcent.",
+    "intro": "Choisissez celle qu'il vous faut aujourd'hui. Chacune est faite sur mesure, et chacune facilite la suivante.",
+    "onPage": "Sur cette page",
+    "includes": "Ce que vous obtenez",
+    "how": "Notre façon de travailler",
+    "fit": "Convient quand",
+    "request": "Demander un devis",
+    "see": "Voir le service",
+    "quote": "Devis",
+    "fixed": "Ferme",
+    "draft": "Première version",
+    "contact": "Contact",
+    "onePerson": "1 personne",
+    "nine": "9 jours",
+    "example": "Chiffre d'exemple",
+    "names": {
+      "web-development": "Web",
+      "brand-identity": "Identité",
+      "content-social": "Contenu",
+      "seo-growth": "Référencement"
+    },
+    "codes": {
+      "web-development": "JX-W01",
+      "brand-identity": "JX-B02",
+      "content-social": "JX-C03",
+      "seo-growth": "JX-S04"
+    },
+    "leads": {
+      "web-development": "Des sites faits depuis un fichier vide, pas depuis un gabarit. Rien ne part en ligne qui ne serve pas.",
+      "brand-identity": "Un logo n'est qu'un début. Couleurs, typographie et ton, écrits pour que chacun puisse les appliquer.",
+      "content-social": "Reels, scripts et campagnes qui ressemblent à l'entreprise, planifiés et réalisés selon un calendrier.",
+      "seo-growth": "Trouvé par ceux qui vous cherchent déjà. Un travail régulier, un compte rendu clair."
+    },
+    "lists": {
+      "web-development": {
+        "includes": [
+          "Sites vitrines et réservations",
+          "Un tableau de bord pour modifier vos contenus",
+          "Toutes les langues dans lesquelles vous vendez",
+          "Rapide sur mobile, même avec une connexion lente"
+        ],
+        "second": [
+          "Un appel, puis un périmètre écrit",
+          "Un lien de travail ouvert à tout moment",
+          "Devis ferme, moitié au départ, moitié à la livraison",
+          "Remise avec une prise en main"
+        ],
+        "secondTitle": "how"
+      },
+      "brand-identity": {
+        "includes": [
+          "Logo et un guide d'usage court",
+          "Couleurs et typographie, ajustées à vous",
+          "Fichiers pour l'impression et l'écran",
+          "Modèles que votre équipe peut réutiliser"
+        ],
+        "second": [
+          "Vous démarrez",
+          "Votre image change d'un support à l'autre",
+          "Un nouveau site a besoin d'une base",
+          "Vous voulez une seule voix partout"
+        ],
+        "secondTitle": "fit"
+      },
+      "content-social": {
+        "includes": [
+          "Vidéos courtes, montées et sous-titrées",
+          "Scripts écrits dans votre voix",
+          "Un plan de publication à suivre",
+          "Séries de photos et de visuels"
+        ],
+        "second": [
+          "Vous avez peu de temps pour publier",
+          "Vos pages semblent improvisées",
+          "Un lancement ou une saison approche",
+          "Vous voulez un contenu qui vous ressemble"
+        ],
+        "secondTitle": "fit"
+      },
+      "seo-growth": {
+        "includes": [
+          "Un état des lieux de ce qui vous empêche d'être trouvé",
+          "Des corrections sur le site lui-même",
+          "Des pages écrites pour de vraies questions",
+          "Un court rapport mensuel"
+        ],
+        "second": [
+          "Votre site n'est pas trouvé",
+          "Vos concurrents passent devant",
+          "Vous vendez en plusieurs langues",
+          "Vous voulez une croissance durable"
+        ],
+        "secondTitle": "fit"
+      }
+    },
+    "chain": {
+      "eyebrow": "Comment elles se renforcent",
+      "heading": "Chacune rend la suivante plus facile à bien faire.",
+      "web": "La maison de tout le reste.",
+      "brand": "Fait ressembler le site à une seule entreprise.",
+      "content": "Donne au site quelque chose de nouveau à dire.",
+      "search": "Y amène du monde."
+    },
+    "faq": {
+      "heading": "Questions",
+      "items": [
+        {
+          "q": "Comment le prix est-il fixé ?",
+          "a": "D'abord un périmètre écrit, puis un devis ferme. Le montant ne bouge pas une fois le travail lancé."
+        },
+        {
+          "q": "Puis-je commencer par une seule ?",
+          "a": "Oui. La plupart commencent ainsi. Les autres suivent quand vous en avez besoin."
+        },
+        {
+          "q": "À qui je parle ?",
+          "a": "À une seule personne, du premier appel à la remise."
+        },
+        {
+          "q": "Travaillez-vous dans d'autres langues ?",
+          "a": "Oui. Anglais, français et arabe sont courants."
+        }
+      ]
+    },
+    "cta": {
+      "heading": "Dites-nous quelle partie vous faut.",
+      "body": "Un appel, puis un périmètre écrit à prix ferme. Sans engagement, dans un sens comme dans l'autre."
+    }
   }
 }

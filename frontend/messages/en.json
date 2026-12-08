@@ -748,5 +748,137 @@
       "heading": "Send us the brief. We draw it up.",
       "body": "A call, then a written scope with a fixed price. No obligation either way."
     }
+  },
+  "svc": {
+    "eyebrow": "Services",
+    "heading1": "Four things.",
+    "heading2": "They compound.",
+    "intro": "Pick the one you need today. Each is made to fit your business, and each makes the next one easier.",
+    "onPage": "On this page",
+    "includes": "What you get",
+    "how": "How we work",
+    "fit": "Good fit when",
+    "request": "Request a quote",
+    "see": "See the service",
+    "quote": "Quote",
+    "fixed": "Fixed",
+    "draft": "First draft",
+    "contact": "Contact",
+    "onePerson": "1 person",
+    "nine": "9 days",
+    "example": "Example figure",
+    "names": {
+      "web-development": "Web",
+      "brand-identity": "Brand",
+      "content-social": "Content",
+      "seo-growth": "Search"
+    },
+    "codes": {
+      "web-development": "JX-W01",
+      "brand-identity": "JX-B02",
+      "content-social": "JX-C03",
+      "seo-growth": "JX-S04"
+    },
+    "leads": {
+      "web-development": "Sites made from an empty file, not a template. Nothing ships that the site does not need.",
+      "brand-identity": "A logo is the start, not the deliverable. Colour, type and voice, written down so anyone can use them.",
+      "content-social": "Reels, scripts and campaigns that sound like the business, planned and made to a calendar.",
+      "seo-growth": "Found by the people already looking for you. Steady work, reported plainly."
+    },
+    "lists": {
+      "web-development": {
+        "includes": [
+          "Marketing sites and booking flows",
+          "A dashboard to edit your own content",
+          "Every language you sell in",
+          "Fast on a phone, on a slow connection"
+        ],
+        "second": [
+          "A call, then a written scope",
+          "A working link you can open any time",
+          "Fixed quote, half up front, half on delivery",
+          "Handover with a walkthrough"
+        ],
+        "secondTitle": "how"
+      },
+      "brand-identity": {
+        "includes": [
+          "Logo and a short usage guide",
+          "Colour and type, fitted to you",
+          "Files for print and screen",
+          "Templates your team can reuse"
+        ],
+        "second": [
+          "You are starting out",
+          "Your look changes from job to job",
+          "A new site needs a base",
+          "You want one voice everywhere"
+        ],
+        "secondTitle": "fit"
+      },
+      "content-social": {
+        "includes": [
+          "Short video, edited and captioned",
+          "Scripts written in your voice",
+          "A posting plan you can follow",
+          "Photo and graphic sets"
+        ],
+        "second": [
+          "You have little time to post",
+          "Your pages look unplanned",
+          "A launch or season is coming",
+          "You want content that sounds like you"
+        ],
+        "secondTitle": "fit"
+      },
+      "seo-growth": {
+        "includes": [
+          "A review of what stops you being found",
+          "Fixes to the site itself",
+          "Pages written for real questions",
+          "A short monthly report"
+        ],
+        "second": [
+          "You have a site that is not found",
+          "Competitors rank above you",
+          "You sell in more than one language",
+          "You want growth that lasts"
+        ],
+        "secondTitle": "fit"
+      }
+    },
+    "chain": {
+      "eyebrow": "How they compound",
+      "heading": "Each one makes the next one cheaper to do well.",
+      "web": "The home for everything else.",
+      "brand": "Makes the site look like one business.",
+      "content": "Gives the site something new to say.",
+      "search": "Brings people to it."
+    },
+    "faq": {
+      "heading": "Questions",
+      "items": [
+        {
+          "q": "How is the price set?",
+          "a": "A written scope first, then a fixed quote. The number does not move once work starts."
+        },
+        {
+          "q": "Can I start with only one?",
+          "a": "Yes. Most people do. The others can follow when you need them."
+        },
+        {
+          "q": "Who do I talk to?",
+          "a": "One person, from the first call to handover."
+        },
+        {
+          "q": "Do you work in other languages?",
+          "a": "Yes. English, French and Arabic are routine."
+        }
+      ]
+    },
+    "cta": {
+      "heading": "Tell us which part you need.",
+      "body": "A call, then a written scope with a fixed price. No obligation either way."
+    }
   }
 }
