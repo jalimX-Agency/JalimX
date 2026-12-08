@@ -10,7 +10,8 @@
     "openMenu": "Ouvrir le menu",
     "closeMenu": "Fermer le menu",
     "language": "Langue",
-    "services": "Services"
+    "services": "Services",
+    "blog": "Blog"
   },
   "hero": {
     "eyebrow": "Studio de développement web",
@@ -300,7 +301,9 @@
         "title": "Référencement naturel et fiche Google au Maroc",
         "description": "SEO technique intégré au site, recherche locale, Google Business Profile et pages multilingues, mesurés dans Search Console."
       }
-    }
+    },
+    "blogTitle": "Blog : tests et notes du studio",
+    "blogDescription": "Tests et notes de première main sur la construction de sites : des chiffres réels, avec leurs limites."
   },
   "privacy": {
     "title": "Confidentialité",
@@ -635,5 +638,11 @@
         ]
       }
     }
+  },
+  "blog": {
+    "title": "Blog",
+    "heading": "Ce que nous mesurons, et ce que nous trouvons.",
+    "intro": "Des notes courtes, de première main, issues de la construction et du test de sites. Des chiffres réels, avec leurs limites.",
+    "minutes": "{count} min de lecture"
   }
 }

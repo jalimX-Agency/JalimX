@@ -10,7 +10,8 @@
     "openMenu": "Open menu",
     "closeMenu": "Close menu",
     "language": "Language",
-    "services": "Services"
+    "services": "Services",
+    "blog": "Blog"
   },
   "hero": {
     "eyebrow": "Web development studio",
@@ -300,7 +301,9 @@
         "title": "SEO and Google Business Profile in Morocco",
         "description": "Technical SEO built into the site, local search, Google Business Profile and multilingual pages, measured in Search Console."
       }
-    }
+    },
+    "blogTitle": "Blog: tests and notes from the studio",
+    "blogDescription": "First-hand tests and notes from building websites: real numbers, with the limits stated."
   },
   "privacy": {
     "title": "Privacy",
@@ -635,5 +638,11 @@
         ]
       }
     }
+  },
+  "blog": {
+    "title": "Blog",
+    "heading": "What we measure, and what we find.",
+    "intro": "Short, first-hand notes from building and testing websites. Real numbers, with the limits stated.",
+    "minutes": "{count} min read"
   }
 }
