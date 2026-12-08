@@ -98,6 +98,9 @@ async function siteGraph(locale: string): Promise<Record<string, unknown>> {
           ? { telephone: [...(phone ? [phone] : []), ...whatsapp.map((n) => `+${n}`)] }
           : {}),
         ...(sameAs.length ? { sameAs } : {}),
+        // Clients are not only in Marrakech, and the work is done remotely.
+        areaServed: "Worldwide",
+        knowsLanguage: [...routing.locales],
       },
       {
         "@type": "WebSite",
