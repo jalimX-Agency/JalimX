@@ -264,7 +264,9 @@ export async function BomSection({
         <p className="font-mono text-[0.62rem] uppercase tracking-[0.18em] text-[var(--fg-faint)]">
           {t("notes.heading")}
         </p>
-        <dl className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-[6px] border border-[var(--hairline)] bg-[var(--hairline)] md:grid-cols-4">
+        <dl
+          className={`mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-[6px] border border-[var(--hairline)] bg-[var(--hairline)] ${SHOW_PLACEHOLDERS ? "md:grid-cols-4" : "md:grid-cols-3"}`}
+        >
           {notes
             .filter((n) => n !== "days" || SHOW_PLACEHOLDERS)
             .map((n) => (
