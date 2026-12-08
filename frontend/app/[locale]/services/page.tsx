@@ -102,7 +102,7 @@ export default async function ServicesPage({
                 <a
                   key={slug}
                   href={`#${slug}`}
-                  className={`flex min-h-[8rem] flex-col justify-between gap-6 border-[var(--fg)] p-5 transition-colors hover:bg-[color-mix(in_oklab,var(--color-jx)_8%,transparent)] sm:border-r lg:last:border-r-0 ${i === 0 ? "bg-[var(--color-jx)] text-white hover:bg-[var(--color-jx)]" : ""} border-b sm:border-b-0`}
+                  className={`flex min-h-[8rem] flex-col justify-between gap-6 border-[var(--fg)] p-5 transition-colors hover:bg-[color-mix(in_oklab,var(--color-jx)_8%,transparent)] sm:border-r lg:last:border-r-0 ${i === 0 ? "bg-white shadow-[inset_4px_0_0_var(--color-jx)]" : ""} border-b sm:border-b-0`}
                 >
                   <span className="font-mono text-[0.68rem] uppercase tracking-[0.14em] opacity-70">
                     {String(i + 1).padStart(2, "0")} · {t(`codes.${slug}`)}
