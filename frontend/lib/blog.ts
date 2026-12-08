@@ -11,9 +11,14 @@ export type Block =
   | { type: "h2"; text: string }
   | { type: "lead"; text: string }
   | { type: "ul"; items: string[] }
+  | { type: "chart" }
   | { type: "scores"; caption: string; rows: { name: string; detail: string; score: string }[] };
 
+/** The measured scores behind the chart, in the order they are drawn. */
+export type Bar = { label: string; score: number; ours: boolean };
+
 type Version = {
+  chart: { title: string; alt: string; caption: string; legendOurs: string; legendTheirs: string; bars: Bar[] };
   title: string;
   description: string;
   blocks: Block[];
@@ -35,6 +40,22 @@ export const POSTS: Post[] = [
     published: "2026-12-08",
     minutes: 4,
     en: {
+      chart: {
+        title: "Mobile performance score, out of 100",
+        alt: "Bar chart of mobile performance scores out of 100. Our sites: 91, 84, 83 and 73. Template sites: 83, 66 and 53.",
+        caption: "Lighthouse mobile performance score, median of three runs, 8 December 2026.",
+        legendOurs: "Our sites",
+        legendTheirs: "Template sites",
+        bars: [
+          { label: "Our site 1", score: 91, ours: true },
+          { label: "Our site 2", score: 84, ours: true },
+          { label: "Our site 3", score: 83, ours: true },
+          { label: "Our site 4", score: 73, ours: true },
+          { label: "Template A", score: 83, ours: false },
+          { label: "Template B", score: 66, ours: false },
+          { label: "Template C", score: 53, ours: false },
+        ],
+      },
       title: "We tested our sites against template sites. Here are the real numbers.",
       description:
         "Four of our sites and three template-built tour sites, tested on a simulated mid-range phone. The average gap is real. It is not a clean sweep, and we show where we lose.",
@@ -52,6 +73,7 @@ export const POSTS: Post[] = [
           type: "p",
           text: "That is a real gap, but it is not a clean sweep. The best template site scored the same as our third-best. The honest claim is this: building from scratch gives you a better chance of a fast site, and a fast site is a choice you still have to keep making.",
         },
+        { type: "chart" },
         { type: "h2", text: "How we tested" },
         {
           type: "ul",
@@ -123,6 +145,22 @@ export const POSTS: Post[] = [
       ],
     },
     fr: {
+      chart: {
+        title: "Score de performance mobile, sur 100",
+        alt: "Graphique en barres des scores de performance mobile sur 100. Nos sites : 91, 84, 83 et 73. Sites sur modèle : 83, 66 et 53.",
+        caption: "Score de performance mobile Lighthouse, médiane de trois mesures, 8 décembre 2026.",
+        legendOurs: "Nos sites",
+        legendTheirs: "Sites sur modèle",
+        bars: [
+          { label: "Notre site 1", score: 91, ours: true },
+          { label: "Notre site 2", score: 84, ours: true },
+          { label: "Notre site 3", score: 83, ours: true },
+          { label: "Notre site 4", score: 73, ours: true },
+          { label: "Modèle A", score: 83, ours: false },
+          { label: "Modèle B", score: 66, ours: false },
+          { label: "Modèle C", score: 53, ours: false },
+        ],
+      },
       title: "Nous avons testé nos sites face à des sites sur modèle. Voici les chiffres réels.",
       description:
         "Quatre de nos sites et trois sites de voyagistes sur modèle, testés sur un téléphone moyen simulé. L'écart moyen est réel. Ce n'est pas un sans-faute, et nous montrons où nous perdons.",
@@ -140,6 +178,7 @@ export const POSTS: Post[] = [
           type: "p",
           text: "L'écart est réel, mais ce n'est pas un sans-faute. Le meilleur site sur modèle a fait le même score que notre troisième. L'affirmation honnête est la suivante : construire à partir de zéro donne plus de chances d'obtenir un site rapide, et un site rapide reste un choix qu'il faut continuer à faire.",
         },
+        { type: "chart" },
         { type: "h2", text: "Comment nous avons testé" },
         {
           type: "ul",

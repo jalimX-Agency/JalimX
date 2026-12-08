@@ -5,6 +5,7 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { ClosingBlock } from "@/components/site/footer";
 import { Header } from "@/components/site/header";
 import { JsonLd } from "@/components/site/json-ld";
+import { ScoreChart } from "@/components/site/score-chart";
 import { Link } from "@/i18n/navigation";
 import { routing } from "@/i18n/routing";
 import { api } from "@/lib/api/client";
@@ -113,6 +114,8 @@ export default async function PostPage({ params }: Params) {
             <div className="mt-12 max-w-[64ch]">
               {v.blocks.map((b, i) => {
                 switch (b.type) {
+                  case "chart":
+                    return <ScoreChart key={i} {...v.chart} />;
                   case "lead":
                     return (
                       <p key={i} className="mt-5 text-lg leading-relaxed text-[var(--fg)]">

@@ -4,6 +4,7 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { ClosingBlock } from "@/components/site/footer";
 import { Header } from "@/components/site/header";
 import { JsonLd } from "@/components/site/json-ld";
+import { ScoreChart } from "@/components/site/score-chart";
 import { Link } from "@/i18n/navigation";
 import { routing } from "@/i18n/routing";
 import { api } from "@/lib/api/client";
@@ -81,7 +82,7 @@ export default async function BlogIndex({ params }: { params: Promise<{ locale: 
               <li key={p.slug} className="border-b border-[var(--hairline)]">
                 <Link
                   href={`/blog/${p.slug}`}
-                  className="group block py-8 md:grid md:grid-cols-[12rem_1fr] md:gap-10"
+                  className="group block py-8 md:grid md:grid-cols-[12rem_1fr_20rem] md:gap-10"
                 >
                   <span className="font-mono text-[0.7rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
                     {fmt.format(new Date(p.published))} · {t("minutes", { count: p.minutes })}
@@ -93,6 +94,9 @@ export default async function BlogIndex({ params }: { params: Promise<{ locale: 
                     <span className="mt-3 block max-w-[60ch] leading-relaxed text-[var(--fg-dim)]">
                       {p[lang].description}
                     </span>
+                  </span>
+                  <span className="mt-6 block md:mt-0">
+                    <ScoreChart {...p[lang].chart} caption={undefined} flush />
                   </span>
                 </Link>
               </li>
