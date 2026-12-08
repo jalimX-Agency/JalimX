@@ -123,6 +123,9 @@ export type WorkPerson = {
   /** Their percent of the work price, and what it comes to in MAD. */
   share?: number | null;
   share_amount?: number | null;
+  /** Day the owner recorded the share as paid out, and whether it is owed. */
+  paid_out_at?: string | null;
+  owed?: boolean;
 };
 export type WorkShares = {
   supported: boolean;
@@ -134,6 +137,10 @@ export type WorkShares = {
   total_percent: number;
 };
 export type WorkTeam = { team: WorkPerson[]; candidates: Omit<WorkPerson, "source" | "level">[]; shares?: WorkShares | null };
+export type Earnings = {
+  rows: { work_id: number; work: string; client: string; percent: number; amount: number; status: "owed" | "waiting" | "paid"; paid_at: string | null }[];
+  totals: { owed: number; waiting: number; paid: number };
+};
 export type MyShare = { work: string; percent: number; amount: number; owed: boolean };
 
 export type ItemCatalog = {
@@ -1343,7 +1350,7 @@ export const admin = {
       method: "POST",
       body: JSON.stringify({ user_ids: userIds, level }),
     }).then((r) => r.data),
-  setWorkLevel: (workId: number, userId: number, levels: { level?: "see" | "manage"; tasks?: "none" | "see" | "manage"; files?: "none" | "see" | "manage"; share?: number | null }) =>
+  setWorkLevel: (workId: number, userId: number, levels: { level?: "see" | "manage"; tasks?: "none" | "see" | "manage"; files?: "none" | "see" | "manage"; share?: number | null; paid?: boolean }) =>
     request<{ data: WorkTeam }>(`/api/v1/admin/engagements/${workId}/team/${userId}`, {
       method: "PATCH",
       body: JSON.stringify(levels),
@@ -1353,6 +1360,7 @@ export const admin = {
       method: "PATCH",
       body: JSON.stringify({ basis }),
     }).then((r) => r.data),
+  myEarnings: () => request<{ data: Earnings }>(`/api/v1/admin/my-earnings`).then((r) => r.data),
   myShare: (workId: number) =>
     request<{ data: MyShare }>(`/api/v1/admin/engagements/${workId}/my-share`).then((r) => r.data),
   clientExpenses: (clientId: number) =>

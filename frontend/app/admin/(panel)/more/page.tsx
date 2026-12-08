@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { useAdminUser, useLeadsUnread } from "@/app/admin/(panel)/layout";
@@ -15,12 +16,17 @@ export default function MorePage() {
   const user = useAdminUser();
   const leads = useLeadsUnread();
   const router = useRouter();
+  const [earn, setEarn] = useState(false);
+  useEffect(() => {
+    admin.myEarnings().then((r) => setEarn(r.rows.length > 0), () => {});
+  }, []);
   const settings = allowedSettings(user?.permissions)[0]?.items[0]?.href;
 
   const rows: { href: string; label: string; note?: string; badge?: number; show: boolean }[] = [
     { href: "/admin/leads", label: "Leads", badge: leads, show: can(user, "leads.view") },
     { href: "/admin/invoices", label: "Money", note: "Invoices, reports", show: can(user, "money.view") },
     { href: settings ?? "/admin/settings", label: "Settings", note: "Site, invoicing, templates", show: !!settings },
+    { href: "/admin/earnings", label: "My earnings", note: "Your share of each work", show: earn },
     { href: "/admin/security", label: "Security", note: "Your password", show: true },
     { href: "/admin/tasks", label: "Tasks (old view)", note: "The list and board, until the Calendar has proved itself", show: can(user, "tasks.view") },
   ];

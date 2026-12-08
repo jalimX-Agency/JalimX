@@ -117,6 +117,7 @@ Route::prefix('v1')->group(function () {
 
             // What I am owed on a work: my own line only.
             Route::get('/engagements/{engagement}/my-share', [WorkTeamController::class, 'mine']);
+            Route::get('/my-earnings', [WorkTeamController::class, 'earnings']);
 
             // The team: who can sign in, and what each role may do.
             Route::middleware('can:team.manage')->group(function () {

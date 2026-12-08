@@ -302,6 +302,28 @@ export function WorkTeamPanel({
                   </p>
                 </div>
               )}
+              {editedPerson.share ? (
+                <div className="border-t border-[var(--hairline)] px-5 py-4" data-testid="payout">
+                  <b className="text-sm font-semibold">Payout</b>
+                  {editedPerson.paid_out_at ? (
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
+                      <p className="text-sm text-[var(--fg-dim)]">Paid out on {editedPerson.paid_out_at}. This is a note only: no money moves from here.</p>
+                      <button type="button" disabled={busy} className="min-h-11 rounded-[6px] border border-[var(--hairline)] px-4 text-sm" onClick={() => run(() => admin.setWorkLevel(workId, editedPerson.id, { paid: false }), "Payout note removed.")}>
+                        Undo
+                      </button>
+                    </div>
+                  ) : editedPerson.owed ? (
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
+                      <p className="text-sm text-[var(--fg-dim)]">The client has paid in full. Note it here once you have paid {editedPerson.name}.</p>
+                      <button type="button" disabled={busy} className="cta" onClick={() => run(() => admin.setWorkLevel(workId, editedPerson.id, { paid: true }), `Marked as paid to ${editedPerson.name}.`)}>
+                        Mark as paid
+                      </button>
+                    </div>
+                  ) : (
+                    <p className="mt-2 text-sm text-[var(--fg-faint)]">Not owed yet: the client has not paid the whole work.</p>
+                  )}
+                </div>
+              ) : null}
               <p className="px-5 py-3 text-xs text-[var(--fg-faint)]">Passwords (Logins) stay separate: set them per person in Settings, Team.</p>
             </div>
             <div className="flex justify-end gap-2 px-5 py-4">

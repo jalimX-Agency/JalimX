@@ -55,6 +55,8 @@ class WorkTeamController extends Controller
                     'files' => $row->files_level ?? $row->level,
                     'share' => $row->share_percent !== null ? (float) $row->share_percent : null,
                     'share_amount' => $row->share_percent !== null ? WorkShares::amount($sum['base'], (float) $row->share_percent) / 100 : null,
+                    'paid_out_at' => $row->paid_out_at ? \Illuminate\Support\Carbon::parse($row->paid_out_at)->toDateString() : null,
+                    'owed' => $row->share_percent !== null && $sum['fully_paid'],
                     'max' => ['work' => 'manage', 'tasks' => $this->ceiling($u, 'tasks'), 'files' => $this->ceiling($u, 'files')],
                 ];
             } elseif ($u->can('clients.view')) {
@@ -134,8 +136,12 @@ class WorkTeamController extends Controller
             'tasks' => ['nullable', 'in:none,see,manage'],
             'files' => ['nullable', 'in:none,see,manage'],
             'share' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'paid' => ['nullable', 'boolean'],
         ]);
         $set = ['updated_at' => now()];
+        if ($request->has('paid')) {
+            $this->setPayout($request, $engagement, $user, (bool) $data['paid'], $set);
+        }
         if ($request->has('share')) {
             $this->setShare($request, $engagement, $user, $data['share'] ?? null, $set);
         }
@@ -203,9 +209,36 @@ class WorkTeamController extends Controller
     }
 
     /** Setting a share is money work: it needs money.manage, and the shares of a work stay within 100%. */
+    /** Records, or undoes, that this person's share was paid out. Only an explicit press of "Mark as paid". */
+    private function setPayout(Request $request, Engagement $engagement, User $user, bool $paid, array &$set): void
+    {
+        abort_unless($request->user()->can('money.manage'), 403);
+        if (! $paid) {
+            $set['paid_out_at'] = null;
+            $set['paid_out_amount'] = null;
+
+            return;
+        }
+        $row = DB::table('client_item_access')->where(['user_id' => $user->id, 'kind' => 'engagement', 'item_id' => $engagement->id])->first();
+        abort_if($row === null, 404);
+        $sum = WorkShares::summary($engagement);
+        if ($row->share_percent === null || (float) $row->share_percent <= 0) {
+            throw ValidationException::withMessages(['paid' => $user->name.' has no share on this work.']);
+        }
+        if (! $sum['fully_paid']) {
+            throw ValidationException::withMessages(['paid' => 'The share is not owed yet: the client has not paid the whole work.']);
+        }
+        $set['paid_out_at'] = now();
+        $set['paid_out_amount'] = WorkShares::amount($sum['base'], (float) $row->share_percent);
+    }
+
     private function setShare(Request $request, Engagement $engagement, User $user, ?float $percent, array &$set): void
     {
         abort_unless($request->user()->can('money.manage'), 403);
+        $paidRow = DB::table('client_item_access')->where(['user_id' => $user->id, 'kind' => 'engagement', 'item_id' => $engagement->id])->first();
+        if ($paidRow?->paid_out_at) {
+            throw ValidationException::withMessages(['share' => 'This share was already paid out. Undo the payout first.']);
+        }
         if ($percent !== null && $percent > 0) {
             if (! WorkShares::supported($engagement)) {
                 throw ValidationException::withMessages(['share' => 'Shares need a work with a fixed price.']);
@@ -236,5 +269,50 @@ class WorkTeamController extends Controller
         abort_if($share === null, 404);
 
         return response()->json(['data' => ['work' => $engagement->title] + $share]);
+    }
+
+    /**
+     * Everything the signed-in person is owed across works: their own lines
+     * only. Never the price, the costs or anyone else's share.
+     */
+    public function earnings(Request $request): JsonResponse
+    {
+        $rows = DB::table('client_item_access')
+            ->where(['user_id' => $request->user()->id, 'kind' => 'engagement'])
+            ->where('share_percent', '>', 0)->get();
+        $works = Engagement::with('client:id,name')->whereIn('id', $rows->pluck('item_id'))->get()->keyBy('id');
+
+        $out = [];
+        $tot = ['owed' => 0, 'waiting' => 0, 'paid' => 0];
+        foreach ($rows as $r) {
+            $e = $works->get($r->item_id);
+            if (! $e) {
+                continue;
+            }
+            $s = WorkShares::summary($e);
+            if ($r->paid_out_at) {
+                $status = 'paid';
+                $cents = (int) ($r->paid_out_amount ?? WorkShares::amount($s['base'], (float) $r->share_percent));
+            } else {
+                $status = $s['fully_paid'] ? 'owed' : 'waiting';
+                $cents = WorkShares::amount($s['base'], (float) $r->share_percent);
+            }
+            $tot[$status] += $cents;
+            $out[] = [
+                'work_id' => $e->id,
+                'work' => (string) $e->title,
+                'client_id' => $e->client_id,
+                'client' => (string) $e->client?->name,
+                'percent' => (float) $r->share_percent,
+                'amount' => $cents / 100,
+                'status' => $status,
+                'paid_at' => $r->paid_out_at ? \Illuminate\Support\Carbon::parse($r->paid_out_at)->toDateString() : null,
+            ];
+        }
+
+        return response()->json(['data' => [
+            'rows' => $out,
+            'totals' => ['owed' => $tot['owed'] / 100, 'waiting' => $tot['waiting'] / 100, 'paid' => $tot['paid'] / 100],
+        ]]);
     }
 }
