@@ -362,3 +362,35 @@
     align-items: center;
   }
 }
+
+/* Clients marquee: two identical sets side by side, the track moves by one
+   set's width, so the loop has no seam. Slow; paused on hover, focus and
+   touch; a static, wrapping row when reduced motion is set. */
+.marquee-track {
+  display: flex;
+  width: max-content;
+  animation: marquee-move 60s linear infinite;
+}
+.marquee-set {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 2.5rem;
+  padding-right: 2.5rem;
+}
+@media (min-width: 640px) {
+  .marquee-set { gap: 3.5rem; padding-right: 3.5rem; }
+}
+.marquee:hover .marquee-track,
+.marquee:focus-within .marquee-track,
+.marquee:active .marquee-track {
+  animation-play-state: paused;
+}
+@keyframes marquee-move {
+  to { transform: translateX(-50%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .marquee-track { animation: none; width: auto; }
+  .marquee-set { flex-wrap: wrap; row-gap: 1.5rem; }
+  .marquee-set[aria-hidden="true"], .marquee-dup { display: none; }
+}
