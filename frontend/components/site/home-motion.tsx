@@ -21,7 +21,7 @@ export function HomeMotion() {
     let cancelled = false;
     const observers: IntersectionObserver[] = [];
 
-    import("animejs").then(({ animate, stagger, utils }) => {
+    Promise.all([import("animejs/animation"), import("animejs/utils")]).then(([{ animate }, { stagger, set }]) => {
       if (cancelled) return;
       const all = <T extends Element>(sel: string) => Array.from(document.querySelectorAll<T>(sel));
 
@@ -29,9 +29,9 @@ export function HomeMotion() {
       const lx = all<HTMLElement>('[data-m="hline-x"]');
       const ly = all<HTMLElement>('[data-m="hline-y"]');
       const notes = all<HTMLElement>('[data-m="hnote"]');
-      utils.set(lx, { scaleX: 0 });
-      utils.set(ly, { scaleY: 0 });
-      utils.set(notes, { opacity: 0, translateY: 10 });
+      set(lx, { scaleX: 0 });
+      set(ly, { scaleY: 0 });
+      set(notes, { opacity: 0, translateY: 10 });
       animate(lx, { scaleX: 1, duration: 1400, ease: "outExpo", delay: 300 });
       animate(ly, { scaleY: 1, duration: 1400, ease: "outExpo", delay: 450 });
       animate(notes, { opacity: 1, translateY: 0, duration: 800, ease: "outCubic", delay: stagger(140, { start: 900 }) });
@@ -51,14 +51,14 @@ export function HomeMotion() {
 
       // Sheet headers.
       for (const el of all<HTMLElement>('[data-m="head"]')) {
-        utils.set(el, { opacity: 0, translateY: 18 });
+        set(el, { opacity: 0, translateY: 18 });
         onEnter(el, () => animate(el, { opacity: 1, translateY: 0, duration: 800, ease: "outExpo" }));
       }
 
       // Sets that arrive in turn: register rows, layer list.
       for (const group of all<HTMLElement>("[data-m-group]")) {
         const items = Array.from(group.querySelectorAll<HTMLElement>("[data-m-item]"));
-        utils.set(items, { opacity: 0, translateY: 26 });
+        set(items, { opacity: 0, translateY: 26 });
         onEnter(group, () =>
           animate(items, { opacity: 1, translateY: 0, duration: 800, ease: "outExpo", delay: stagger(110) })
         );

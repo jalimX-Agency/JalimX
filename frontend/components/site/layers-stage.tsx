@@ -38,9 +38,9 @@ export function LayersStage({
     const playSvg = () => {
       const plates = Array.from(root.querySelectorAll<SVGGElement>("[data-plate]"));
       if (plates.length === 0) return;
-      import("animejs").then(({ animate, stagger, utils }) => {
+      Promise.all([import("animejs/animation"), import("animejs/utils")]).then(([{ animate }, { stagger, set }]) => {
         if (cancelled) return;
-        plates.forEach((p, i) => utils.set(p, { translateY: (2 - i) * 46, opacity: 0 }));
+        plates.forEach((p, i) => set(p, { translateY: (2 - i) * 46, opacity: 0 }));
         const io = new IntersectionObserver(
           ([entry]) => {
             if (!entry.isIntersecting) return;
@@ -62,7 +62,12 @@ export function LayersStage({
 
     const conn = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } })
       .connection;
-    const slow = Boolean(conn?.saveData) || /(^|-)(2g|3g)$/.test(conn?.effectiveType ?? "");
+    const mem = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
+    const slow =
+      Boolean(conn?.saveData) ||
+      /(^|-)(2g|3g)$/.test(conn?.effectiveType ?? "") ||
+      (navigator.hardwareConcurrency ?? 4) < 4 ||
+      (mem !== undefined && mem < 4);
     const gl = (() => {
       try {
         const c = document.createElement("canvas");
@@ -79,6 +84,7 @@ export function LayersStage({
         ([entry]) => {
           if (!entry.isIntersecting) return;
           io.disconnect();
+          // Nothing downloads for 3D until the section is almost on screen.
           import("./layers-3d")
             .then((m) => {
               if (cancelled || !canvas.current) return;
@@ -90,11 +96,12 @@ export function LayersStage({
               );
               setReady(true);
             })
-            .catch(() => {
+            .catch((err) => {
+              console.warn("layers-3d failed", err);
               if (!cancelled) playSvg();
             });
         },
-        { rootMargin: "600px" }
+        { rootMargin: "150px 0px" }
       );
       io.observe(root);
       observers.push(io);
