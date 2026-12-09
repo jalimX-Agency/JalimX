@@ -4,6 +4,7 @@ import path from "node:path";
 import Image from "next/image";
 import { getTranslations } from "next-intl/server";
 
+import { MarqueeFrame } from "@/components/site/marquee-frame";
 import type { Project } from "@/lib/api/client";
 
 /**
@@ -67,11 +68,7 @@ export async function ClientStrip({ projects }: Props) {
 
   return (
     <div className="border-t border-[var(--hairline)] pt-8">
-      <p className="font-mono text-[0.62rem] uppercase tracking-[0.18em] text-[var(--fg-faint)]">
-        {t("label")}
-      </p>
-
-      <div className="marquee mt-6 overflow-hidden" role="group" aria-label={t("label")}>
+      <MarqueeFrame label={t("label")} pause={t("pause")} play={t("play")}>
         <div className="marquee-track">
           {[0, 1].map((copy) => (
             <ul key={copy} className="marquee-set" aria-hidden={copy === 1 ? true : undefined}>
@@ -89,7 +86,7 @@ export async function ClientStrip({ projects }: Props) {
             </ul>
           ))}
         </div>
-      </div>
+      </MarqueeFrame>
     </div>
   );
 }

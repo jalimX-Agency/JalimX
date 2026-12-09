@@ -18,7 +18,9 @@
     "seeWork": "Voir les réalisations"
   },
   "clients": {
-    "label": "Réalisé pour"
+    "label": "Réalisé pour",
+    "pause": "Pause",
+    "play": "Lecture"
   },
   "services": {
     "heading": "Ce que nous faisons",
