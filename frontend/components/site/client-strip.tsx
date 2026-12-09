@@ -61,25 +61,35 @@ export async function ClientStrip({ projects }: Props) {
   // A row of nothing is worse than no row.
   if (clients.length === 0) return null;
 
+  // One set must be wider than the widest screen, so repeat the logos in
+  // their order until it is; the whole set is then shown twice for the loop.
+  const fill = Array.from({ length: Math.max(1, Math.ceil(8 / clients.length)) }, () => clients).flat();
+
   return (
     <div className="border-t border-[var(--hairline)] pt-8">
       <p className="font-mono text-[0.62rem] uppercase tracking-[0.18em] text-[var(--fg-faint)]">
         {t("label")}
       </p>
 
-      <ul className="mt-6 flex flex-wrap items-center gap-x-10 gap-y-6 sm:gap-x-14">
-        {clients.map((client) => (
-          <li key={client.key}>
-            <Image
-              src={client.src}
-              alt={client.name}
-              width={client.width}
-              height={client.height}
-              className="h-9 w-auto opacity-60 grayscale transition duration-300 hover:opacity-100 hover:grayscale-0 sm:h-10"
-            />
-          </li>
-        ))}
-      </ul>
+      <div className="marquee mt-6 overflow-hidden" role="group" aria-label={t("label")}>
+        <div className="marquee-track">
+          {[0, 1].map((copy) => (
+            <ul key={copy} className="marquee-set" aria-hidden={copy === 1 ? true : undefined}>
+              {fill.map((client, i) => (
+                <li key={`${client.key}-${i}`} className={i >= clients.length ? "marquee-dup" : undefined}>
+                  <Image
+                    src={client.src}
+                    alt={copy === 0 && i < clients.length ? client.name : ""}
+                    width={client.width}
+                    height={client.height}
+                    className="h-9 w-auto max-w-none opacity-60 grayscale transition duration-300 hover:opacity-100 hover:grayscale-0 sm:h-10"
+                  />
+                </li>
+              ))}
+            </ul>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }
