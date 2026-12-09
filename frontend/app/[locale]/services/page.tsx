@@ -1,23 +1,30 @@
 import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 
+import type { ReactNode } from "react";
+
+import { ServiceVisual } from "@/components/site/service-visuals";
+import { ServicesIndex, type IndexRow } from "@/components/site/services-index";
 import { ClosingBlock } from "@/components/site/footer";
 import { Header } from "@/components/site/header";
 import { JsonLd } from "@/components/site/json-ld";
-import { Link } from "@/i18n/navigation";
 import { routing } from "@/i18n/routing";
-import type { Locale, Service } from "@/lib/api/client";
-import { api, t as pickLocale } from "@/lib/api/client";
+import type { Locale } from "@/lib/api/client";
+import { api } from "@/lib/api/client";
 import { degrade } from "@/lib/api/degrade";
 import { absoluteUrl, pageAlternates, pageOpenGraph, SITE_NAME } from "@/lib/seo";
 import { SERVICE_SLUGS, servicePath } from "@/lib/services";
+
+const SHOW_PLACEHOLDERS = process.env.VERCEL_ENV !== "production";
 import { numbers, text } from "@/lib/settings";
 
 /**
- * The services index: the four services, each pointing at its own page.
+ * The services index as an index wall: four large names, one open at a time,
+ * then how the four compound.
  *
- * The depth is on the service pages, one per search a buyer actually makes;
- * this page only has to say what the four are and send people on.
+ * The depth stays on the service pages; each panel links to its own.
+ * Its structure differs from the home page on purpose (each page has its own
+ * layout), while the type, palette and corner radius are the site's.
  */
 
 export function generateStaticParams() {
@@ -45,14 +52,6 @@ export async function generateMetadata({
   };
 }
 
-async function getServices(): Promise<Service[]> {
-  try {
-    return await api.services.list();
-  } catch (error) {
-    return degrade(error, []);
-  }
-}
-
 export default async function ServicesPage({
   params,
 }: {
@@ -61,27 +60,46 @@ export default async function ServicesPage({
   const { locale } = await params;
   setRequestLocale(locale);
 
-  const t = await getTranslations("servicePages");
-  const seo = await getTranslations("seo");
+  const t = await getTranslations("svc");
+  const sp = await getTranslations("servicePages");
   const active = locale as Locale;
 
-  const [services, settings] = await Promise.all([
-    getServices(),
-    api.settings.all().catch((error) => degrade(error, {} as Record<string, unknown>)),
-  ]);
-
-  // Always the four, in order: the dashboard's wording where the API answered,
-  // the page titles otherwise, so the index is never an empty list.
-  const listed = SERVICE_SLUGS.map((slug) => {
-    const service = services.find((s) => s.slug === slug);
+  const settings = await api.settings
+    .all()
+    .catch((error) => degrade(error, {} as Record<string, unknown>));
+  const pageUrl = absoluteUrl(active, "/services");
+  const chain = ["web", "brand", "content", "search"] as const;
+  const faq = t.raw("faq.items") as { q: string; a: string }[];
+  const strip = t.raw("idx.strip") as [string, string][];
+  const rows: IndexRow[] = SERVICE_SLUGS.map((slug, i) => {
+    const meta = (t.raw(`idx.meta.${slug}`) as [string, string][]).map(([k, v]) => ({ k, v: v as ReactNode }));
+    if (slug === "web-development" && SHOW_PLACEHOLDERS) {
+      meta.push({
+        k: t("draft"),
+        v: (
+          <>
+            {t("nine")}{" "}
+            <span className="inline-block rounded-[3px] border border-dashed border-[var(--signal-ink)] px-1.5 py-0.5 align-middle font-mono text-[0.58rem] uppercase tracking-[0.14em] text-[var(--signal-ink)]">
+              {t("example")}
+            </span>
+          </>
+        ),
+      });
+    }
     return {
       slug,
-      title: service ? pickLocale(service.title, active) : seo(`service.${slug}.title`),
-      tagline: service ? pickLocale(service.tagline, active) : "",
-      body: service ? pickLocale(service.body, active) : seo(`service.${slug}.description`),
+      href: servicePath(slug),
+      code: t(`codes.${slug}`),
+      no: String(i + 1).padStart(2, "0"),
+      name: t(`names.${slug}`),
+      line: t(`idx.lines.${slug}`),
+      items: t.raw(`idx.items.${slug}`) as string[],
+      meta,
+      request: t("request"),
+      see: t("idx.seeService", { name: t(`names.${slug}`) }),
+      visual: <ServiceVisual slug={slug} t={t} />,
     };
   });
-  const pageUrl = absoluteUrl(active, "/services");
 
   return (
     <>
@@ -91,7 +109,7 @@ export default async function ServicesPage({
           "@type": "BreadcrumbList",
           itemListElement: [
             { "@type": "ListItem", position: 1, name: SITE_NAME, item: absoluteUrl(active, "/") },
-            { "@type": "ListItem", position: 2, name: t("eyebrow"), item: pageUrl },
+            { "@type": "ListItem", position: 2, name: sp("eyebrow"), item: pageUrl },
           ],
         }}
       />
@@ -99,64 +117,81 @@ export default async function ServicesPage({
       <div className="surface-light">
         <Header />
 
-        <main className="mx-auto max-w-6xl px-6 py-16 sm:px-10 md:py-24">
-          <header>
-            <p className="font-mono text-[0.72rem] uppercase tracking-[0.18em] text-[var(--fg-faint)]">
+        <main>
+          <div className="mx-auto max-w-6xl px-6 pb-4 pt-16 sm:px-10 md:pt-24">
+            <p className="font-mono text-[0.72rem] uppercase tracking-[0.18em] text-[var(--signal-ink)]">
               {t("eyebrow")}
             </p>
-            <h1 className="mt-6 max-w-[22ch] font-display text-[clamp(2.2rem,5vw,3.6rem)] font-semibold leading-[1.04] tracking-[-0.02em] text-balance">
-              {t("heading")}
+            <h1 className="mt-4 max-w-[20ch] font-display text-[clamp(2.4rem,6vw,4rem)] font-semibold leading-none tracking-[-0.03em]">
+              {t("idx.heading")}
             </h1>
-          </header>
+            <p className="mt-5 max-w-[50ch] text-lg text-[var(--fg-dim)]">{t("idx.intro")}</p>
+          </div>
 
-          <p className="mt-8 max-w-[58ch] text-lg leading-relaxed text-[var(--fg-dim)]">
-            {t("intro")}
-          </p>
+          <div className="mx-auto max-w-6xl px-6 sm:px-10">
+            <div className="mt-10 md:mt-12">
+              <ServicesIndex rows={rows} />
+            </div>
 
-          <ul className="mt-20 flex flex-col">
-            {listed.map((service, i) => (
-              <li key={service.slug} className="border-t border-[var(--hairline)]">
-                <Link
-                  href={servicePath(service.slug)}
-                  className="group grid gap-4 py-10 md:grid-cols-12 md:gap-10"
-                >
-                  <span className="font-mono text-[0.72rem] tabular-nums text-[var(--fg-faint)] md:col-span-1">
-                    {String(i + 1).padStart(2, "0")}
-                  </span>
-                  <div className="md:col-span-7">
-                    <h2 className="font-display text-[1.7rem] font-semibold leading-tight tracking-tight group-hover:underline group-hover:underline-offset-4">
-                      {service.title}
-                    </h2>
-                    {service.tagline && (
-                      <p className="mt-3 text-lg text-[var(--fg-dim)]">{service.tagline}</p>
-                    )}
-                    <p className="mt-3 max-w-[58ch] text-sm leading-relaxed text-[var(--fg-dim)]">
-                      {service.body}
-                    </p>
-                  </div>
-                  <span className="inline-flex items-center gap-2 self-start font-mono text-[0.68rem] uppercase tracking-[0.12em] text-[var(--link)] md:col-span-4 md:justify-self-end">
-                    {t("open")}
+            <dl className="mt-14 grid overflow-hidden rounded-[6px] border border-[var(--fg)] bg-white md:grid-cols-3">
+              {strip.map(([k, v]) => (
+                <div key={k} className="border-b border-[var(--fg)] px-6 py-5 last:border-b-0 md:border-b-0 md:border-r md:last:border-r-0">
+                  <dt className="font-mono text-[0.72rem] uppercase tracking-[0.12em]">{k}</dt>
+                  <dd className="mt-1 font-display text-2xl font-semibold">{v}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+
+          <section className="border-y border-[var(--hairline)] py-20">
+            <div className="mx-auto max-w-6xl px-6 sm:px-10">
+              <p className="font-mono text-[0.7rem] uppercase tracking-[0.16em] text-[var(--signal-ink)]">
+                {t("chain.eyebrow")}
+              </p>
+              <h2 className="mt-3 max-w-[20ch] font-display text-[clamp(1.9rem,4vw,2.75rem)] font-semibold leading-[1.05] tracking-[-0.02em] text-balance">
+                {t("idx.chainHeading")}
+              </h2>
+              <ol className="relative mt-12 grid gap-10 sm:grid-cols-2 lg:grid-cols-4 lg:gap-0">
+                <span
+                  aria-hidden="true"
+                  className="absolute left-[12%] right-[12%] top-[27px] hidden border-t-2 border-dashed border-[var(--color-signal)] lg:block"
+                />
+                {chain.map((key, i) => (
+                  <li key={key} className="relative flex flex-col items-center gap-3 px-3 text-center">
                     <span
-                      aria-hidden="true"
-                      className="transition-transform duration-200 group-hover:translate-x-1"
+                      className={`grid h-[54px] w-[54px] place-items-center rounded-full border-2 font-mono text-sm font-semibold ${"border-[var(--fg)] bg-white"}`}
                     >
-                      →
+                      {t(`names.${SERVICE_SLUGS[i]}`).charAt(0)}
                     </span>
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
+                    <span className="font-display text-lg font-semibold">{t(`names.${SERVICE_SLUGS[i]}`)}</span>
+                    <p className="max-w-[22ch] text-sm text-[var(--fg-dim)]">{t(`chain.${key}`)}</p>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </section>
 
-          <p className="mt-6 border-t border-[var(--hairline)] pt-8">
-            <Link
-              href="/tourism-websites"
-              className="inline-flex items-center gap-2 text-sm text-[var(--link)] underline-offset-4 hover:underline"
-            >
-              {t("tourismLink")}
-              <span aria-hidden="true">→</span>
-            </Link>
-          </p>
+          <section className="mx-auto grid max-w-6xl gap-10 px-6 py-20 sm:px-10 lg:grid-cols-[13rem_1fr] lg:gap-16">
+            <h2 className="font-mono text-[0.7rem] uppercase tracking-[0.16em] text-[var(--fg-dim)]">
+              {t("faq.heading")}
+            </h2>
+            <div>
+              {faq.map((item, i) => (
+                <details
+                  key={item.q}
+                  open={i === 0}
+                  className="group border-t border-[var(--fg)] py-5 last:border-b"
+                >
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-display text-xl font-semibold">
+                    {item.q}
+                    <span aria-hidden="true" className="text-[var(--signal-ink)] group-open:hidden">+</span>
+                    <span aria-hidden="true" className="hidden text-[var(--signal-ink)] group-open:inline">−</span>
+                  </summary>
+                  <p className="mt-3 max-w-[60ch] text-[var(--fg-dim)]">{item.a}</p>
+                </details>
+              ))}
+            </div>
+          </section>
         </main>
       </div>
 
