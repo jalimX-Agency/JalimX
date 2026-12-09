@@ -161,7 +161,7 @@ export default function ReportsPage() {
   const noData = !!s && num(s.billed) === 0 && num(s.collected) === 0 && num(s.expenses) === 0;
 
   return (
-    <div className={loading && report ? "pb-24 sm:pb-8" : "pb-24 sm:pb-8"}>
+    <div className="pb-40 sm:pb-8">
       <MoneyTabs />
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
@@ -394,9 +394,9 @@ export default function ReportsPage() {
         </div>
       ) : null}
 
-      {/* On a phone the add button stays in reach, as in the budget apps. */}
+      {/* On a phone the add button stays in reach, above the bottom tab bar (which would otherwise cover it). */}
       {mayManage && (
-        <div className="fixed inset-x-0 bottom-0 z-10 border-t border-[var(--hairline)] bg-[var(--ground)] p-3 sm:hidden">
+        <div className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-20 border-t border-[var(--hairline)] bg-[var(--ground)] p-3 sm:hidden">
           <button
             type="button"
             onClick={() => setEditing({ expense: null })}
