@@ -4,6 +4,7 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { ClosingBlock } from "@/components/site/footer";
 import { Header } from "@/components/site/header";
 import { CinematicHero } from "@/components/site/cinematic-hero";
+import { HomeMotion } from "@/components/site/home-motion";
 import { ClientStrip } from "@/components/site/client-strip";
 import { ProcessSection } from "@/components/site/process-section";
 import {
@@ -146,6 +147,7 @@ export default async function Home({
           <div className="mx-auto max-w-6xl px-6 pb-24 pt-20 sm:px-10 md:pb-28">
             <ClientStrip projects={published} />
           </div>
+          <HomeMotion />
           <LayersSheet />
           <BomSection services={services} locale={active} />
           <RegisterSection projects={featured} shots={shots} locale={active} />
