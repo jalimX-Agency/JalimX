@@ -5,13 +5,22 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 /**
  * The exploded-layers drawing.
  *
- * The server renders the SVG drawing. On top of it:
- *  - normally, the plates separate and the callouts follow, in real 3D that is
- *    loaded only when the section nears the viewport;
- *  - on slow or data-saving connections, or without WebGL, the SVG plates
- *    separate instead (anime.js), with nothing extra downloaded for 3D;
- *  - with reduced motion, nothing moves: the static drawing stays.
+ * The server renders the SVG. As the drawing moves through the viewport:
+ *  - with WebGL available, five real plates separate in 3D, and the module is
+ *    loaded only when the section is close;
+ *  - without WebGL, or on a slow or data-saving connection, the SVG plates
+ *    separate instead, with nothing extra downloaded;
+ *  - with reduced motion, nothing moves and the static drawing stays.
+ *
+ * Both moving paths follow the drawing's own position on screen, so the
+ * separation happens while the reader is looking at it, not before it arrives.
+ * The SVG stays visible until the 3D has drawn its first frame, and comes back
+ * if the 3D fails or loses its context.
  */
+
+/** How far each SVG plate moves from its neighbour at full open, in px. */
+const STEP = 16;
+
 export function LayersStage({
   children,
   labels,
@@ -33,83 +42,131 @@ export function LayersStage({
 
     let cancelled = false;
     let stage: { dispose: () => void } | undefined;
-    const observers: IntersectionObserver[] = [];
+    const cleanups: (() => void)[] = [];
 
-    const playSvg = () => {
-      const plates = Array.from(root.querySelectorAll<SVGGElement>("[data-plate]"));
+    const plates = Array.from(root.querySelectorAll<SVGGElement>("[data-plate]"));
+
+    // 0 when the drawing's top edge reaches 85% of the viewport height, 1 when
+    // it is a third of the way up. The separation happens in between.
+    const progress = () => {
+      const top = root.getBoundingClientRect().top;
+      const vh = window.innerHeight || 1;
+      return Math.min(1, Math.max(0, (vh * 0.85 - top) / (vh * 0.5)));
+    };
+
+    /**
+     * The SVG plates separate with the scroll: plain transform attributes, no
+     * library to download. They ease from stacked to the current position, so
+     * the drawing also moves when the reader arrives from below.
+     */
+    const runSvg = () => {
       if (plates.length === 0) return;
-      Promise.all([import("animejs/animation"), import("animejs/utils")]).then(([{ animate }, { stagger, set }]) => {
-        if (cancelled) return;
-        plates.forEach((p, i) => set(p, { translateY: (2 - i) * 46, opacity: 0 }));
-        const io = new IntersectionObserver(
-          ([entry]) => {
-            if (!entry.isIntersecting) return;
-            io.disconnect();
-            animate(plates, {
-              translateY: 0,
-              opacity: 1,
-              duration: 1100,
-              ease: "outCubic",
-              delay: stagger(110, { from: "center" }),
-            });
-          },
-          { threshold: 0.25 }
-        );
-        io.observe(root);
-        observers.push(io);
+      let current = 0;
+      let raf = 0;
+      let last = 0;
+      let visible = false;
+      const draw = (p: number) => {
+        plates.forEach((g, i) => {
+          g.setAttribute("transform", `translate(0 ${((i - 2) * STEP * p).toFixed(2)})`);
+        });
+      };
+      const frame = (now: number) => {
+        raf = 0;
+        const dt = last ? Math.min(0.05, (now - last) / 1000) : 0.016;
+        last = now;
+        const target = progress();
+        current += (target - current) * Math.min(1, dt * 6);
+        if (Math.abs(target - current) < 0.002) current = target;
+        draw(current);
+        if (current !== target) raf = requestAnimationFrame(frame);
+        else last = 0;
+      };
+      const tick = () => {
+        if (visible && !raf) raf = requestAnimationFrame(frame);
+      };
+      draw(0);
+      const io = new IntersectionObserver(([entry]) => {
+        visible = entry.isIntersecting;
+        if (visible) tick();
+      });
+      io.observe(root);
+      window.addEventListener("scroll", tick, { passive: true });
+      window.addEventListener("resize", tick);
+      cleanups.push(() => {
+        io.disconnect();
+        window.removeEventListener("scroll", tick);
+        window.removeEventListener("resize", tick);
+        if (raf) cancelAnimationFrame(raf);
       });
     };
 
+    // A slow connection is the only thing worth skipping the 3D for. Device
+    // memory and core counts are not usable here: Safari reports neither
+    // deviceMemory nor a core count that says anything about the GPU, so every
+    // iPhone used to be treated as weak. Ask for a real WebGL context instead.
     const conn = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } })
       .connection;
-    const mem = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
-    const slow =
-      Boolean(conn?.saveData) ||
-      /(^|-)(2g|3g)$/.test(conn?.effectiveType ?? "") ||
-      (navigator.hardwareConcurrency ?? 4) < 4 ||
-      (mem !== undefined && mem < 4);
-    const gl = (() => {
+    const thrifty = Boolean(conn?.saveData) || /(^|-)(2g|3g)$/.test(conn?.effectiveType ?? "");
+    const webgl = (() => {
       try {
-        const c = document.createElement("canvas");
-        return Boolean(c.getContext("webgl2") || c.getContext("webgl"));
+        const probe = document.createElement("canvas");
+        const gl = probe.getContext("webgl2") ?? probe.getContext("webgl");
+        if (!gl) return false;
+        // Hand the probe context back: iOS allows only a handful per page.
+        gl.getExtension("WEBGL_lose_context")?.loseContext();
+        return true;
       } catch {
         return false;
       }
     })();
 
-    if (slow || !gl) {
-      playSvg();
+    if (thrifty || !webgl) {
+      runSvg();
     } else {
+      const fallback = () => {
+        if (cancelled) return;
+        stage?.dispose();
+        stage = undefined;
+        if (canvas.current) canvas.current.replaceChildren();
+        setReady(false);
+        runSvg();
+      };
+
       const io = new IntersectionObserver(
         ([entry]) => {
           if (!entry.isIntersecting) return;
           io.disconnect();
-          // Nothing downloads for 3D until the section is almost on screen.
+          // Nothing downloads for 3D until the drawing is almost on screen.
           import("./layers-3d")
             .then((m) => {
               if (cancelled || !canvas.current) return;
-              const section = root.closest("section") ?? root;
               stage = m.createLayers(
                 canvas.current,
                 tags.current.filter((t): t is HTMLSpanElement => Boolean(t)),
-                section as HTMLElement
+                progress,
+                fallback
               );
-              setReady(true);
+              // Fade the drawing out only once the 3D has drawn a frame.
+              requestAnimationFrame(() =>
+                requestAnimationFrame(() => {
+                  if (!cancelled) setReady(true);
+                })
+              );
             })
             .catch((err) => {
               console.warn("layers-3d failed", err);
-              if (!cancelled) playSvg();
+              fallback();
             });
         },
-        { rootMargin: "150px 0px" }
+        { rootMargin: "300px 0px" }
       );
       io.observe(root);
-      observers.push(io);
+      cleanups.push(() => io.disconnect());
     }
 
     return () => {
       cancelled = true;
-      observers.forEach((o) => o.disconnect());
+      cleanups.forEach((fn) => fn());
       stage?.dispose();
     };
   }, []);

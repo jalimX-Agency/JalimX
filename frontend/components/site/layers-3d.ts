@@ -14,8 +14,8 @@ import {
 
 /**
  * The one place the site uses real 3D: five plates that separate as the
- * section scrolls in. Loaded only when the section is close to the viewport,
- * and never when reduced motion is set or the connection is slow; the static
+ * drawing scrolls in. Loaded only when the drawing is close to the viewport,
+ * and never when reduced motion is set or the connection is slow; the SVG
  * drawing stays as the fallback.
  *
  * Flat paper plates with ink edges (jx blue on the first and last), seen from
@@ -41,7 +41,8 @@ const clamp = (v: number) => Math.min(1, Math.max(0, v));
 export function createLayers(
   host: HTMLElement,
   labels: HTMLElement[],
-  section: HTMLElement
+  progress: () => number,
+  onFail?: () => void
 ): LayersStage {
   const renderer = new WebGLRenderer({ antialias: true, alpha: true, powerPreference: "low-power" });
   renderer.setClearColor(0x000000, 0);
@@ -109,10 +110,10 @@ export function createLayers(
   let raf = 0;
   let last = performance.now();
 
+  // How far the plates should be apart, from the drawing's own position on
+  // screen, so the separation plays while the reader is looking at it.
   const readProgress = () => {
-    const r = section.getBoundingClientRect();
-    const vh = window.innerHeight;
-    target = clamp((vh * 0.88 - r.top) / (vh * 0.5));
+    target = clamp(progress());
   };
 
   const corner = new Vector3();
@@ -151,7 +152,7 @@ export function createLayers(
     plates.forEach((p, i) => {
       p.position.y = (i - (COUNT - 1) / 2) * -gap;
     });
-    rig.rotation.y = pointerNow * 0.35 + Math.sin(now / 2600) * 0.04;
+    rig.rotation.y = pointerNow * 0.35 + Math.sin(now / 2600) * 0.055;
     rig.updateMatrixWorld(true);
 
     renderer.render(scene, camera);
@@ -185,16 +186,22 @@ export function createLayers(
   const onLeave = () => {
     pointer = 0;
   };
+  const onLost = (e: Event) => {
+    e.preventDefault();
+    onFail?.();
+  };
+  renderer.domElement.addEventListener("webglcontextlost", onLost, false);
   document.addEventListener("visibilitychange", onVis);
   host.addEventListener("pointermove", onMove);
   host.addEventListener("pointerleave", onLeave);
 
-  // Draw once so the first paint is not empty.
+  // First paint: the plates stacked, exactly like the SVG underneath, so the
+  // hand-over is invisible. From there they ease open on screen, wherever the
+  // reader arrives from.
   readProgress();
-  current = target;
+  current = 0;
   rig.updateMatrixWorld(true);
-  const gap0 = GAP_CLOSED + (GAP_OPEN - GAP_CLOSED) * ease(current);
-  plates.forEach((p, i) => (p.position.y = (i - (COUNT - 1) / 2) * -gap0));
+  plates.forEach((p, i) => (p.position.y = (i - (COUNT - 1) / 2) * -GAP_CLOSED));
   renderer.render(scene, camera);
 
   return {
@@ -204,6 +211,7 @@ export function createLayers(
       io.disconnect();
       ro.disconnect();
       document.removeEventListener("visibilitychange", onVis);
+      renderer.domElement.removeEventListener("webglcontextlost", onLost, false);
       host.removeEventListener("pointermove", onMove);
       host.removeEventListener("pointerleave", onLeave);
       disposables.forEach((d) => d.dispose());

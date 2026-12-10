@@ -128,7 +128,7 @@ export async function LayersSheet() {
           viewBox="0 0 420 380"
           role="img"
           aria-label={t("layers.heading")}
-          className="w-full"
+          className="w-full overflow-visible"
         >
           <g fill="none" strokeLinejoin="round">
             {LAYERS.map((key, i) => {
