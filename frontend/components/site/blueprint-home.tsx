@@ -1,6 +1,7 @@
 import Image from "next/image";
 import { getTranslations } from "next-intl/server";
 
+import { LayersStage } from "@/components/site/layers-stage";
 import { Link } from "@/i18n/navigation";
 import type { Locale, Project, Service, Testimonial } from "@/lib/api/client";
 import { t as pickLocale } from "@/lib/api/client";
@@ -41,7 +42,7 @@ function SheetHead({
   intro?: string;
 }) {
   return (
-    <header className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+    <header data-m="head" className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
       <div>
         <p className="font-mono text-[0.68rem] uppercase tracking-[0.18em] text-[var(--signal-ink)]">
           {label}
@@ -65,11 +66,11 @@ export async function HeroSheet() {
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10">
       <div className="tech-grid" />
-      <div className="absolute inset-x-0 top-1/2 hidden border-t border-dashed border-[color-mix(in_oklab,var(--color-jx)_30%,transparent)] lg:block" />
-      <div className="absolute inset-y-0 left-1/2 hidden border-l border-dashed border-[color-mix(in_oklab,var(--color-jx)_30%,transparent)] lg:block" />
+      <div data-m="hline-x" className="absolute inset-x-0 top-1/2 hidden border-t border-dashed border-[color-mix(in_oklab,var(--color-jx)_30%,transparent)] lg:block" />
+      <div data-m="hline-y" className="absolute inset-y-0 left-1/2 hidden border-l border-dashed border-[color-mix(in_oklab,var(--color-jx)_30%,transparent)] lg:block" />
       <div className="mx-auto hidden h-full max-w-6xl px-10 lg:block">
         <div className="relative h-full">
-          <div className="absolute bottom-6 right-10 w-64 rounded-[3px] border border-[var(--hairline)] bg-[var(--paper,#f5f6f5)]/90 font-mono text-[0.6rem] uppercase tracking-[0.12em] text-[var(--fg-dim)]">
+          <div data-m="hnote" className="absolute bottom-6 right-10 w-64 rounded-[3px] border border-[var(--hairline)] bg-[var(--paper,#f5f6f5)]/90 font-mono text-[0.6rem] uppercase tracking-[0.12em] text-[var(--fg-dim)]">
             <div className="grid grid-cols-2 divide-x divide-[var(--hairline)] border-b border-[var(--hairline)]">
               <p className="p-2">
                 <span className="block text-[var(--fg-faint)]">{t("title.project")}</span>
@@ -95,7 +96,7 @@ export async function HeroSheet() {
               </p>
             </div>
           </div>
-          <p className="absolute right-10 top-6 font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--signal-ink)]">
+          <p data-m="hnote" className="absolute right-10 top-6 font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--signal-ink)]">
             {t("dimW")} {t("dimUnit")} × {t("dimH")} {t("dimUnit")}
           </p>
         </div>
@@ -119,18 +120,22 @@ export async function LayersSheet() {
         />
       </div>
       <div className="mt-12 grid items-center gap-10 md:grid-cols-[1fr_1fr]">
+        <LayersStage
+          labels={LAYERS.map((_, i) => String(i + 1).padStart(2, "0"))}
+          className="w-full max-w-[460px] justify-self-center"
+        >
         <svg
           viewBox="0 0 420 380"
           role="img"
           aria-label={t("layers.heading")}
-          className="w-full max-w-[460px] justify-self-center"
+          className="w-full"
         >
           <g fill="none" strokeLinejoin="round">
             {LAYERS.map((key, i) => {
               const y = 40 + i * 62;
               const accent = i === 0 || i === 4;
               return (
-                <g key={key}>
+                <g key={key} data-plate={i}>
                   <path
                     d={`M210 ${y} L370 ${y + 40} L210 ${y + 80} L50 ${y + 40} Z`}
                     fill="var(--paper, #f5f6f5)"
@@ -166,10 +171,12 @@ export async function LayersSheet() {
             })}
           </g>
         </svg>
-        <ol className="flex flex-col">
+        </LayersStage>
+        <ol data-m-group className="flex flex-col">
           {LAYERS.map((key, i) => (
             <li
               key={key}
+              data-m-item
               className="grid grid-cols-[2.5rem_1fr] gap-x-3 border-b border-[var(--hairline)] py-4 first:pt-0 last:border-b-0"
             >
               <span className="font-mono text-[0.72rem] tracking-[0.14em] text-[var(--signal-ink)]">
@@ -327,13 +334,14 @@ export async function RegisterSection({
         </Link>
       </div>
 
-      <div className="mt-12 grid gap-8 md:grid-cols-3">
+      <div data-m-group className="mt-12 grid gap-8 md:grid-cols-3">
         {projects.slice(0, 3).map((project, i) => {
           const shot = shotFor(shots, project.slug, "desktop");
           const alt = `${project.client_name} · ${pickLocale(project.title, locale)}`;
           return (
             <article
               key={project.slug}
+              data-m-item
               className="group flex flex-col rounded-[6px] border border-[var(--fg)] bg-[var(--paper,#f5f6f5)]"
             >
               <Link
