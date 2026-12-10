@@ -383,7 +383,8 @@
 }
 .marquee:hover .marquee-track,
 .marquee:focus-within .marquee-track,
-.marquee:active .marquee-track {
+.marquee:active .marquee-track,
+.marquee[data-paused="true"] .marquee-track {
   animation-play-state: paused;
 }
 @keyframes marquee-move {
@@ -393,4 +394,7 @@
   .marquee-track { animation: none; width: auto; }
   .marquee-set { flex-wrap: wrap; row-gap: 1.5rem; }
   .marquee-set[aria-hidden="true"], .marquee-dup { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .marquee-toggle { display: none; }
 }

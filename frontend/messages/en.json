@@ -18,7 +18,9 @@
     "seeWork": "See the work"
   },
   "clients": {
-    "label": "Built for"
+    "label": "Built for",
+    "pause": "Pause",
+    "play": "Play"
   },
   "services": {
     "heading": "What we do",
