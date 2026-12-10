@@ -54,27 +54,46 @@ export function LayersStage({
       return Math.min(1, Math.max(0, (vh * 0.85 - top) / (vh * 0.5)));
     };
 
-    /** The SVG plates separate with the scroll: no library, no download. */
+    /**
+     * The SVG plates separate with the scroll: plain transform attributes, no
+     * library to download. They ease from stacked to the current position, so
+     * the drawing also moves when the reader arrives from below.
+     */
     const runSvg = () => {
       if (plates.length === 0) return;
-      let shown = -1;
+      let current = 0;
       let raf = 0;
-      const draw = () => {
-        raf = 0;
-        const p = Math.round(progress() * 100) / 100;
-        if (p === shown) return;
-        shown = p;
+      let last = 0;
+      let visible = false;
+      const draw = (p: number) => {
         plates.forEach((g, i) => {
           g.setAttribute("transform", `translate(0 ${((i - 2) * STEP * p).toFixed(2)})`);
         });
       };
-      const tick = () => {
-        if (!raf) raf = requestAnimationFrame(draw);
+      const frame = (now: number) => {
+        raf = 0;
+        const dt = last ? Math.min(0.05, (now - last) / 1000) : 0.016;
+        last = now;
+        const target = progress();
+        current += (target - current) * Math.min(1, dt * 6);
+        if (Math.abs(target - current) < 0.002) current = target;
+        draw(current);
+        if (current !== target) raf = requestAnimationFrame(frame);
+        else last = 0;
       };
-      draw();
+      const tick = () => {
+        if (visible && !raf) raf = requestAnimationFrame(frame);
+      };
+      draw(0);
+      const io = new IntersectionObserver(([entry]) => {
+        visible = entry.isIntersecting;
+        if (visible) tick();
+      });
+      io.observe(root);
       window.addEventListener("scroll", tick, { passive: true });
       window.addEventListener("resize", tick);
       cleanups.push(() => {
+        io.disconnect();
         window.removeEventListener("scroll", tick);
         window.removeEventListener("resize", tick);
         if (raf) cancelAnimationFrame(raf);

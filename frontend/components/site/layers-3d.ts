@@ -195,12 +195,13 @@ export function createLayers(
   host.addEventListener("pointermove", onMove);
   host.addEventListener("pointerleave", onLeave);
 
-  // Draw once so the first paint is not empty.
+  // First paint: the plates stacked, exactly like the SVG underneath, so the
+  // hand-over is invisible. From there they ease open on screen, wherever the
+  // reader arrives from.
   readProgress();
-  current = target;
+  current = 0;
   rig.updateMatrixWorld(true);
-  const gap0 = GAP_CLOSED + (GAP_OPEN - GAP_CLOSED) * ease(current);
-  plates.forEach((p, i) => (p.position.y = (i - (COUNT - 1) / 2) * -gap0));
+  plates.forEach((p, i) => (p.position.y = (i - (COUNT - 1) / 2) * -GAP_CLOSED));
   renderer.render(scene, camera);
 
   return {
