@@ -12,12 +12,33 @@ export type Block =
   | { type: "lead"; text: string }
   | { type: "ul"; items: string[] }
   | { type: "chart" }
+  | { type: "plate" }
   | { type: "scores"; caption: string; rows: { name: string; detail: string; score: string }[] };
 
 /** The measured scores behind the chart, in the order they are drawn. */
 export type Bar = { label: string; score: number; ours: boolean };
 
+/** A drawn plate: the image, its printed caption strip, and its alt text. */
+export type Plate = {
+  src: string;
+  width: number;
+  height: number;
+  alt: string;
+  /** Left side of the caption strip: what the plate shows. */
+  caption: string;
+  /** Right side of the caption strip: how it was made. */
+  note: string;
+};
+
 type Version = {
+  /** The plate the note opens on. */
+  cover: Plate;
+  /** The plate that stands for the note on the index. Falls back to cover. */
+  feature?: Plate;
+  /** A second plate, inside the note. */
+  inline?: Plate;
+  /** How the figures were measured, printed in the title block. */
+  method: string;
   chart: { title: string; alt: string; caption: string; legendOurs: string; legendTheirs: string; bars: Bar[] };
   title: string;
   description: string;
@@ -56,6 +77,31 @@ export const POSTS: Post[] = [
           { label: "Template C", score: 53, ours: false },
         ],
       },
+      feature: {
+        src: "/blog/plate-sheets.webp",
+        width: 1672,
+        height: 941,
+        alt: "Seven sheets of paper on a large surface, one pulled forward and marked in orange.",
+        caption: "Seven sites, one bench",
+        note: "8 December 2026",
+      },
+      cover: {
+        src: "/blog/plate-calipers.webp",
+        width: 1536,
+        height: 1024,
+        alt: "A phone standing between two measuring calipers, drawn on paper.",
+        caption: "The bench: one phone, measured",
+        note: "Lighthouse mobile · median of three runs",
+      },
+      inline: {
+        src: "/blog/plate-bench.webp",
+        width: 1536,
+        height: 1024,
+        alt: "A phone lying on a measuring bench beside a stopwatch and three gauges.",
+        caption: "One bench, seven home pages",
+        note: "8 December 2026",
+      },
+      method: "Lighthouse 13.7.0, mobile, median of three runs",
       title: "We tested our sites against template sites. Here are the real numbers.",
       description:
         "Four of our sites and three template-built tour sites, tested on a simulated mid-range phone. The average gap is real. It is not a clean sweep, and we show where we lose.",
@@ -85,6 +131,7 @@ export const POSTS: Post[] = [
             "Score is Lighthouse's 0 to 100 performance score. Main content time is Largest Contentful Paint, where Google calls 2.5 s or less good and over 4.0 s poor. Script blocking is Total Blocking Time: how long the page is stuck and ignores taps.",
           ],
         },
+        { type: "plate" },
         {
           type: "scores",
           caption: "Our sites",
@@ -161,6 +208,31 @@ export const POSTS: Post[] = [
           { label: "Modèle C", score: 53, ours: false },
         ],
       },
+      feature: {
+        src: "/blog/plate-sheets.webp",
+        width: 1672,
+        height: 941,
+        alt: "Sept feuilles de papier sur une grande surface, une tirée vers l'avant et marquée en orange.",
+        caption: "Sept sites, un banc",
+        note: "8 décembre 2026",
+      },
+      cover: {
+        src: "/blog/plate-calipers.webp",
+        width: 1536,
+        height: 1024,
+        alt: "Un téléphone debout entre deux pieds à coulisse, dessiné sur papier.",
+        caption: "Le banc : un téléphone, mesuré",
+        note: "Lighthouse mobile · médiane de trois mesures",
+      },
+      inline: {
+        src: "/blog/plate-bench.webp",
+        width: 1536,
+        height: 1024,
+        alt: "Un téléphone posé sur un banc de mesure, un chronomètre et trois jauges à côté.",
+        caption: "Un banc, sept pages d'accueil",
+        note: "8 décembre 2026",
+      },
+      method: "Lighthouse 13.7.0, mobile, médiane de trois mesures",
       title: "Nous avons testé nos sites face à des sites sur modèle. Voici les chiffres réels.",
       description:
         "Quatre de nos sites et trois sites de voyagistes sur modèle, testés sur un téléphone moyen simulé. L'écart moyen est réel. Ce n'est pas un sans-faute, et nous montrons où nous perdons.",
@@ -190,6 +262,7 @@ export const POSTS: Post[] = [
             "Le score est la note de performance de Lighthouse, de 0 à 100. Le temps du contenu principal est le Largest Contentful Paint, que Google juge bon à 2,5 s ou moins et mauvais au-delà de 4,0 s. Le blocage par les scripts est le Total Blocking Time : la durée pendant laquelle la page est figée et ignore les appuis.",
           ],
         },
+        { type: "plate" },
         {
           type: "scores",
           caption: "Nos sites",
