@@ -13,6 +13,7 @@ export function ScoreChart({
   legendOurs,
   legendTheirs,
   bars,
+  max = 100,
   flush,
 }: {
   title: string;
@@ -21,6 +22,8 @@ export function ScoreChart({
   legendOurs: string;
   legendTheirs: string;
   bars: Bar[];
+  /** Value a full-width bar stands for. */
+  max?: number;
   /** No top margin, for a card that supplies its own spacing. */
   flush?: boolean;
 }) {
@@ -35,7 +38,7 @@ export function ScoreChart({
               <span className="relative h-3 bg-[color-mix(in_oklab,var(--fg)_6%,transparent)]">
                 <span
                   className="absolute inset-y-0 left-0"
-                  style={{ width: `${b.score}%`, background: b.ours ? "var(--link)" : "var(--fg-faint)" }}
+                  style={{ width: `${Math.min(100, (b.score / max) * 100)}%`, background: b.ours ? "var(--link)" : "var(--fg-faint)" }}
                 />
               </span>
               <span className="text-right font-mono tabular-nums">{b.score}</span>

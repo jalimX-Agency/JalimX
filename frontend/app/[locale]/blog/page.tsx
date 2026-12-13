@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 
 import { BlogPlate } from "@/components/site/blog-plate";
@@ -78,6 +79,12 @@ export default async function BlogIndex({ params }: { params: Promise<{ locale: 
   };
   const oursAvg = average(true);
   const theirsAvg = average(false);
+  const figures =
+    v?.figures ??
+    [
+      ...(oursAvg !== null ? [{ label: t("avgOurs"), value: String(oursAvg) }] : []),
+      ...(theirsAvg !== null ? [{ label: t("avgTheirs"), value: String(theirsAvg) }] : []),
+    ];
 
   return (
     <>
@@ -136,18 +143,15 @@ export default async function BlogIndex({ params }: { params: Promise<{ locale: 
                     </span>
                   </div>
                   <dl className="rounded-[3px] border border-[var(--hairline)] bg-[var(--panel)]">
-                    {oursAvg !== null && (
-                      <div className="flex items-baseline justify-between gap-4 border-t border-[var(--hairline)] px-4 py-3 first:border-t-0">
-                        <dt className={CAP}>{t("avgOurs")}</dt>
-                        <dd className="font-display text-xl font-semibold tabular-nums">{oursAvg}</dd>
+                    {figures.map((f) => (
+                      <div
+                        key={f.label}
+                        className="flex items-baseline justify-between gap-4 border-t border-[var(--hairline)] px-4 py-3 first:border-t-0"
+                      >
+                        <dt className={CAP}>{f.label}</dt>
+                        <dd className="font-display text-xl font-semibold tabular-nums">{f.value}</dd>
                       </div>
-                    )}
-                    {theirsAvg !== null && (
-                      <div className="flex items-baseline justify-between gap-4 border-t border-[var(--hairline)] px-4 py-3">
-                        <dt className={CAP}>{t("avgTheirs")}</dt>
-                        <dd className="font-display text-xl font-semibold tabular-nums">{theirsAvg}</dd>
-                      </div>
-                    )}
+                    ))}
                     <div className="flex items-baseline justify-between gap-4 border-t border-[var(--hairline)] px-4 py-3">
                       <dt className={CAP}>{t("reading")}</dt>
                       <dd className="font-display text-xl font-semibold tabular-nums">
@@ -172,12 +176,16 @@ export default async function BlogIndex({ params }: { params: Promise<{ locale: 
                         href={`/blog/${p.slug}`}
                         className="group grid gap-5 py-5 sm:grid-cols-[180px_1fr] sm:items-center sm:gap-8"
                       >
-                        <BlogPlate
-                          plate={rv.cover}
-                          number={t("plate", { n: "01" })}
-                          imageClassName="aspect-[16/10]"
-                          sizes="180px"
-                        />
+                        <span className="block overflow-hidden rounded-[3px] border border-[var(--hairline)] bg-white">
+                          <Image
+                            src={rv.cover.src}
+                            alt={rv.cover.alt}
+                            width={rv.cover.width}
+                            height={rv.cover.height}
+                            sizes="180px"
+                            className="aspect-[16/10] w-full object-cover"
+                          />
+                        </span>
                         <span className="block">
                           <span className={`block ${CAP}`}>
                             {fmt.format(new Date(p.published))} · {t("minutes", { count: p.minutes })}

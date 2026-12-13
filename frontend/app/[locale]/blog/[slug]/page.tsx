@@ -165,7 +165,7 @@ export default async function PostPage({ params }: Params) {
               {v.blocks.map((b, i) => {
                 switch (b.type) {
                   case "chart":
-                    return <ScoreChart key={i} {...v.chart} />;
+                    return <ScoreChart key={i} {...v.chart} max={v.chart.max} />;
                   case "plate":
                     return v.inline ? (
                       <div key={i} className="mt-9">
