@@ -76,7 +76,7 @@ export const POSTS: Post[] = [
         title: "Seconds before the photo is on screen",
         max: 16.7,
         alt: "Bar chart of seconds until the photograph appears. Straight from the camera, 3.1 MB: 16.7 seconds. Resized to 2400 pixels: 4.7 seconds. WebP at 1600 pixels: 2.3 seconds. AVIF at 1600 pixels: 1.7 seconds. WebP with srcset: 1.7 seconds.",
-        caption: "Largest Contentful Paint in seconds, Lighthouse mobile, median of three runs, 13 December 2026.",
+        caption: "Lab Largest Contentful Paint in seconds, one page, Lighthouse mobile, simulated slow 4G, median of three runs, 13 December 2026.",
         legendOurs: "Prepared for the web",
         legendTheirs: "Straight from the camera",
         bars: [
@@ -103,14 +103,14 @@ export const POSTS: Post[] = [
         caption: "The same picture, five weights",
         note: "Lighthouse mobile · median of three runs",
       },
-      method: "Lighthouse 13.8.0, mobile, simulated slow 4G, median of three runs",
+      method: "Lab LCP: Lighthouse 13.8.0, mobile, simulated slow 4G, one page, median of three runs",
       figures: [
         { label: "Straight from the camera", value: "16.7 s" },
         { label: "Prepared for the web", value: "1.7 s" },
       ],
       title: "Your best photo is 3 MB. Here is what that costs on a phone.",
       description:
-        "One courtyard photo, exported five ways, measured on a simulated mid-range phone. Straight from the camera it takes 16.7 seconds to appear; prepared for the web, the same photo takes 1.7. The score barely moves, and that is the trap.",
+        "One courtyard photo, exported five ways, measured on a simulated mid-range phone. Straight from the camera it takes 16.7 seconds to appear; prepared for the web, the same photo takes 1.7. The score moves from 75 to 100 while the wait falls by fifteen seconds, which is how a mid-range score hides a long wait.",
       blocks: [
         {
           type: "lead",
@@ -123,7 +123,7 @@ export const POSTS: Post[] = [
         },
         {
           type: "p",
-          text: "The performance score hides most of it. With the 3 MB file the page still scores 75 out of 100, which reads like a pass. Nobody waits seventeen seconds to see a picture of a pool.",
+          text: "The performance score hides most of it. With the 3 MB file the page scores 75 out of 100, which Chrome's own bands call “needs improvement”. What the number does not say is how long the wait really is: nobody waits seventeen seconds to see a picture of a pool.",
         },
         { type: "chart" },
         { type: "h2", text: "What we did" },
@@ -166,7 +166,7 @@ export const POSTS: Post[] = [
           items: [
             "These are laboratory numbers on a simulated connection, from one machine, on one day. A real visitor on a good connection will wait less, but the distance between the first row and the last one holds.",
             "Our test page carried almost nothing else, so the photo dominates it. On a busy page the same photo still costs the same seconds; it is simply a smaller share of a longer wait.",
-            "The score compresses the difference: 75 against 100 sounds like a small gap, while the wait goes from 16.7 seconds to 1.7.",
+            "The score compresses the difference. 75 and 100 are two numbers on the same scale, but they stand for 16.7 seconds and 1.7 seconds of waiting. A mid-range score can hide a long wait.",
             "We build websites, so we are not a neutral judge. Anyone can repeat this test: same page, same photo, same tool.",
           ],
         },
@@ -176,6 +176,7 @@ export const POSTS: Post[] = [
           items: [
             "How the Lighthouse performance score is calculated: developer.chrome.com/docs/lighthouse/performance/performance-scoring",
             "Largest Contentful Paint thresholds: web.dev/articles/lcp",
+            "Performance score bands (0-49 poor, 50-89 needs improvement, 90-100 good): developer.chrome.com/docs/lighthouse/performance/performance-scoring",
             "Our own measurements of 13 December 2026, raw results kept.",
           ],
         },
@@ -190,7 +191,7 @@ export const POSTS: Post[] = [
         title: "Secondes avant que la photo apparaisse",
         max: 16.7,
         alt: "Graphique du temps avant l'apparition de la photographie. Sortie d'appareil, 3,1 Mo : 16,7 secondes. Redimensionnée à 2400 pixels : 4,7 secondes. WebP à 1600 pixels : 2,3 secondes. AVIF à 1600 pixels : 1,7 seconde. WebP avec srcset : 1,7 seconde.",
-        caption: "Largest Contentful Paint en secondes, Lighthouse mobile, médiane de trois mesures, 13 décembre 2026.",
+        caption: "Largest Contentful Paint en laboratoire, en secondes, une page, Lighthouse mobile, 4G lente simulée, médiane de trois mesures, 13 décembre 2026.",
         legendOurs: "Préparée pour le web",
         legendTheirs: "Sortie d'appareil",
         bars: [
@@ -217,14 +218,14 @@ export const POSTS: Post[] = [
         caption: "La même image, cinq poids",
         note: "Lighthouse mobile · médiane de trois mesures",
       },
-      method: "Lighthouse 13.8.0, mobile, 4G lente simulée, médiane de trois mesures",
+      method: "LCP en laboratoire : Lighthouse 13.8.0, mobile, 4G lente simulée, une page, médiane de trois mesures",
       figures: [
         { label: "Sortie d'appareil", value: "16,7 s" },
         { label: "Préparée pour le web", value: "1,7 s" },
       ],
       title: "Votre plus belle photo pèse 3 Mo. Voici ce que cela coûte sur un téléphone.",
       description:
-        "Une photo de cour, exportée de cinq façons, mesurée sur un téléphone milieu de gamme simulé. Sortie d'appareil, elle met 16,7 secondes à apparaître ; préparée pour le web, la même photo met 1,7 seconde. Le score bouge à peine, et c'est là le piège.",
+        "Une photo de cour, exportée de cinq façons, mesurée sur un téléphone milieu de gamme simulé. Sortie d'appareil, elle met 16,7 secondes à apparaître ; préparée pour le web, la même photo met 1,7 seconde. Le score passe de 75 à 100 pendant que l'attente tombe de quinze secondes : voilà comment un score moyen cache une longue attente.",
       blocks: [
         {
           type: "lead",
@@ -237,7 +238,7 @@ export const POSTS: Post[] = [
         },
         {
           type: "p",
-          text: "Le score de performance cache l'essentiel. Avec le fichier de 3 Mo, la page marque encore 75 sur 100, ce qui ressemble à une réussite. Personne n'attend dix-sept secondes pour voir une photo de piscine.",
+          text: "Le score de performance cache l'essentiel. Avec le fichier de 3 Mo, la page marque 75 sur 100, ce que les bandes de Chrome appellent « à améliorer ». Ce que le chiffre ne dit pas, c'est la durée réelle de l'attente : personne n'attend dix-sept secondes pour voir une photo de piscine.",
         },
         { type: "chart" },
         { type: "h2", text: "Ce que nous avons fait" },
@@ -280,7 +281,7 @@ export const POSTS: Post[] = [
           items: [
             "Ce sont des chiffres de laboratoire, sur une connexion simulée, depuis une seule machine, un seul jour. Un vrai visiteur sur une bonne connexion attendra moins, mais l'écart entre la première ligne et la dernière tient.",
             "Notre page de test ne portait presque rien d'autre, donc la photo la domine. Sur une page chargée, la même photo coûte toujours les mêmes secondes ; elle représente simplement une part plus petite d'une attente plus longue.",
-            "Le score écrase la différence : 75 contre 100 ressemble à un petit écart, alors que l'attente passe de 16,7 secondes à 1,7.",
+            "Le score écrase la différence. 75 et 100 sont deux nombres de la même échelle, mais ils valent 16,7 secondes et 1,7 seconde d'attente. Un score moyen peut cacher une longue attente.",
             "Nous construisons des sites, nous ne sommes donc pas un juge neutre. Chacun peut refaire ce test : même page, même photo, même outil.",
           ],
         },
@@ -290,6 +291,7 @@ export const POSTS: Post[] = [
           items: [
             "Calcul du score de performance Lighthouse : developer.chrome.com/docs/lighthouse/performance/performance-scoring",
             "Seuils du Largest Contentful Paint : web.dev/articles/lcp",
+            "Bandes du score de performance (0-49 faible, 50-89 à améliorer, 90-100 bon) : developer.chrome.com/docs/lighthouse/performance/performance-scoring",
             "Nos propres mesures du 13 décembre 2026, résultats bruts conservés.",
           ],
         },
