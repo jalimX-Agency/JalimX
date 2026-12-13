@@ -161,7 +161,7 @@ export default async function PostPage({ params }: Params) {
               </ul>
             </nav>
 
-            <article>
+            <article className="min-w-0">
               {v.blocks.map((b, i) => {
                 switch (b.type) {
                   case "chart":
@@ -213,7 +213,8 @@ export default async function PostPage({ params }: Params) {
                     return (
                       <section key={i} className="mt-8" aria-label={b.caption}>
                         <h3 className={CAP}>{b.caption}</h3>
-                        <table className="mt-2.5 w-full border-collapse">
+                        <div className="mt-2.5 overflow-x-auto">
+                        <table className="w-full border-collapse">
                           <tbody>
                             {b.rows.map((r) => (
                               <tr key={r.name} className="border-t border-[var(--hairline)] align-top">
@@ -230,6 +231,7 @@ export default async function PostPage({ params }: Params) {
                             ))}
                           </tbody>
                         </table>
+                        </div>
                       </section>
                     );
                 }
