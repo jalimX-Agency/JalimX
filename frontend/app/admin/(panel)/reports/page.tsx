@@ -238,13 +238,21 @@ export default function ReportsPage() {
         </div>
       ) : report && s ? (
         <div className={`mt-4 transition-opacity ${loading ? "opacity-60" : ""}`}>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className={`grid grid-cols-2 gap-3 ${num(s.team_paid) > 0 ? "lg:grid-cols-5" : "lg:grid-cols-4"}`}>
             <Kpi label="Billed" value={s.billed} prev={s.previous.billed} />
             <Kpi label="Collected" value={s.collected} prev={s.previous.collected} />
+            {/* Shares paid to the team came in from the client but are not yours. */}
+            {num(s.team_paid) > 0 && (
+              <Kpi label="Paid to the team" value={s.team_paid} prev={s.previous.team_paid ?? "0"} costly />
+            )}
             <Kpi label="Expenses" value={s.expenses} prev={s.previous.expenses} costly />
             <div className="rounded-[6px] border border-[var(--fg)] bg-[var(--fg)] p-4 text-[var(--ground)]">
               <p className="text-xs text-[color-mix(in_oklab,var(--ground)_65%,transparent)]">
-                {s.registered ? "Profit (VAT left out)" : "Profit (collected − expenses)"}
+                {s.registered
+                  ? "Profit (VAT left out)"
+                  : num(s.team_paid) > 0
+                    ? "Profit (collected − team − expenses)"
+                    : "Profit (collected − expenses)"}
               </p>
               <p className="mt-1.5 font-display text-2xl font-bold tabular-nums">
                 {whole(num(s.profit))} <small className="font-mono text-xs font-medium opacity-60">MAD</small>

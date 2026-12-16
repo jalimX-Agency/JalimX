@@ -155,4 +155,35 @@ class WorkSharesTest extends TestCase
         Sanctum::actingAs($this->member);
         $this->getJson('/api/v1/admin/my-earnings')->assertJsonPath('data.rows.0.status', 'owed');
     }
+
+    public function test_a_share_paid_out_is_not_counted_as_the_agencys_money(): void
+    {
+        $this->patchJson($this->url("/{$this->member->id}"), ['share' => 50])->assertOk();
+        $this->invoice(18000, 18000);
+
+        // Before the payout: everything that came in is the agency's.
+        $this->getJson('/api/v1/admin/overview')->assertJsonPath('data.money.0.paid_this_month', '18000.00');
+
+        $this->patchJson($this->url("/{$this->member->id}"), ['paid' => true])->assertOk();
+
+        // After it: half went to the team, half stays.
+        $this->getJson('/api/v1/admin/overview')
+            ->assertJsonPath('data.money.0.came_in', '18000.00')
+            ->assertJsonPath('data.money.0.team_paid', '9000.00')
+            ->assertJsonPath('data.money.0.paid_this_month', '9000.00');
+
+        $detail = $this->getJson('/api/v1/admin/money/came-in')->assertOk();
+        $detail->assertJsonPath('data.totals.0.total', '9000.00');
+        $this->assertContains('-9000.00', collect($detail->json('data.rows'))->pluck('amount')->all());
+
+        $this->getJson('/api/v1/admin/reports/revenue')->assertOk()
+            ->assertJsonPath('data.summary.collected', '18000.00')
+            ->assertJsonPath('data.summary.team_paid', '9000.00')
+            ->assertJsonPath('data.summary.kept', '9000.00')
+            ->assertJsonPath('data.summary.profit', '9000.00');
+
+        // Undoing the payout gives it back.
+        $this->patchJson($this->url("/{$this->member->id}"), ['paid' => false])->assertOk();
+        $this->getJson('/api/v1/admin/overview')->assertJsonPath('data.money.0.paid_this_month', '18000.00');
+    }
 }

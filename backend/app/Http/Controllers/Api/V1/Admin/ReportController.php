@@ -77,7 +77,7 @@ class ReportController extends Controller
      */
     private function totals(Request $request, Carbon $from, Carbon $to): array
     {
-        $t = ['billed' => 0, 'collected' => 0, 'expenses' => 0, 'tva_collected' => 0, 'tva_paid' => 0];
+        $t = ['billed' => 0, 'collected' => 0, 'expenses' => 0, 'team' => 0, 'tva_collected' => 0, 'tva_paid' => 0];
 
         foreach ($this->documents($request, $from, $to)->where('currency', 'MAD')->get() as $doc) {
             $sign = $doc->type === 'credit_note' ? -1 : 1;
@@ -95,6 +95,13 @@ class ReportController extends Controller
             $total = $doc?->totalCentimes() ?? 0;
             if ($total > 0) {
                 $t['tva_collected'] += (int) round($paid * $doc->tvaCentimes() / $total);
+            }
+        }
+
+        // Shares paid out to the team: collected from the client, then passed on.
+        foreach (\App\Support\TeamPayouts::between($request->user(), $from, $to) as $payout) {
+            if ($payout->currency === 'MAD' && (! $request->filled('client_id') || (int) $request->query('client_id') === $payout->client_id)) {
+                $t['team'] += $payout->amount_c;
             }
         }
 
@@ -237,8 +244,12 @@ class ReportController extends Controller
                 'billed' => $amt($now['billed']),
                 'collected' => $amt($now['collected']),
                 'expenses' => $amt($now['expenses']),
+                // Shares paid out to the team in this stretch: not the agency's money.
+                'team_paid' => $amt($now['team']),
+                // What the agency keeps of what came in.
+                'kept' => $amt($now['collected'] - $now['team']),
                 // Cash view. When VAT applies it is left out of both sides.
-                'profit' => $amt($now['collected'] - $now['tva_collected'] - ($now['expenses'] - $now['tva_paid'])),
+                'profit' => $amt($now['collected'] - $now['tva_collected'] - $now['team'] - ($now['expenses'] - $now['tva_paid'])),
                 'registered' => self::registered(),
                 'owed' => $amt($this->owedNow($request)),
                 'tva_collected' => $amt($now['tva_collected']),
@@ -250,6 +261,8 @@ class ReportController extends Controller
                     'billed' => $amt($before['billed']),
                     'collected' => $amt($before['collected']),
                     'expenses' => $amt($before['expenses']),
+                    'team_paid' => $amt($before['team']),
+                    'kept' => $amt($before['collected'] - $before['team']),
                 ],
                 'other_currencies' => $otherCurrencies,
             ],

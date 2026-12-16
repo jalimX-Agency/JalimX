@@ -31,7 +31,7 @@ const KINDS: Record<MoneyKind, { title: string; intro: string; amount: (r: Money
   },
   "came-in": {
     title: "Came in this month",
-    intro: "Every payment received this month, on the invoice it paid. Cancelled invoices are left out, as on the card.",
+    intro: "Every payment received this month, on the invoice it paid, less the team shares you paid out this month. Cancelled invoices are left out, as on the card.",
     amount: (r) => r.amount,
   },
   monthly: {
@@ -93,7 +93,7 @@ export function MoneyDetailModal({ kind, onClose }: { kind: MoneyKind; onClose: 
 
   const line = (r: MoneyRow) => (
     <Row
-      key={`${r.document_id ?? ""}-${r.payment_id ?? ""}-${r.engagement_id ?? ""}`}
+      key={`${r.document_id ?? ""}-${r.payment_id ?? ""}-${r.engagement_id ?? ""}-${r.user_id ?? ""}`}
       kind={kind}
       row={r}
       amount={money(meta.amount(r), r.currency)}
@@ -219,6 +219,9 @@ function Row({ kind, row, amount, showClient }: { kind: MoneyKind; row: MoneyRow
       alarm = true;
     }
     note = parts.join(" · ");
+  } else if (kind === "came-in" && row.team_payout) {
+    title = `${date(row.paid_on)} · paid out to the team`;
+    note = row.subject ?? "";
   } else if (kind === "came-in") {
     title = `${date(row.paid_on)} · paid ${row.number ?? "an invoice"}`;
     note = [row.subject, row.method, row.reference].filter(Boolean).join(" · ");
