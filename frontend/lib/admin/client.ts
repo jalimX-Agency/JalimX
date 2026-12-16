@@ -499,6 +499,9 @@ export type MoneyRow = {
   title?: string;
   starts_on?: string | null;
   amount?: string;
+  /** A team member's share paid out: money going back out, shown negative. */
+  team_payout?: boolean;
+  user_id?: number;
 };
 export type MoneyDetail = {
   kind: string;
@@ -523,7 +526,11 @@ export type ReportSummary = {
   tva_collected: string;
   tva_paid: string;
   tva_due: string;
-  previous: { from: string; to: string; billed: string; collected: string; expenses: string };
+  /** Team shares marked as paid in this stretch: collected, then passed on. */
+  team_paid: string;
+  /** Collected less team shares paid out: what the agency keeps. */
+  kept: string;
+  previous: { from: string; to: string; billed: string; collected: string; expenses: string; team_paid?: string; kept?: string };
   other_currencies: string[];
 };
 export type ExpenseCategory = {
@@ -1068,7 +1075,12 @@ export type Overview = {
     currency: string;
     outstanding: string;
     overdue: string;
+    /** What the agency keeps of this month's payments: what came in, less team shares paid out. */
     paid_this_month: string;
+    /** Everything clients paid this month. */
+    came_in?: string;
+    /** Team shares marked as paid this month. */
+    team_paid?: string;
     recurring: string;
   }[];
   unbilled: {

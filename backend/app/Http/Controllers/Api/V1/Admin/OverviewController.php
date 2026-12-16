@@ -81,7 +81,7 @@ class OverviewController extends Controller
 
         $totals = [];
         $add = function (string $currency, string $key, int $centimes) use (&$totals) {
-            $totals[$currency] ??= ['outstanding' => 0, 'overdue' => 0, 'paid_this_month' => 0, 'recurring' => 0];
+            $totals[$currency] ??= ['outstanding' => 0, 'overdue' => 0, 'paid_this_month' => 0, 'recurring' => 0, 'came_in' => 0, 'team_paid' => 0];
             $totals[$currency][$key] += $centimes;
         };
 
@@ -110,11 +110,17 @@ class OverviewController extends Controller
             ->get();
 
         foreach ($payments as $payment) {
-            $add(
-                (string) ($payment->document?->currency ?? 'MAD'),
-                'paid_this_month',
-                (int) round((float) $payment->amount * 100),
-            );
+            $cents = (int) round((float) $payment->amount * 100);
+            $currency = (string) ($payment->document?->currency ?? 'MAD');
+            // came_in: everything the clients paid. paid_this_month: what the agency keeps.
+            $add($currency, 'came_in', $cents);
+            $add($currency, 'paid_this_month', $cents);
+        }
+
+        // A share paid out to the team this month left again: it is not the agency's money.
+        foreach (\App\Support\TeamPayouts::between($this->viewer, $now->copy()->startOfMonth(), $now->copy()->endOfMonth()) as $payout) {
+            $add($payout->currency, 'team_paid', $payout->amount_c);
+            $add($payout->currency, 'paid_this_month', -$payout->amount_c);
         }
 
         // What comes in every month if nothing changes.
@@ -139,7 +145,7 @@ class OverviewController extends Controller
          */
         if ($totals === []) {
             $currency = (string) (Client::query()->value('currency') ?? 'MAD');
-            $totals[$currency] = ['outstanding' => 0, 'overdue' => 0, 'paid_this_month' => 0, 'recurring' => 0];
+            $totals[$currency] = ['outstanding' => 0, 'overdue' => 0, 'paid_this_month' => 0, 'recurring' => 0, 'came_in' => 0, 'team_paid' => 0];
         }
 
         return collect($totals)

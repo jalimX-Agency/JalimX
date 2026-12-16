@@ -296,7 +296,11 @@ export default function OverviewPage() {
               key={`${m.currency}-in`}
               label="Money that came in"
               value={money(m.paid_this_month, m.currency)}
-              note={monthName(TODAY.slice(0, 7))}
+              note={
+                Number(m.team_paid ?? 0) > 0
+                  ? `${monthName(TODAY.slice(0, 7))} · after ${money(m.team_paid ?? "0", m.currency)} paid to the team`
+                  : monthName(TODAY.slice(0, 7))
+              }
               onOpen={() => setDetail("came-in")}
             />
           ))}

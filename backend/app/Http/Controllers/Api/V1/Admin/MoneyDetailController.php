@@ -74,6 +74,31 @@ class MoneyDetailController extends Controller
                 'amount_c' => (int) round((float) $p->amount * 100),
             ]);
 
+        // Shares paid out this month, as money going back out, so the list
+        // adds up to the card: what came in, less what went to the team.
+        $payouts = \App\Support\TeamPayouts::between($request->user(), $now->copy()->startOfMonth(), $now->copy()->endOfMonth())
+            ->map(fn ($p) => [
+                'payment_id' => null,
+                'document_id' => null,
+                'number' => null,
+                'subject' => $p->title.' — share paid to '.$p->person,
+                'client_id' => $p->client_id,
+                'client' => $p->client,
+                'currency' => $p->currency,
+                'paid_on' => $p->paid_at,
+                'method' => 'team',
+                'reference' => null,
+                'amount_c' => -$p->amount_c,
+                'engagement_id' => $p->engagement_id,
+                'user_id' => $p->user_id,
+                'team_payout' => true,
+            ]);
+
+        $rows = $rows->map(fn ($r) => $r + ['team_payout' => false])
+            ->concat($payouts)
+            ->sortByDesc('paid_on')
+            ->values();
+
         return $this->respond('came_in', $rows, ['amount_c'], 'amount_c');
     }
 
