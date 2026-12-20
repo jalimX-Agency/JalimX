@@ -82,6 +82,9 @@ class DocumentResource extends JsonResource
             // PDF still shows the old ones until they are copied in.
             'client_details_changed' => $this->clientDetailsChanged(),
 
+            // The last time it went out by email, and to whom.
+            'emailed_at' => $this->emailed_at?->toIso8601String(),
+            'emailed_to' => $this->emailed_to,
             // Sent on WhatsApp, and whether it arrived and was opened.
             'whatsapp' => $this->whenLoaded('latestWhatsApp', fn () => $this->latestWhatsApp ? [
                 'status' => (string) $this->latestWhatsApp->status,

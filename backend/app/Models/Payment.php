@@ -17,6 +17,7 @@ class Payment extends Model
             'amount' => 'decimal:2',
             'paid_on' => 'date',
             'whatsapp_sent_at' => 'datetime',
+            'emailed_at' => 'datetime',
         ];
     }
 
