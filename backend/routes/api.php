@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\V1\Admin\DocumentController;
 use App\Http\Controllers\Api\V1\Admin\DocumentWhatsAppController;
 use App\Http\Controllers\Api\V1\Admin\EngagementController as AdminEngagementController;
 use App\Http\Controllers\Api\V1\Admin\InboxController;
+use App\Http\Controllers\Api\V1\Admin\InvoiceEmailController;
 use App\Http\Controllers\Api\V1\Admin\InvoiceListController;
 use App\Http\Controllers\Api\V1\Admin\InvoicingController;
 use App\Http\Controllers\Api\V1\Admin\LeadController as AdminLeadController;
@@ -420,6 +421,12 @@ Route::prefix('v1')->group(function () {
             Route::get('/reports/invoices.csv', [ReportController::class, 'export'])
                 ->middleware('can:money.view');
             // An issued invoice, sent to the client on WhatsApp with its PDF.
+            Route::post('/documents/{document}/email', [InvoiceEmailController::class, 'invoice'])
+                ->middleware('throttle:10,1')
+                ->middleware('can:money.manage');
+            Route::post('/payments/{payment}/email', [InvoiceEmailController::class, 'payment'])
+                ->middleware('throttle:10,1')
+                ->middleware('can:money.manage');
             Route::post('/documents/{document}/whatsapp', DocumentWhatsAppController::class)
                 ->middleware('throttle:10,1')
                 ->middleware('can:money.manage');

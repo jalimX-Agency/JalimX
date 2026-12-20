@@ -745,6 +745,17 @@ http.createServer(async (req, res) => {
   if (path.match(/^\/api\/v1\/admin\/documents\/\d+\/whatsapp$/) && req.method === "POST") {
     return json(res, 200, { data: { sent_to: "+212600000000" } });
   }
+  const emailed = path.match(/^\/api\/v1\/admin\/(documents|payments)\/(\d+)\/email$/);
+  if (emailed && req.method === "POST") {
+    // The invoice or a payment confirmation by email: stamps when and to whom.
+    const docs = Object.values(clientDetails).flatMap((c) => c.documents ?? []);
+    const id = Number(emailed[2]);
+    const at = new Date().toISOString();
+    const doc = docs.find((d) => (emailed[1] === "documents" ? d.id === id : (d.payments ?? []).some((p) => p.id === id)));
+    if (doc && emailed[1] === "documents") Object.assign(doc, { emailed_at: at, emailed_to: "client@example.com" });
+    if (doc && emailed[1] === "payments") doc.payments.find((p) => p.id === id).emailed_at = at;
+    return json(res, 200, { data: { sent_to: "client@example.com", document: doc ?? null } });
+  }
   if (path.match(/^\/api\/v1\/admin\/payments\/(\d+)\/whatsapp$/) && req.method === "POST") {
     // Payment confirmation: return the document the payment belongs to.
     const pid = Number(path.match(/^\/api\/v1\/admin\/payments\/(\d+)\/whatsapp$/)[1]);

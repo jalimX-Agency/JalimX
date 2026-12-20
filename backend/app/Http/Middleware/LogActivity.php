@@ -49,6 +49,8 @@ class LogActivity
         'POST documents/{document}/correct' => ['document.correct', 'Corrected an invoice', 'money', true],
         'POST documents/{document}/reminder' => ['document.reminder', 'Sent a payment reminder', 'money', false],
         'POST documents/{document}/whatsapp' => ['document.whatsapp', 'Sent an invoice on WhatsApp', 'money', false],
+        'POST documents/{document}/email' => ['document.email', 'Sent an invoice by email', 'money', false],
+        'POST payments/{payment}/email' => ['payment.email', 'Confirmed a payment by email', 'money', false],
         'POST documents/{document}/payments' => ['payment.add', 'Recorded a payment', 'money', false],
         'DELETE payments/{payment}' => ['payment.delete', 'Deleted a payment', 'money', true],
         'POST documents' => ['document.quick', 'Wrote a quick invoice', 'money', false],

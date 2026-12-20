@@ -342,6 +342,7 @@ export function Documents({
             <IssuedPanel
               doc={openedDoc}
               clientPhone={client.phone}
+              clientEmail={client.email}
               onChanged={replace}
               onCreated={added}
               onDeleted={() => {
@@ -1115,6 +1116,93 @@ function SendInvoiceOnWhatsApp({ doc, clientPhone }: { doc: BillingDocument; cli
   );
 }
 
+/**
+ * The same invoice by email, with the same PDF. The address defaults to the
+ * client's and can be changed for this one send. Answers come back to the
+ * agency's own address, not to the one it is sent from.
+ */
+function SendInvoiceByEmail({
+  doc,
+  clientEmail,
+  onSent,
+}: {
+  doc: BillingDocument;
+  clientEmail: string | null;
+  onSent: (next: BillingDocument) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [to, setTo] = useState(clientEmail ?? "");
+  const [busy, setBusy] = useState(false);
+  const toast = useToast();
+
+  async function send() {
+    const address = to.trim();
+    if (!address || busy) return;
+    setBusy(true);
+    try {
+      const r = await admin.sendInvoiceEmail(doc.id, address);
+      onSent(r.document);
+      toast.success(`${doc.number} emailed to ${r.sent_to}.`);
+      setOpen(false);
+    } catch (e) {
+      toast.error(e, "It was not sent.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="contents">
+      {!open ? (
+        <button type="button" onClick={() => setOpen(true)} className={ACT}>
+          Send by email
+        </button>
+      ) : (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            send();
+          }}
+          className="w-full border border-[var(--hairline)] bg-[var(--panel)] p-4"
+        >
+          <Field
+            label="Email the invoice to"
+            hint={clientEmail ? "The client's address; change it for this send only." : "This client has no email on file."}
+          >
+            <input
+              className="admin-input"
+              type="email"
+              required
+              maxLength={190}
+              value={to}
+              onChange={(e) => setTo(e.target.value)}
+            />
+          </Field>
+          <p className="mt-2 text-xs text-[var(--fg-faint)]">A short message in French, with the invoice PDF attached.</p>
+          <div className="mt-3 flex items-center justify-end gap-3">
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              className="px-2 py-2 text-sm text-[var(--fg-dim)] hover:text-[var(--fg)]"
+            >
+              Cancel
+            </button>
+            <button type="submit" disabled={busy || !to.trim()} className={ACT_PRIMARY}>
+              {busy ? "Sending…" : "Send"}
+            </button>
+          </div>
+        </form>
+      )}
+      {doc.emailed_at && (
+        <p className="mt-2 w-full text-xs text-[var(--fg-faint)]">
+          Emailed {day(doc.emailed_at.slice(0, 10))}
+          {doc.emailed_to ? ` to ${doc.emailed_to}` : ""}
+        </p>
+      )}
+    </div>
+  );
+}
+
 const ACT =
   "rounded-md border border-[var(--hairline)] bg-[var(--panel)] px-3.5 py-2 font-mono text-[0.6875rem] uppercase tracking-[0.12em] transition-colors hover:border-[var(--fg)] disabled:opacity-40";
 const ACT_PRIMARY =
@@ -1170,12 +1258,14 @@ function issuedSentence(doc: BillingDocument): { head: string; hot: boolean; tai
 function IssuedPanel({
   doc,
   clientPhone,
+  clientEmail,
   onChanged,
   onCreated,
   onDeleted,
 }: {
   doc: BillingDocument;
   clientPhone: string | null;
+  clientEmail: string | null;
   onChanged: (next: BillingDocument) => void;
   onCreated: (...docs: BillingDocument[]) => void;
   onDeleted: () => void;
@@ -1188,6 +1278,9 @@ function IssuedPanel({
   // On by default when there is a number to send it to.
   const [confirmOnWhatsApp, setConfirmOnWhatsApp] = useState(!!clientPhone);
   const [confirmTo, setConfirmTo] = useState(clientPhone ?? "");
+  // Email is on by default only when WhatsApp cannot be, so nobody is told twice unasked.
+  const [confirmByEmail, setConfirmByEmail] = useState(!clientPhone && !!clientEmail);
+  const [confirmEmail, setConfirmEmail] = useState(clientEmail ?? "");
   const ask = useConfirm();
   const [busy, setBusy] = useState(false);
   const toast = useToast();
@@ -1204,6 +1297,16 @@ function IssuedPanel({
       toast.success(`Payment confirmation sent on WhatsApp to +${r.sent_to}.`);
     } catch (e) {
       toast.error(e, "The WhatsApp confirmation was not sent.");
+    }
+  }
+
+  async function confirmPaymentByEmail(paymentId: number, to: string) {
+    try {
+      const r = await admin.sendPaymentEmail(paymentId, to);
+      onChanged(r.document);
+      toast.success(`Payment confirmation emailed to ${r.sent_to}.`);
+    } catch (e) {
+      toast.error(e, "The email confirmation was not sent.");
     }
   }
 
@@ -1298,6 +1401,26 @@ function IssuedPanel({
                 />
               </Field>
             )}
+            <label className="flex cursor-pointer items-start gap-2 text-xs text-[var(--fg-dim)]">
+              <input
+                type="checkbox"
+                className="mt-0.5"
+                checked={confirmByEmail}
+                onChange={(e) => setConfirmByEmail(e.target.checked)}
+              />
+              <span>Confirm it to the client by email, with the updated invoice</span>
+            </label>
+            {confirmByEmail && (
+              <Field label="Email" hint={clientEmail ? undefined : "This client has no email on file."}>
+                <input
+                  className="admin-input"
+                  type="email"
+                  maxLength={190}
+                  value={confirmEmail}
+                  onChange={(e) => setConfirmEmail(e.target.value)}
+                />
+              </Field>
+            )}
           </div>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--hairline)] px-6 py-3">
@@ -1310,7 +1433,7 @@ function IssuedPanel({
           </button>
           <button
             type="button"
-            disabled={busy || (confirmOnWhatsApp && !confirmTo.trim())}
+            disabled={busy || (confirmOnWhatsApp && !confirmTo.trim()) || (confirmByEmail && !confirmEmail.trim())}
             onClick={async () => {
               const before = new Set(doc.payments.map((p) => p.id));
               let added: number | null = null;
@@ -1330,6 +1453,11 @@ function IssuedPanel({
               if (added !== null && confirmOnWhatsApp) {
                 setBusy(true);
                 await confirmPayment(added, confirmTo.trim());
+                setBusy(false);
+              }
+              if (added !== null && confirmByEmail) {
+                setBusy(true);
+                await confirmPaymentByEmail(added, confirmEmail.trim());
                 setBusy(false);
               }
             }}
@@ -1425,7 +1553,10 @@ function IssuedPanel({
             </button>
           )}
           {doc.type === "invoice" && doc.status === "sent" && doc.number && (
-            <SendInvoiceOnWhatsApp doc={doc} clientPhone={clientPhone} />
+            <>
+              <SendInvoiceByEmail doc={doc} clientEmail={clientEmail} onSent={onChanged} />
+              <SendInvoiceOnWhatsApp doc={doc} clientPhone={clientPhone} />
+            </>
           )}
           <a href={admin.documentPdf(doc.id)} target="_blank" rel="noreferrer" className={ACT}>
             Open the PDF ↗
@@ -1480,7 +1611,7 @@ function IssuedPanel({
                       {day(p.paid_on)} · {p.method}
                       {p.reference ? ` · ${p.reference}` : ""}
                     </span>
-                    <span className="flex items-baseline gap-4">
+                    <span className="flex flex-wrap items-baseline gap-x-4 gap-y-1 whitespace-nowrap">
                       <span className="tabular-nums">{money(p.amount, doc.currency)}</span>
                       {p.whatsapp_sent_at ? (
                         <span
@@ -1513,6 +1644,41 @@ function IssuedPanel({
                             className="text-xs text-[var(--link)] hover:underline disabled:opacity-40"
                           >
                             Confirm on WhatsApp
+                          </button>
+                        )
+                      )}
+                      {p.emailed_at ? (
+                        <span
+                          className="text-xs text-[#2f9a68]"
+                          title={`Confirmed by email ${new Date(p.emailed_at).toLocaleString("en-GB")}`}
+                        >
+                          ✓ Email
+                        </span>
+                      ) : (
+                        clientEmail &&
+                        doc.status === "sent" && (
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={async () => {
+                              if (
+                                !(await ask({
+                                  title: "Confirm this payment by email?",
+                                  body: [
+                                    `To ${clientEmail}: “payment of ${money(p.amount, doc.currency)} received”, with the invoice as it now stands attached.`,
+                                  ],
+                                  confirmLabel: "Send",
+                                }))
+                              ) {
+                                return;
+                              }
+                              setBusy(true);
+                              await confirmPaymentByEmail(p.id, clientEmail);
+                              setBusy(false);
+                            }}
+                            className="text-xs text-[var(--link)] hover:underline disabled:opacity-40"
+                          >
+                            Confirm by email
                           </button>
                         )
                       )}

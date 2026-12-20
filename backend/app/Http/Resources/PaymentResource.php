@@ -19,6 +19,7 @@ class PaymentResource extends JsonResource
             'reference' => $this->reference,
             // When the client was told on WhatsApp that it arrived.
             'whatsapp_sent_at' => $this->whatsapp_sent_at?->toIso8601String(),
+            'emailed_at' => $this->emailed_at?->toIso8601String(),
         ];
     }
 }

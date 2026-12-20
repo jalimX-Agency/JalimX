@@ -42,6 +42,7 @@ class Document extends Model
             'period' => 'date',
             'auto_generated' => 'boolean',
             'last_reminded_at' => 'datetime',
+            'emailed_at' => 'datetime',
             'tva_rate' => 'decimal:2',
             'discount_value' => 'decimal:2',
             'bill_to' => 'array',

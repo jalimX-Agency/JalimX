@@ -372,9 +372,11 @@ export type Payment = {
   reference: string | null;
   /** When the client was told on WhatsApp that it arrived. */
   whatsapp_sent_at: string | null;
+  /** When the client was told by email that it arrived. */
+  emailed_at?: string | null;
 };
 
-export type PaymentInput = Omit<Payment, "id" | "whatsapp_sent_at">;
+export type PaymentInput = Omit<Payment, "id" | "whatsapp_sent_at" | "emailed_at">;
 
 /**
  * A quote or an invoice. Named for the paper rather than "Document", which
@@ -431,6 +433,9 @@ export type BillingDocument = {
   editable: boolean;
   /** Issued before the client's details last changed; the PDF shows the old ones. */
   client_details_changed: boolean;
+  /** The last time it went out by email, and to whom. */
+  emailed_at?: string | null;
+  emailed_to?: string | null;
   /** The last time it went out on WhatsApp, and how far it got. */
   whatsapp?: { status: string; error: string | null; sent_at: string | null } | null;
   created_at: string;
@@ -1664,6 +1669,20 @@ export const admin = {
   testWhatsApp: () =>
     request<{ data: { template: string; to: string } }>("/api/v1/admin/whatsapp/test", {
       method: "POST",
+    }).then((r) => r.data),
+
+  /** An issued invoice, emailed to the client with its PDF. */
+  sendInvoiceEmail: (documentId: number, to?: string) =>
+    request<{ data: { sent_to: string; document: BillingDocument } }>(`/api/v1/admin/documents/${documentId}/email`, {
+      method: "POST",
+      body: JSON.stringify({ to: to || null }),
+    }).then((r) => r.data),
+
+  /** "Payment received", emailed with the invoice as it now stands. */
+  sendPaymentEmail: (paymentId: number, to?: string) =>
+    request<{ data: { sent_to: string; document: BillingDocument } }>(`/api/v1/admin/payments/${paymentId}/email`, {
+      method: "POST",
+      body: JSON.stringify({ to: to || null }),
     }).then((r) => r.data),
 
   /** An issued invoice, sent to the client on WhatsApp with its PDF. */
