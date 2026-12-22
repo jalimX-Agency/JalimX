@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
 import { useConfirm } from "@/components/admin/confirm";
+import { LinkPicker, linkValue, parseLink } from "@/components/admin/link-picker";
 import { FieldLabel, Modal } from "@/components/admin/modal";
 import { SaveAsTemplate, UseTemplate } from "@/components/admin/task-templates";
 import { useToast } from "@/components/admin/toast";
@@ -105,57 +106,6 @@ export function sortTasks(tasks: Task[]): Task[] {
 /** "Client · Work", "Client", or nothing for a task of its own. */
 export const linkLabel = (t: Pick<Task, "client" | "work">) =>
   [t.client, t.work].filter(Boolean).join(" · ");
-
-/*
- * The link picker encodes three kinds of answer in one <select> value:
- * "" for nothing, "c:ID" for a client only, "e:ID" for a piece of work.
- */
-const linkValue = (t: { client_id: number | null; engagement_id: number | null }) =>
-  t.engagement_id ? `e:${t.engagement_id}` : t.client_id ? `c:${t.client_id}` : "";
-
-function parseLink(value: string): { client_id: number | null; engagement_id: number | null } {
-  if (value.startsWith("e:")) return { engagement_id: Number(value.slice(2)), client_id: null };
-  if (value.startsWith("c:")) return { client_id: Number(value.slice(2)), engagement_id: null };
-  return { client_id: null, engagement_id: null };
-}
-
-export function LinkSelect({
-  links,
-  value,
-  onChange,
-  className = "",
-  current,
-}: {
-  links: TaskLinks;
-  value: string;
-  onChange: (link: { client_id: number | null; engagement_id: number | null }) => void;
-  className?: string;
-  /** A finished work the task is still on, which the list no longer offers. */
-  current?: { id: number; title: string } | null;
-}) {
-  const known = links.some((c) => c.works.some((w) => `e:${w.id}` === value));
-  return (
-    <select
-      className={`admin-input ${className}`}
-      aria-label="Linked to"
-      value={value}
-      onChange={(e) => onChange(parseLink(e.target.value))}
-    >
-      <option value="">Not linked — just a task</option>
-      {current && !known && <option value={`e:${current.id}`}>{current.title}</option>}
-      {links.map((c) => (
-        <optgroup key={c.id} label={c.name}>
-          <option value={`c:${c.id}`}>{c.name} — the client only</option>
-          {c.works.map((w) => (
-            <option key={w.id} value={`e:${w.id}`}>
-              {w.title}
-            </option>
-          ))}
-        </optgroup>
-      ))}
-    </select>
-  );
-}
 
 // ——— Small marks ————————————————————————————————————————————————
 
@@ -395,11 +345,11 @@ export function QuickAdd({
           }}
         />
         {links && (
-          <LinkSelect
+          <LinkPicker
             links={links}
             value={link}
             onChange={(l) => setLink(linkValue(l))}
-            className="w-auto max-w-64"
+            className="w-full sm:w-64"
           />
         )}
         <input
@@ -634,9 +584,9 @@ export function NewTask({
               </div>
             </label>
             {links && (
-              <label className="block">
+              <div>
                 <FieldLabel>Linked to</FieldLabel>
-                <LinkSelect
+                <LinkPicker
                   links={links}
                   className="mt-2"
                   value={linkValue({
@@ -645,7 +595,7 @@ export function NewTask({
                   })}
                   onChange={(l) => set(l)}
                 />
-              </label>
+              </div>
             )}
             <div>
               <FieldLabel>Priority</FieldLabel>
@@ -1118,11 +1068,11 @@ export function TaskDrawer({
                 </select>
               </label>
               {links && (
-                <label className="block">
+                <div>
                   <span className="font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
                     Linked to
                   </span>
-                  <LinkSelect
+                  <LinkPicker
                     links={links}
                     className="mt-2"
                     value={linkValue(draft)}
@@ -1136,7 +1086,7 @@ export function TaskDrawer({
                       save(l);
                     }}
                   />
-                </label>
+                </div>
               )}
             </div>
             {draft.repeat && (

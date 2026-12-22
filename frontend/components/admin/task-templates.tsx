@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 
 import { FieldLabel as Label, Modal } from "@/components/admin/modal";
-import { LinkSelect, today } from "@/components/admin/tasks";
+import { LinkPicker, linkValue } from "@/components/admin/link-picker";
+import { today } from "@/components/admin/tasks";
 import { useToast } from "@/components/admin/toast";
 import {
   admin,
@@ -210,21 +211,15 @@ export function UseTemplate({
               )}
 
               {!engagement && links && (
-                <label className="block">
+                <div>
                   <Label>Linked to</Label>
-                  <LinkSelect
+                  <LinkPicker
                     links={links}
                     className="mt-2"
-                    value={
-                      link.engagement_id
-                        ? `e:${link.engagement_id}`
-                        : link.client_id
-                          ? `c:${link.client_id}`
-                          : ""
-                    }
+                    value={linkValue(link)}
                     onChange={setLink}
                   />
-                </label>
+                </div>
               )}
 
               {template && (
