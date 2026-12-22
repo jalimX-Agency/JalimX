@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
+import { ClientMark } from "@/components/admin/client-mark";
 import { Modal } from "@/components/admin/modal";
 import { admin, isSignedOut, type ReportLine } from "@/lib/admin/client";
 
@@ -74,7 +75,8 @@ export function ReportLinesModal({
                   href={r.client_id ? `/admin/clients/${r.client_id}` : "/admin/invoices"}
                   className="flex min-h-14 items-center justify-between gap-4 py-2 hover:bg-[var(--color-ink-wash)]"
                 >
-                  <span className="min-w-0">
+                  <ClientMark id={r.client_id} name={r.client} />
+                  <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium">
                       {r.number ?? "Draft"}
                       {r.type === "credit_note" && (

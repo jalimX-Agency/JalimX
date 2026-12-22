@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 
+import { ClientMark } from "@/components/admin/client-mark";
 import { Modal } from "@/components/admin/modal";
 import { admin, type AccessArea, type AccessLevel, type ItemCatalog, type PickedItems, type TeamMember, type TeamRole } from "@/lib/admin/client";
 
@@ -143,7 +144,10 @@ export function ClientAccessModal({
                     onClick={() => begin(c.id)}
                     className="flex min-h-11 w-full items-center justify-between gap-3 border-t border-[var(--hairline)] py-2 text-left text-sm"
                   >
-                    <span className="font-medium">{c.name}</span>
+                    <span className="flex min-w-0 items-center gap-2.5 font-medium">
+                      <ClientMark id={c.id} name={c.name} />
+                      {c.name}
+                    </span>
                     <span className="font-mono text-xs text-[var(--fg-dim)]">{narrowed ? "Custom ›" : "As the role ›"}</span>
                   </button>
                 </li>

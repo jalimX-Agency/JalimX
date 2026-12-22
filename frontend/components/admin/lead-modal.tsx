@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { ClientMark } from "@/components/admin/client-mark";
 import { useConfirm } from "@/components/admin/confirm";
 import { LeadReply } from "@/components/admin/lead-reply";
 import { LeadStatusChip, STATUS_LABEL } from "@/components/admin/lead-status";
@@ -261,6 +262,7 @@ export function LeadModal({
       <div className="mt-4">
         {lead.client ? (
           <a href={`/admin/clients/${lead.client.id}`} className={`${ACT} block w-full text-center`}>
+            <ClientMark id={lead.client.id} name={lead.client.name} className="mr-2" />
             {lead.client.name} ↗
           </a>
         ) : (

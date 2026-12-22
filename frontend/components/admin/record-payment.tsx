@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { ClientMark } from "@/components/admin/client-mark";
 import { useConfirm, type Ask } from "@/components/admin/confirm";
 import { Field } from "@/components/admin/fields";
 import { Modal } from "@/components/admin/modal";
@@ -27,7 +28,7 @@ export async function confirmOverpayment(ask: Ask, amount: string, due: string, 
   });
 }
 
-export type PayTarget = { id: number; number: string | null; client: string; due: string; currency: string };
+export type PayTarget = { id: number; number: string | null; client_id: number; client: string; due: string; currency: string };
 
 /** A payment from the Today page: the amount, the day and the way it came, all changeable. */
 export function RecordPaymentModal({
@@ -82,6 +83,7 @@ function PaymentForm({ target, onClose, onDone }: { target: PayTarget; onClose: 
       <div className="px-6 pt-6 pb-5">
         <h2 className="font-display text-xl font-semibold">Record a payment</h2>
         <p className="mt-1 text-sm text-[var(--fg-dim)]">
+          <ClientMark id={target.client_id} name={target.client} className="mr-2" />
           {target.client} · {target.number ?? "Invoice"} · {money(Number(target.due), target.currency)} owed
         </p>
         <div className="mt-5 grid gap-4 sm:grid-cols-2">

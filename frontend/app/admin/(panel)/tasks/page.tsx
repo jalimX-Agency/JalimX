@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { ClientMark } from "@/components/admin/client-mark";
 import { useConfirm } from "@/components/admin/confirm";
 import { PageSkeleton, RowsSkeleton } from "@/components/admin/skeleton";
 import { UseTemplate } from "@/components/admin/task-templates";
@@ -727,7 +728,10 @@ function Card({
         >
           {task.title}
         </span>
-        <span className="mt-1 block truncate text-xs text-[var(--fg-faint)]">{link || "Not linked"}</span>
+        <span className="mt-1 block truncate text-xs text-[var(--fg-faint)]">
+          <ClientMark id={task.client_id} name={task.client} size="xs" className="mr-1.5" />
+          {link || "Not linked"}
+        </span>
         {task.progress > 0 && !isDone && (
           <span className="mt-2 flex items-center gap-2 text-xs text-[var(--fg-faint)]">
             <Progress value={task.progress} className="flex-1" />

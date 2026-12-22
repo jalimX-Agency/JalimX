@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
+import { ClientMark } from "@/components/admin/client-mark";
 import { useConfirm } from "@/components/admin/confirm";
 import { LinkPicker, linkValue, parseLink } from "@/components/admin/link-picker";
 import { FieldLabel, Modal } from "@/components/admin/modal";
@@ -238,6 +239,9 @@ export function TaskRow({
               {status && <StatusMark status={task.status} />}
               {bits.map((b) => (
                 <span key={b} className="truncate">
+                  {showLink && b === link && (
+                    <ClientMark id={task.client_id} name={task.client} size="xs" className="mr-1.5" />
+                  )}
                   {b}
                 </span>
               ))}

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { ClientMark } from "@/components/admin/client-mark";
 import { admin, isSignedOut, type MoneyDetail, type MoneyKind, type MoneyRow } from "@/lib/admin/client";
 
 /**
@@ -184,8 +185,11 @@ export function MoneyDetailModal({ kind, onClose }: { kind: MoneyKind; onClose: 
               ) : grouped ? (
                 groups.map(([name, list]) => (
                   <div key={name}>
-                    <div className="flex items-baseline justify-between border-b border-[var(--hairline)] bg-[color-mix(in_oklab,var(--fg)_3%,transparent)] px-5 py-2.5">
-                      <span className="font-mono text-[0.75rem] uppercase tracking-[0.14em]">{name}</span>
+                    <div className="flex items-center justify-between border-b border-[var(--hairline)] bg-[color-mix(in_oklab,var(--fg)_3%,transparent)] px-5 py-2.5">
+                      <span className="flex items-center gap-2.5 font-mono text-[0.75rem] uppercase tracking-[0.14em]">
+                        <ClientMark id={list[0]?.client_id} name={name} />
+                        {name}
+                      </span>
                       <span className="text-sm tabular-nums">{sums(list)}</span>
                     </div>
                     <ul>{list.map(line)}</ul>
@@ -239,6 +243,7 @@ function Row({ kind, row, amount, showClient }: { kind: MoneyKind; row: MoneyRow
       >
         <span className="min-w-0">
           <span className="block break-words text-sm">
+            {showClient && <ClientMark id={row.client_id} name={row.client} className="mr-2" />}
             {showClient && <span className="text-[var(--fg-dim)]">{row.client} — </span>}
             {title}
           </span>

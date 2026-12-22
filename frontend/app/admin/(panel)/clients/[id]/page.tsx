@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
+import { ClientLogoEdit } from "@/components/admin/client-logo-edit";
 import { useAdminUser } from "@/app/admin/(panel)/layout";
 import { useConfirm } from "@/components/admin/confirm";
 import { ClientForm } from "@/components/admin/client-form";
@@ -219,11 +220,14 @@ export default function ClientPage() {
       </Link>
 
       <div className="mt-6 flex max-w-5xl flex-wrap items-end justify-between gap-6">
-        <div className="min-w-0">
-          <h1 className="page-title">{client.name}</h1>
-          {client.legal_name && client.legal_name !== client.name && (
-            <p className="mt-1 text-sm text-[var(--fg-dim)]">{client.legal_name}</p>
-          )}
+        <div className="flex min-w-0 items-start gap-4">
+          <ClientLogoEdit client={client} canEdit={can(user, "clients.manage")} />
+          <div className="min-w-0 pt-1.5">
+            <h1 className="page-title">{client.name}</h1>
+            {client.legal_name && client.legal_name !== client.name && (
+              <p className="mt-1 text-sm text-[var(--fg-dim)]">{client.legal_name}</p>
+            )}
+          </div>
         </div>
 
         {client.lead_id && (

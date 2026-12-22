@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
+import { ClientMark } from "@/components/admin/client-mark";
 import type { TaskLinks } from "@/lib/admin/client";
 
 /**
@@ -23,7 +24,7 @@ export function parseLink(value: string): TaskLink {
   return { client_id: null, engagement_id: null };
 }
 
-type Row = { value: string; title: string; kind: "none" | "client" | "work" };
+type Row = { value: string; title: string; kind: "none" | "client" | "work"; client?: number };
 
 /** "Équipe" is found by typing "equipe". */
 const plain = (s: string) =>
@@ -51,11 +52,11 @@ export function LinkPicker({
   const panel = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
 
-  let chosen: { title: string; note?: string } | null = null;
+  let chosen: { title: string; note?: string; client?: number } | null = null;
   for (const c of links) {
-    if (value === `c:${c.id}`) chosen = { title: c.name };
+    if (value === `c:${c.id}`) chosen = { title: c.name, client: c.id };
     const work = c.works.find((w) => value === `e:${w.id}`);
-    if (work) chosen = { title: c.name, note: work.title };
+    if (work) chosen = { title: c.name, note: work.title, client: c.id };
   }
   const gone = !chosen && current && value === `e:${current.id}` ? current : null;
   if (gone) chosen = { title: gone.title };
@@ -132,6 +133,7 @@ export function LinkPicker({
         aria-label={`Linked to: ${chosen ? [chosen.title, chosen.note].filter(Boolean).join(", ") : "nothing"}`}
         className="admin-input flex items-center max-sm:min-h-11 gap-2 text-left"
       >
+        <ClientMark id={chosen?.client} name={chosen?.title} size="xs" />
         <span className={`min-w-0 flex-1 truncate ${chosen ? "" : "text-[var(--fg-dim)]"}`}>
           {chosen ? chosen.title : "Not linked"}
           {chosen?.note && <span className="text-[var(--fg-dim)]"> · {chosen.note}</span>}
@@ -203,7 +205,7 @@ function Choices({
     // A client found by name brings all its work; otherwise only what matches.
     const works = has(c.name) ? c.works : c.works.filter((w) => has(`${c.name} ${w.title}`));
     if (!has(c.name) && !works.length) continue;
-    rows.push({ value: `c:${c.id}`, title: c.name, kind: "client" });
+    rows.push({ value: `c:${c.id}`, title: c.name, kind: "client", client: c.id });
     for (const w of works) rows.push({ value: `e:${w.id}`, title: w.title, kind: "work" });
   }
 
@@ -268,11 +270,12 @@ function Choices({
               onPointerMove={() => i !== active && setAt(i)}
               onClick={() => onPick(r.value)}
               className={`flex min-h-11 cursor-pointer items-center gap-3 py-1.5 pr-3.5 text-sm sm:min-h-9 ${
-                r.kind === "work" ? "pl-8" : "pl-3.5"
+                r.kind === "work" ? "pl-[3.125rem]" : "pl-3.5"
               } ${r.kind === "client" && i > 0 ? "border-t border-[var(--hairline)]" : ""} ${
                 i === active ? "bg-[var(--color-jx-wash)]" : ""
               }`}
             >
+              <ClientMark id={r.client} name={r.title} />
               <span className={`min-w-0 flex-1 truncate ${r.kind === "client" ? "font-medium" : ""}`}>{r.title}</span>
               {on && (
                 <svg aria-hidden="true" viewBox="0 0 12 12" className="h-3.5 w-3.5 shrink-0 text-[var(--link)]" fill="none" stroke="currentColor" strokeWidth="1.75">
