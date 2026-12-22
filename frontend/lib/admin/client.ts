@@ -138,7 +138,7 @@ export type WorkShares = {
 };
 export type WorkTeam = { team: WorkPerson[]; candidates: Omit<WorkPerson, "source" | "level">[]; shares?: WorkShares | null };
 export type Earnings = {
-  rows: { work_id: number; work: string; client: string; percent: number; amount: number; status: "owed" | "waiting" | "paid"; paid_at: string | null }[];
+  rows: { work_id: number; work: string; client_id: number | null; client: string; percent: number; amount: number; status: "owed" | "waiting" | "paid"; paid_at: string | null }[];
   totals: { owed: number; waiting: number; paid: number };
 };
 export type MyShare = { work: string; percent: number; amount: number; owed: boolean };
@@ -320,6 +320,9 @@ export type SiteSettings = {
   contact_whatsapp: string;
   contact_location: string;
 };
+
+/** A client's logo, or the case study it may be borrowed from. */
+export type ClientLogo = { id: number; url: string | null; own: boolean; case_study: string | null };
 
 export type Client = {
   id: number;
@@ -1492,6 +1495,18 @@ export const admin = {
       method: "PUT",
       body: JSON.stringify(input),
     }).then((r) => r.data),
+
+  /** Every logo at once: the dashboard finds each by the client's id. */
+  clientLogos: () => request<{ data: ClientLogo[] }>("/api/v1/admin/clients/logos").then((r) => r.data),
+
+  uploadClientLogo: (id: number, file: File) => {
+    const body = new FormData();
+    body.append("file", file);
+    return request<{ data: ClientLogo[] }>(`/api/v1/admin/clients/${id}/logo`, { method: "POST", body }).then((r) => r.data);
+  },
+
+  removeClientLogo: (id: number) =>
+    request<{ data: ClientLogo[] }>(`/api/v1/admin/clients/${id}/logo`, { method: "DELETE" }).then((r) => r.data),
 
   removeClient: (id: number) =>
     request(`/api/v1/admin/clients/${id}`, { method: "DELETE" }),

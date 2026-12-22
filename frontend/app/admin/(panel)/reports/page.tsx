@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 
+import { ClientMark } from "@/components/admin/client-mark";
 import { useAdminUser } from "@/app/admin/(panel)/layout";
 import { MoneyTabs } from "@/components/admin/money-tabs";
 import { ExpenseModal } from "@/components/admin/expense-modal";
@@ -389,6 +390,7 @@ export default function ReportsPage() {
                   {report.by_client.map((row) => (
                     <Line
                       key={`${row.client_id}-${row.currency}`}
+                      mark={<ClientMark id={row.client_id} name={row.client} />}
                       title={row.client || "No client"}
                       billed={`${cents(row.billed)} ${row.currency}`}
                       collected={`${cents(row.collected)} ${row.currency}`}
@@ -517,7 +519,7 @@ function Card({
 }
 
 /** Billed on top, collected quietly below; the pair belongs together. */
-function Line({ title, billed, collected, onOpen }: { title: string; billed: string; collected: string; onOpen: () => void }) {
+function Line({ mark, title, billed, collected, onOpen }: { mark?: React.ReactNode; title: string; billed: string; collected: string; onOpen: () => void }) {
   return (
     <li className="border-b border-[var(--hairline)] last:border-b-0">
       <button
@@ -525,7 +527,10 @@ function Line({ title, billed, collected, onOpen }: { title: string; billed: str
         onClick={onOpen}
         className="flex min-h-14 w-full items-center justify-between gap-4 py-2 text-left hover:bg-[var(--color-ink-wash)]"
       >
-        <span className="min-w-0 truncate text-sm">{title}</span>
+        <span className="flex min-w-0 items-center gap-2.5">
+          {mark}
+          <span className="min-w-0 truncate text-sm">{title}</span>
+        </span>
         <span className="shrink-0 text-right">
           <span className="block font-mono text-sm tabular-nums">{billed}</span>
           <span className="block font-mono text-xs tabular-nums text-[var(--fg-faint)]">{collected} in</span>

@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { ClientMark } from "@/components/admin/client-mark";
 import { mayLeave } from "@/components/admin/fields";
 import { Modal } from "@/components/admin/modal";
 import { admin, can, type User } from "@/lib/admin/client";
@@ -13,7 +14,7 @@ import { admin, can, type User } from "@/lib/admin/client";
  * the person's role may see; the API checks again.
  */
 
-type Hit = { key: string; kind: string; title: string; note: string; href: string };
+type Hit = { key: string; kind: string; title: string; note: string; href: string; client?: { id: number; name: string } };
 
 export function SearchDialog({
   open,
@@ -62,6 +63,7 @@ function SearchBox({
               title: c.name,
               note: [c.contact_name, c.city].filter(Boolean).join(" · "),
               href: `/admin/clients/${c.id}`,
+              client: { id: c.id, name: c.name },
             })),
           ),
         );
@@ -76,6 +78,7 @@ function SearchBox({
               href: d.client_id
                 ? `/admin/clients/${d.client_id}?doc=${d.id}`
                 : `/admin/invoices?q=${encodeURIComponent(d.number ?? term)}`,
+              client: d.client_id ? { id: d.client_id, name: d.client ?? "" } : undefined,
             })),
           ),
         );
@@ -166,6 +169,7 @@ function SearchBox({
               i === active ? "bg-[var(--color-jx-wash)]" : ""
             }`}
           >
+            {h.client && <ClientMark id={h.client.id} name={h.client.name} />}
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-medium">{h.title}</span>
               {h.note && <span className="block truncate text-xs text-[var(--fg-dim)]">{h.note}</span>}

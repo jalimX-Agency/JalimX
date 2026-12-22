@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { ClientMark } from "@/components/admin/client-mark";
 import { useInboxPulse } from "@/components/admin/inbox-pulse";
 import { Modal } from "@/components/admin/modal";
 import { Block } from "@/components/admin/skeleton";
@@ -53,13 +54,12 @@ function Avatar({ c, size = "h-9 w-9" }: { c: InboxContact; size?: string }) {
     return <img src={c.avatar_url} alt="" className={`${size} flex-none rounded-[6px] border border-[var(--hairline)] object-cover`} />;
   }
 
+  // A client's own logo before two letters of their name.
+  if (c.client && !c.is_self) return <ClientMark id={c.client.id} name={c.client.name} size="md" className={size} />;
+
   return (
     <span
-      className={`flex ${size} flex-none items-center justify-center rounded-[6px] font-mono text-[0.75rem] font-medium uppercase ${
-        c.client
-          ? "bg-[color-mix(in_oklab,var(--link)_12%,transparent)] text-[var(--link)]"
-          : "bg-[var(--color-ink-wash)] text-[var(--fg-dim)]"
-      }`}
+      className={`flex ${size} flex-none items-center justify-center rounded-[6px] bg-[var(--color-ink-wash)] font-mono text-[0.75rem] font-medium uppercase text-[var(--fg-dim)]`}
     >
       {monogram(who(c))}
     </span>
@@ -2175,7 +2175,8 @@ function ClientRail({ contact, onLinked }: { contact: InboxContact | null; onLin
             <div className="flex items-baseline justify-between gap-3">
               <span className={label}>Linked to</span>
               {contact.client ? (
-                <Link href={`/admin/clients/${contact.client.id}`} className="text-right font-medium text-[var(--link)] hover:underline">
+                <Link href={`/admin/clients/${contact.client.id}`} className="flex items-center gap-2 text-right font-medium text-[var(--link)] hover:underline">
+                  <ClientMark id={contact.client.id} name={contact.client.name} />
                   {contact.client.name}
                 </Link>
               ) : (

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
+import { ClientMark } from "@/components/admin/client-mark";
 import { Modal } from "@/components/admin/modal";
 import { admin, isSignedOut, type Client } from "@/lib/admin/client";
 
@@ -53,7 +54,10 @@ export function ClientPickerModal({ open, onClose }: { open: boolean; onClose: (
                   href={`/admin/clients/${c.id}?new=invoice`}
                   className="flex min-h-12 items-center justify-between gap-3 py-2 text-sm hover:bg-[var(--color-ink-wash)]"
                 >
-                  <span className="truncate font-medium">{c.name}</span>
+                  <span className="flex min-w-0 items-center gap-2.5">
+                    <ClientMark id={c.id} name={c.name} />
+                    <span className="truncate font-medium">{c.name}</span>
+                  </span>
                   <span aria-hidden className="text-[var(--fg-faint)]">→</span>
                 </Link>
               </li>

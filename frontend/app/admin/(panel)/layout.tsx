@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 
+import { ClientLogosProvider } from "@/components/admin/client-mark";
 import { JxMark } from "@/components/brand/logo";
 import { ConfirmProvider } from "@/components/admin/confirm";
 import { ToastProvider } from "@/components/admin/toast";
@@ -359,12 +360,14 @@ export default function PanelLayout({ children }: { children: React.ReactNode })
         <main className="admin-main min-w-0 flex-1 px-4 pb-28 pt-6 md:px-8 md:py-10 lg:px-12">
           <ToastProvider>
             <ConfirmProvider>
+              <ClientLogosProvider ready={!!user}>
               <PageNameProvider value={setPageName}>
                 <InboxPulseProvider value={pulse}>{children}</InboxPulseProvider>
               </PageNameProvider>
               <SearchDialog open={searching} onClose={() => setSearching(false)} user={user} pages={pages} />
               {/* Writing help on every text field, for accounts allowed to use it. */}
               {can(user, "ai.use") && <AiAssist />}
+              </ClientLogosProvider>
             </ConfirmProvider>
           </ToastProvider>
           <PageTitle pathname={pathname} name={pageName} count={inboxUnread} />

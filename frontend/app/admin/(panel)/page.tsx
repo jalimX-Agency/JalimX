@@ -11,6 +11,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
+import { ClientMark } from "@/components/admin/client-mark";
 import { MoneyDetailModal } from "@/components/admin/money-detail";
 import { RecordPaymentModal, type PayTarget } from "@/components/admin/record-payment";
 import { ActionButton, Card, Tag } from "@/components/admin/surface";
@@ -523,6 +524,7 @@ function ClientGroup({ group: g }: { group: Group }) {
         >
           <path d="m4 2 4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
+        <ClientMark id={g.id} name={g.name} />
         <span className="min-w-0 flex-1 truncate text-sm font-medium">{g.name}</span>
         <span className="flex flex-wrap gap-1.5 max-sm:order-last max-sm:w-full max-sm:pl-6">
           {g.late > 0 && <Tag text={`${g.late} late`} tone="signal" />}
@@ -693,6 +695,7 @@ function Due({ tasks }: { tasks: Overview["tasks"] }) {
                 {task.title}
               </span>
               <span className="mt-0.5 block truncate text-xs text-[var(--fg-faint)]">
+                <ClientMark id={task.client_id} name={task.client} size="xs" className="mr-1.5" />
                 {[task.client, task.work].filter(Boolean).join(" · ") || "Not linked"}
                 {!isDone && task.status === "waiting" && " · waiting"}
                 {!isDone && task.progress > 0 && ` · ${task.progress}%`}

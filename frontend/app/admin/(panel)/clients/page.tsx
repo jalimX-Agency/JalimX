@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 
+import { ClientMark } from "@/components/admin/client-mark";
 import { NewClientModal } from "@/components/admin/new-client";
 import { RowsSkeleton } from "@/components/admin/skeleton";
 import { Tag } from "@/components/admin/surface";
@@ -161,6 +162,7 @@ function Clients() {
                 href={`/admin/clients/${c.id}`}
                 className="group flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3.5 transition-colors hover:bg-[color-mix(in_oklab,var(--link)_4%,var(--panel))]"
               >
+                <ClientMark id={c.id} name={c.name} size="md" />
                 <div className="min-w-0 flex-1 basis-40">
                   <p className="font-medium">{c.name}</p>
                   <p className="text-xs text-[var(--fg-faint)]">

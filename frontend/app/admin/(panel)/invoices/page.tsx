@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { ClientMark } from "@/components/admin/client-mark";
 import { useAdminUser } from "@/app/admin/(panel)/layout";
 import { useConfirm } from "@/components/admin/confirm";
 import { useToast } from "@/components/admin/toast";
@@ -314,12 +315,15 @@ function Row({ r, mayManage, onChanged }: { r: InvoiceRow; mayManage: boolean; o
   const href = noClient ? href0 : `/admin/clients/${r.client_id}`;
   const body = (
     <>
+      <ClientMark id={r.client_id} name={who} size="md" className="max-sm:hidden" />
       <span className="min-w-0 flex-1">
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span className="font-mono text-sm font-medium">{r.number ?? "Draft"}</span>
           <span className={`rounded-[4px] border px-1.5 text-xs ${st.cls}`}>{st.label}</span>
         </span>
         <span className="mt-0.5 flex items-center gap-2">
+          {/* On a phone the name needs the width. */}
+          <ClientMark id={r.client_id} name={who} size="xs" className="sm:hidden" />
           <span className="truncate text-sm">{who}</span>
           {noClient && (
             <span className="shrink-0 rounded-[4px] border border-dashed border-[var(--fg-faint)] px-1.5 text-xs text-[var(--fg-dim)]">

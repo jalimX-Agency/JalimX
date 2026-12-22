@@ -39,6 +39,8 @@ class LogActivity
         'DELETE clients/{client}' => ['client.delete', 'Deleted a client', 'work', true],
         'POST clients' => ['client.add', 'Added a client', 'work', false],
         'PUT clients/{client}' => ['client.edit', 'Changed a client', 'work', false],
+        'POST clients/{client}/logo' => ['client.logo', 'Changed a client\'s logo', 'work', false],
+        'DELETE clients/{client}/logo' => ['client.logo', 'Removed a client\'s logo', 'work', false],
         'DELETE engagements/{engagement}' => ['work.delete', 'Deleted a piece of work', 'work', true],
         'DELETE attachments/{attachment}' => ['file.delete', 'Deleted a file', 'work', true],
         'DELETE documents/{document}' => ['document.delete', 'Deleted an invoice or quote', 'money', true],

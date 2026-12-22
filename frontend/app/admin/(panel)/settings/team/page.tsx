@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 
+import { ClientMark } from "@/components/admin/client-mark";
 import { useAdminUser } from "@/app/admin/(panel)/layout";
 import { useConfirm } from "@/components/admin/confirm";
 import { ClientAccessModal } from "@/components/admin/client-access";
@@ -973,6 +974,7 @@ function ClientChecklist({
         {shown.map((c) => (
           <label key={c.id} className="flex cursor-pointer items-center gap-2 text-sm">
             <input type="checkbox" checked={picked.includes(c.id)} onChange={() => toggle(c.id)} />
+            <ClientMark id={c.id} name={c.name} />
             <span className="truncate">{c.name}</span>
           </label>
         ))}

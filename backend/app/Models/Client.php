@@ -5,15 +5,25 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Spatie\MediaLibrary\HasMedia;
+use Spatie\MediaLibrary\InteractsWithMedia;
 
-class Client extends Model
+class Client extends Model implements HasMedia
 {
+    use InteractsWithMedia;
+
     protected $fillable = [
         'name', 'legal_name', 'ice',
         'contact_name', 'email', 'phone', 'website',
         'address', 'city', 'country', 'currency',
         'notes', 'lead_id',
     ];
+
+    public function registerMediaCollections(): void
+    {
+        // Beside their name in the dashboard. Not the case study's, which is public.
+        $this->addMediaCollection('logo')->singleFile();
+    }
 
     /** The work done for them, newest first. */
     public function engagements(): HasMany

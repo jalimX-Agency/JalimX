@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\V1\Admin\AiCredentialController;
 use App\Http\Controllers\Api\V1\Admin\AttachmentController;
 use App\Http\Controllers\Api\V1\Admin\BillingProfileController;
 use App\Http\Controllers\Api\V1\Admin\ClientController as AdminClientController;
+use App\Http\Controllers\Api\V1\Admin\ClientLogoController;
 use App\Http\Controllers\Api\V1\Admin\WorkTeamController;
 use App\Http\Controllers\Api\V1\Admin\CredentialController;
 use App\Http\Controllers\Api\V1\Admin\CredentialSheetController;
@@ -209,6 +210,13 @@ Route::prefix('v1')->group(function () {
             Route::get('/clients', [AdminClientController::class, 'index'])
                 ->middleware('can:clients.view');
             Route::post('/clients', [AdminClientController::class, 'store'])
+                ->middleware('can:clients.manage');
+            // No permission of its own: names of clients are on every page, and
+            // this answers only for the clients the person may reach.
+            Route::get('/clients/logos', [ClientLogoController::class, 'index']);
+            Route::post('/clients/{client}/logo', [ClientLogoController::class, 'store'])
+                ->middleware(['can:clients.manage', 'throttle:30,1']);
+            Route::delete('/clients/{client}/logo', [ClientLogoController::class, 'destroy'])
                 ->middleware('can:clients.manage');
             Route::get('/clients/{client}', [AdminClientController::class, 'show'])
                 ->middleware('can:clients.view');

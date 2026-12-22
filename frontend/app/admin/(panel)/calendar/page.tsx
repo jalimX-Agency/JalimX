@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { ClientMark } from "@/components/admin/client-mark";
 import { useAdminUser } from "@/app/admin/(panel)/layout";
 import { PageSkeleton, RowsSkeleton } from "@/components/admin/skeleton";
 import { UseTemplate } from "@/components/admin/task-templates";
@@ -421,6 +422,7 @@ export default function CalendarPage() {
                     }}
                     className={`flex min-h-11 w-full items-center truncate rounded-[3px] border border-l-[3px] px-1.5 text-left text-[0.75rem] md:min-h-7 ${taskTone(t)}`}
                   >
+                    <ClientMark id={t.client_id} name={t.client} size="xs" className="mr-1.5 max-md:hidden" />
                     <span className="truncate">{t.title}</span>
                   </button>
                 ))}
@@ -432,6 +434,9 @@ export default function CalendarPage() {
                   className="flex min-h-11 w-full items-center truncate rounded-[3px] border border-[var(--color-signal)] bg-[var(--color-signal-wash)] px-1.5 text-[0.75rem] md:min-h-7"
                   title="Opens the client"
                 >
+                  {(view === "day" || view === "week") && (
+                    <ClientMark id={i.client_id} name={i.client} size="xs" className="mr-1.5" />
+                  )}
                   <span className="truncate">
                     ▤ {i.number ?? "Invoice"} due{view === "day" || view === "week" ? ` · ${i.client ?? i.bill_to ?? ""}` : ""}
                   </span>
@@ -552,10 +557,14 @@ export default function CalendarPage() {
                     }}
                   >
                     <span className={`truncate font-medium ${view === "day" ? "text-[0.82rem]" : "text-[0.75rem]"}`}>
+                      {view !== "day" && l.of === 1 && (
+                        <ClientMark id={t.client_id} name={t.client} size="xs" className="mr-1.5 max-md:hidden" />
+                      )}
                       {t.title}
                     </span>
                     {view === "day" && (
                       <span className="truncate font-mono text-[0.75rem] uppercase tracking-[0.1em] text-[var(--fg-faint)]">
+                        <ClientMark id={t.client_id} name={t.client} size="xs" className="mr-1.5" />
                         {t.due_time?.slice(0, 5)} · {linkLabel(t) || "No client"}
                       </span>
                     )}
@@ -680,6 +689,7 @@ export default function CalendarPage() {
                   className="flex min-h-14 items-center gap-3 px-4 py-2"
                 >
                   <span className="h-8 w-[3px] rounded bg-[var(--color-signal)]" />
+                  <ClientMark id={i.client_id} name={i.client} />
                   <span>
                     <span className="block text-sm font-medium">
                       {i.number ?? "Invoice"} due · {i.client ?? i.bill_to}
@@ -748,6 +758,7 @@ export default function CalendarPage() {
           <span className="block truncate text-sm font-medium">{t.title}</span>
           <span className="block truncate font-mono text-[0.75rem] uppercase tracking-[0.1em] text-[var(--fg-faint)]">
             {t.due_on && t.due_on < now ? <span className="text-[var(--signal-ink)]">{when(t.due_on).label} · </span> : null}
+            <ClientMark id={t.client_id} name={t.client} size="xs" className="mr-1.5" />
             {linkLabel(t) || "No client"}
           </span>
         </button>

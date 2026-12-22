@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 
+import { ClientMark } from "@/components/admin/client-mark";
 import { admin, type Earnings } from "@/lib/admin/client";
 
 const money = (n: number) => n.toLocaleString("en-GB", { maximumFractionDigits: 2 });
@@ -74,7 +75,8 @@ export default function EarningsPage() {
             <ul>
               {data.rows.map((r) => (
                 <li key={r.work_id} className="flex min-h-14 flex-wrap items-center gap-x-4 gap-y-2 border-t border-[var(--hairline)] px-5 py-4 first:border-t-0">
-                  <div className="min-w-0 basis-full sm:basis-0 sm:flex-1">
+                  <ClientMark id={r.client_id} name={r.client} size="md" />
+                  <div className="min-w-0 flex-1 basis-40">
                     <span className="block break-words text-[0.95rem] font-medium">
                       {r.work}
                     </span>
