@@ -270,13 +270,13 @@ export function ProjectForm({ project, onSaved }: Props) {
       {/* Words */}
       <section className="border border-[var(--hairline)] bg-[var(--panel)]">
         <div className="grid grid-cols-[1fr] border-b border-[var(--hairline)] md:grid-cols-[12rem_1fr_1fr]">
-          <h2 className="px-5 py-3.5 font-mono text-[0.6875rem] uppercase tracking-[0.14em]">
+          <h2 className="px-5 py-3.5 font-mono text-[0.75rem] uppercase tracking-[0.14em]">
             Case study
           </h2>
-          <p className="hidden border-l border-[var(--hairline)] px-5 py-3.5 font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)] md:block">
+          <p className="hidden border-l border-[var(--hairline)] px-5 py-3.5 font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-faint)] md:block">
             English
           </p>
-          <p className="hidden border-l border-[var(--hairline)] px-5 py-3.5 font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)] md:block">
+          <p className="hidden border-l border-[var(--hairline)] px-5 py-3.5 font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-faint)] md:block">
             Français
           </p>
         </div>
@@ -297,7 +297,7 @@ export function ProjectForm({ project, onSaved }: Props) {
                   key={locale}
                   className="relative block px-5 py-3 md:border-l md:border-[var(--hairline)] md:py-4"
                 >
-                  <span className="mb-1 block font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)] md:sr-only">
+                  <span className="mb-1 block font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-faint)] md:sr-only">
                     {locale === "en" ? "English" : "Français"}
                   </span>
                   {f.rows === 1 ? (
@@ -320,7 +320,7 @@ export function ProjectForm({ project, onSaved }: Props) {
                       onChange={(ev) => setText(f.key, locale, ev.target.value)}
                     />
                   )}
-                  <span className="mt-1 flex justify-between gap-3 text-[0.68rem]">
+                  <span className="mt-1 flex justify-between gap-3 text-[0.75rem]">
                     <span className="text-[var(--signal-ink)]">{e}</span>
                     <span
                       className={`font-mono tabular-nums ${value.length > f.max * 0.9 ? "text-[var(--signal-ink)]" : "text-[var(--fg-faint)]"}`}

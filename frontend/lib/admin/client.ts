@@ -1704,7 +1704,7 @@ export const admin = {
 
   /** Whether anything happened in the inbox; answered from cache, asked often. */
   inboxPulse: () =>
-    request<{ data: { version: string; unread: number } }>("/api/v1/admin/inbox/pulse").then((r) => r.data),
+    request<{ data: { version: string; unread: number; conversations?: number } }>("/api/v1/admin/inbox/pulse").then((r) => r.data),
 
   /** One conversation; with `after`, only what is newer than that message. */
   inboxThread: (contactId: number, after?: number) =>

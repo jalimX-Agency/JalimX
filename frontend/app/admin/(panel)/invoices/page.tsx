@@ -68,6 +68,14 @@ export default function InvoicesPage() {
   const [data, setData] = useState<{ key: string; list: InvoiceList } | null>(null);
   const [failed, setFailed] = useState<{ key: string; message: string } | null>(null);
 
+  // Arrived from the search box with something to look for.
+  useEffect(() => {
+    const asked = new URLSearchParams(window.location.search).get("q");
+    if (!asked) return;
+    const t = setTimeout(() => setTyped(asked), 0);
+    return () => clearTimeout(t);
+  }, []);
+
   // Search waits for a pause in typing.
   useEffect(() => {
     const t = setTimeout(() => setQ(typed.trim()), 250);
@@ -103,7 +111,7 @@ export default function InvoicesPage() {
       <MoneyTabs />
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="font-display text-2xl font-semibold tracking-tight">Invoices</h1>
+          <h1 className="page-title">Invoices</h1>
           <p className="mt-1.5 max-w-[60ch] text-sm text-[var(--fg-dim)]">
             Every quote, invoice and credit note in one list, for clients and for people who are not.
           </p>
@@ -120,7 +128,7 @@ export default function InvoicesPage() {
             <button
               type="button"
               onClick={() => setPicking(true)}
-              className="min-h-11 flex-1 rounded-[6px] bg-[var(--fg)] px-4 text-sm font-medium text-[var(--ground)] sm:flex-none"
+              className="btn-primary flex-1 sm:flex-none"
             >
               + Invoice
             </button>

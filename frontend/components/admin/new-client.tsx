@@ -81,7 +81,7 @@ export function NewClientModal({
         }}
       >
         <div className="max-h-[calc(100dvh-12rem)] overflow-y-auto px-6 pt-6 pb-5">
-          <p className="font-mono text-[0.6875rem] uppercase tracking-[0.16em] text-[var(--fg-faint)]">
+          <p className="font-mono text-[0.75rem] uppercase tracking-[0.16em] text-[var(--fg-faint)]">
             New client
           </p>
 
@@ -193,11 +193,11 @@ export function NewClientModal({
           <button
             type="submit"
             disabled={busy}
-            className="rounded-[3px] bg-[var(--fg)] px-3 py-2 font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-[var(--ground)] disabled:opacity-60"
+            className="btn-primary"
           >
             {busy ? "…" : "Add client"}
           </button>
-          <span className="ml-auto font-mono text-[0.6875rem] text-[var(--fg-faint)]">
+          <span className="ml-auto font-mono text-[0.75rem] text-[var(--fg-faint)]">
             Enter adds · Esc closes
           </span>
         </div>

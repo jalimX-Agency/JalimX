@@ -129,12 +129,12 @@ export default function AiProvidersPage() {
     // The assistant never touches this page: it is where the keys are typed.
     <div data-ai="off">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <h1 className="font-display text-2xl font-semibold tracking-tight">AI providers</h1>
+        <h1 className="page-title">AI providers</h1>
         {open === null && !error && (
           <button
             type="button"
             onClick={() => setOpen(0)}
-            className="bg-[var(--fg)] px-4 py-2.5 text-[0.8125rem] font-medium text-[var(--ground)]"
+            className="btn-primary"
           >
             + Add a key
           </button>
@@ -194,7 +194,7 @@ export default function AiProvidersPage() {
                 <div className="flex items-stretch">
                   <div className="flex shrink-0 flex-col items-center justify-center border-r border-[var(--hairline)] px-2 text-[var(--fg-faint)]">
                     <button type="button" onClick={() => move(i, -1)} disabled={i === 0} aria-label={`Move ${row.label} up`} className="px-1 hover:text-[var(--fg)] disabled:opacity-25">↑</button>
-                    <span className="font-mono text-[0.6875rem] tabular-nums">{i + 1}</span>
+                    <span className="font-mono text-[0.75rem] tabular-nums">{i + 1}</span>
                     <button type="button" onClick={() => move(i, 1)} disabled={i === rows.length - 1} aria-label={`Move ${row.label} down`} className="px-1 hover:text-[var(--fg)] disabled:opacity-25">↓</button>
                   </div>
 
@@ -451,7 +451,7 @@ function Editor({
           type="button"
           onClick={() => save(false)}
           disabled={busy !== null}
-          className="bg-[var(--fg)] px-4 py-2.5 text-[0.8125rem] font-medium text-[var(--ground)] disabled:opacity-40"
+          className="btn-primary"
         >
           {busy === "save" ? "Testing and saving…" : "Save"}
         </button>

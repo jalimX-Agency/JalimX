@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { useConfirm } from "@/components/admin/confirm";
 import { createDocumentGuarded } from "@/components/admin/guarded-create";
 import { Field } from "@/components/admin/fields";
 import { Modal } from "@/components/admin/modal";
 import { AmendForm, CreditNoteForm, RevisionHistory } from "@/components/admin/issued-tools";
+import { confirmOverpayment } from "@/components/admin/record-payment";
 import { useToast } from "@/components/admin/toast";
 import {
   admin,
@@ -21,6 +22,7 @@ import {
   type LineItemInput,
   type PaymentMethod,
 } from "@/lib/admin/client";
+import { amountOf, decimal, isAmount } from "@/lib/admin/decimal";
 
 /**
  * Quotes and invoices, on the client's own page.
@@ -80,7 +82,7 @@ const daysBetween = (from: string, to: string) =>
 /* Chip colours, quietest to loudest: dim rest, blue waiting, green done, orange act. */
 const CHIP_DIM = "bg-[var(--color-ink-wash)] text-[var(--fg-dim)]";
 const CHIP_BLUE = "bg-[var(--color-jx-wash)] text-[var(--link)]";
-const CHIP_GREEN = "bg-[#e8f4ee] text-[#2f9a68]";
+const CHIP_GREEN = "bg-[#e8f4ee] text-[#1f7a4d]";
 const CHIP_ORANGE = "bg-[var(--color-signal-wash)] text-[var(--signal-ink)]";
 
 /**
@@ -122,8 +124,11 @@ function state(doc: BillingDocument): { label: string; chip: string } {
 export function Documents({
   client,
   signalStart,
+  openDoc,
 }: {
   client: Client;
+  /** A document to open at once: the search box links to it. */
+  openDoc?: number | null;
   /** The page's "+ Invoice" / "+ Quote" quick actions bump this after switching tabs. */
   signalStart?: { type: DocumentType; n: number };
 }) {
@@ -140,6 +145,15 @@ export function Documents({
     setSeenStart(signalStart.n);
     setStarting(signalStart.type);
   }
+
+  const [seenOpen, setSeenOpen] = useState<number | null>(null);
+  if (openDoc && openDoc !== seenOpen) {
+    setSeenOpen(openDoc);
+    setOpen(openDoc);
+  }
+
+  /** An empty draft made a moment ago and never saved: closing it leaves nothing behind. */
+  const untouched = useRef<number | null>(null);
 
   const openedDoc = rows.find((d) => d.id === open) ?? null;
 
@@ -159,11 +173,20 @@ export function Documents({
     }
     setDraftDirty(false);
     setOpen(null);
+    if (openedDoc && untouched.current === openedDoc.id) {
+      untouched.current = null;
+      const id = openedDoc.id;
+      admin.removeDocument(id).then(
+        () => setRows((r) => r.filter((d) => d.id !== id)),
+        () => undefined,
+      );
+    }
   }
 
   const engagements = client.engagements ?? [];
 
   const replace = (next: BillingDocument) => {
+    if (untouched.current === next.id) untouched.current = null;
     setRows((r) => r.map((d) => (d.id === next.id ? next : d)));
     // An issued credit note changes what the invoice it corrects owes.
     if (next.type === "credit_note" && next.status === "sent") {
@@ -197,6 +220,7 @@ export function Documents({
       if (!doc) return;
       setRows((r) => [doc, ...r]);
       setStarting(null);
+      untouched.current = doc.items.length === 0 ? doc.id : null;
       setOpen(doc.id);
     } catch (e) {
       toast.error(e, "Could not start it.");
@@ -210,7 +234,7 @@ export function Documents({
   return (
     <section className="border border-[var(--hairline)] bg-[var(--panel)]">
       <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[var(--hairline)] px-5 py-3.5">
-        <h2 className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-dim)]">
+        <h2 className="font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-dim)]">
           Quotes & invoices
         </h2>
         <div className="flex items-center gap-4">
@@ -218,7 +242,7 @@ export function Documents({
             type="button"
             disabled={busy}
             onClick={() => setStarting(starting === "quote" ? null : "quote")}
-            className="font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--link)] disabled:opacity-40"
+            className="font-mono text-[0.75rem] uppercase tracking-[0.12em] text-[var(--link)] disabled:opacity-40"
           >
             + Quote
           </button>
@@ -226,7 +250,7 @@ export function Documents({
             type="button"
             disabled={busy}
             onClick={() => setStarting(starting === "invoice" ? null : "invoice")}
-            className="font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--link)] disabled:opacity-40"
+            className="font-mono text-[0.75rem] uppercase tracking-[0.12em] text-[var(--link)] disabled:opacity-40"
           >
             + Invoice
           </button>
@@ -295,7 +319,7 @@ export function Documents({
                       </span>
                     )}
                     <span
-                      className={`rounded-full px-2 py-0.5 font-mono text-[0.6875rem] uppercase tracking-[0.1em] ${s.chip}`}
+                      className={`rounded-full px-2 py-0.5 font-mono text-[0.75rem] uppercase tracking-[0.1em] ${s.chip}`}
                     >
                       {s.label}
                     </span>
@@ -319,11 +343,12 @@ export function Documents({
           (openedDoc.editable ? (
             <div>
               <div className="max-h-[calc(100dvh-10rem)] overflow-y-auto px-6 pt-6">
-                <p className="font-mono text-[0.6875rem] uppercase tracking-[0.16em] text-[var(--fg-faint)]">
+                <p className="font-mono text-[0.75rem] uppercase tracking-[0.16em] text-[var(--fg-faint)]">
                   {openedDoc.type === "quote" ? "Draft quote" : "Draft invoice"}
                 </p>
                 <DraftEditor
                   doc={openedDoc}
+                  client={client}
                   engagements={engagements}
                   onSaved={replace}
                   onDirtyChange={setDraftDirty}
@@ -334,7 +359,7 @@ export function Documents({
                   }}
                 />
               </div>
-              <p className="border-t border-[var(--hairline)] px-6 py-3 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--fg-faint)]">
+              <p className="border-t border-[var(--hairline)] px-6 py-3 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-[var(--fg-faint)]">
                 Esc closes
               </p>
             </div>
@@ -403,7 +428,7 @@ function Starter({
 
   return (
     <div className="border-b border-[var(--hairline)] bg-[color-mix(in_oklab,var(--fg)_3%,transparent)] px-5 py-5">
-      <p className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-dim)]">
+      <p className="font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-dim)]">
         New {type}
       </p>
 
@@ -432,7 +457,7 @@ function Starter({
           disappearing — the answer to "did I bill March?" is the point. */}
       {monthly && budget > 0 && (
         <div className="mt-5">
-          <span className="mb-2 block font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+          <span className="mb-2 block font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
             Which month
           </span>
           <div className="flex flex-wrap gap-2">
@@ -469,7 +494,7 @@ function Starter({
               type="button"
               disabled={busy}
               onClick={() => onStart(type, engagementId, "deposit")}
-              className="bg-[var(--fg)] px-4 py-2 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--ground)] disabled:opacity-35"
+              className="btn-primary"
             >
               Deposit 50% — {money(String(half), currency)}
             </button>
@@ -477,7 +502,7 @@ function Starter({
               type="button"
               disabled={busy}
               onClick={() => onStart(type, engagementId, "balance")}
-              className="border border-[var(--hairline)] px-4 py-2 font-mono text-[0.6875rem] uppercase tracking-[0.12em] disabled:opacity-35"
+              className="btn-secondary"
             >
               Balance 50%
             </button>
@@ -485,7 +510,7 @@ function Starter({
               type="button"
               disabled={busy}
               onClick={() => onStart(type, engagementId, "full")}
-              className="border border-[var(--hairline)] px-4 py-2 font-mono text-[0.6875rem] uppercase tracking-[0.12em] disabled:opacity-35"
+              className="btn-secondary"
             >
               The whole budget
             </button>
@@ -495,7 +520,7 @@ function Starter({
           type="button"
           disabled={busy}
           onClick={() => onStart(type, engagementId)}
-          className={`px-4 py-2 font-mono text-[0.6875rem] uppercase tracking-[0.12em] disabled:opacity-35 ${
+          className={`px-4 py-2 font-mono text-[0.75rem] uppercase tracking-[0.12em] disabled:opacity-35 ${
             budget > 0
               ? "text-[var(--fg-dim)] hover:text-[var(--fg)]"
               : "bg-[var(--fg)] text-[var(--ground)]"
@@ -517,12 +542,14 @@ function Starter({
 
 function DraftEditor({
   doc,
+  client,
   engagements,
   onSaved,
   onDeleted,
   onDirtyChange,
 }: {
   doc: BillingDocument;
+  client: Client;
   engagements: Engagement[];
   onSaved: (next: BillingDocument) => void;
   onDeleted: () => void;
@@ -541,12 +568,17 @@ function DraftEditor({
     subject: doc.subject,
     notes: doc.notes,
     terms: doc.terms,
-    items: doc.items.map((i) => ({
-      description: i.description,
-      quantity: i.quantity,
-      unit_price: i.unit_price,
-    })),
+    // An empty document opens on its first line, ready to be typed in.
+    items: doc.items.length
+      ? doc.items.map((i) => ({
+          description: i.description,
+          quantity: i.quantity,
+          unit_price: i.unit_price,
+        }))
+      : [{ description: "", quantity: "1", unit_price: "" }],
   });
+  /** The line just added by hand, which takes the cursor. */
+  const [grown, setGrown] = useState(-1);
   const [errors, setErrors] = useState<Record<string, string[]>>({});
   const [busy, setBusy] = useState(false);
   const ask = useConfirm();
@@ -577,11 +609,11 @@ function DraftEditor({
   // Added up here as well as on the server, so the figure answers typing
   // rather than the network.
   const gross = input.items.reduce(
-    (sum, i) => sum + Math.round(Number(i.quantity || 0) * Number(i.unit_price || 0) * 100),
+    (sum, i) => sum + Math.round(amountOf(i.quantity) * amountOf(i.unit_price) * 100),
     0,
   );
   // The same rule as the server: never more than the lines come to.
-  const discountValue = Number(input.discount_value || 0);
+  const discountValue = amountOf(input.discount_value);
   const discount = !input.discount_type
     ? 0
     : Math.min(
@@ -591,14 +623,44 @@ function DraftEditor({
           : Math.round(discountValue * 100),
       );
   const subtotal = gross - discount;
-  const tva = Math.round((subtotal * Number(input.tva_rate || 0)) / 100);
+  const tva = Math.round((subtotal * amountOf(input.tva_rate)) / 100);
   const c = (centimes: number) => money((centimes / 100).toFixed(2), doc.currency);
 
+  // A line nobody wrote on is not a line.
+  const written = input.items.filter((i) => i.description.trim() || amountOf(i.unit_price) !== 0);
+
+  /** What stands between the form and a document that can be saved, in plain words. */
+  function problem(): string | null {
+    for (const item of written) {
+      const line = `Line ${input.items.indexOf(item) + 1}`;
+      if (!item.description.trim()) return `${line} needs a description.`;
+      if (!isAmount(item.quantity)) return `${line}: the quantity is not a number.`;
+      if (!isAmount(item.unit_price)) return `${line}: the price is not a number.`;
+    }
+    if (!isAmount(input.tva_rate || "0")) return "The VAT rate is not a number.";
+    if (input.discount_type && !isAmount(input.discount_value || "0")) return "The discount is not a number.";
+    return null;
+  }
+
   async function save(then?: "issue") {
+    const wrong = problem();
+    if (wrong) {
+      toast.error(wrong);
+      return;
+    }
     setBusy(true);
     setErrors({});
     try {
-      let next = await admin.updateDocument(doc.id, input);
+      let next = await admin.updateDocument(doc.id, {
+        ...input,
+        tva_rate: decimal(input.tva_rate || "0"),
+        discount_value: input.discount_value ? decimal(input.discount_value) : null,
+        items: written.map((i) => ({
+          description: i.description,
+          quantity: decimal(i.quantity),
+          unit_price: decimal(i.unit_price),
+        })),
+      });
       if (then === "issue") next = await admin.issueDocument(doc.id);
       onDirtyChange?.(false);
       onSaved(next);
@@ -612,10 +674,24 @@ function DraftEditor({
   }
 
   async function issue() {
+    const wrong = written.length === 0 ? "Write at least one line first." : problem();
+    if (wrong) {
+      toast.error(wrong);
+      return;
+    }
+    const invoice = doc.type === "invoice";
     if (
       !(await ask({
-        title: `Issue this ${doc.type}?`,
-        body: "It gets its number and can no longer be edited — only paid, or cancelled.",
+        title: `Issue this ${doc.type === "credit_note" ? "credit note" : doc.type} for ${client.name}?`,
+        body: [
+          `${c(subtotal + tva)}${invoice && input.due_date ? `, due ${day(input.due_date)}` : ""}.`,
+          invoice
+            ? "It gets its number. A mistake can still be corrected afterwards with “Fix this invoice”, and the number stays."
+            : "It gets its number and can no longer be edited.",
+          ...(invoice && !client.ice
+            ? ["This client has no ICE on file, so the invoice goes out without it. You can add it later and update the PDF."]
+            : []),
+        ],
         confirmLabel: "Issue",
       }))
     ) {
@@ -647,7 +723,7 @@ function DraftEditor({
   }
 
   return (
-    <div className="py-4">
+    <div className="pt-4">
       <div className="grid gap-5 sm:grid-cols-2">
         <Field label="Subject" hint="What this is for, in one line" error={err("subject")}>
           <input
@@ -715,7 +791,7 @@ function DraftEditor({
       </div>
 
       <div className="mt-6 border border-[var(--hairline)] bg-[var(--panel)]">
-        <div className="hidden border-b border-[var(--hairline)] px-4 py-2 font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)] sm:grid sm:grid-cols-[1fr_5rem_8rem_7rem_2rem] sm:gap-3">
+        <div className="hidden border-b border-[var(--hairline)] px-4 py-2 font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-faint)] sm:grid sm:grid-cols-[1fr_5rem_8rem_7rem_2rem] sm:gap-3">
           <span>Description</span>
           <span className="text-right">Qty</span>
           <span className="text-right">Unit price</span>
@@ -731,7 +807,7 @@ function DraftEditor({
 
         {input.items.map((item, index) => {
           const lineTotal = Math.round(
-            Number(item.quantity || 0) * Number(item.unit_price || 0) * 100,
+            amountOf(item.quantity) * amountOf(item.unit_price) * 100,
           );
           return (
             <div
@@ -739,6 +815,7 @@ function DraftEditor({
               className="grid gap-3 border-b border-[var(--hairline)] px-4 py-3 sm:grid-cols-[1fr_5rem_8rem_7rem_2rem] sm:items-center"
             >
               <input
+                autoFocus={index === grown}
                 className="admin-input"
                 maxLength={500}
                 aria-label={`Line ${index + 1} description`}
@@ -752,14 +829,17 @@ function DraftEditor({
                 aria-label={`Line ${index + 1} quantity`}
                 className="admin-input text-right tabular-nums"
                 value={item.quantity}
-                onChange={(e) => setItem(index, { quantity: e.target.value.trim() })}
+                aria-invalid={!!item.quantity && !isAmount(item.quantity)}
+                onChange={(e) => setItem(index, { quantity: e.target.value })}
               />
               <input
                 inputMode="decimal"
                 aria-label={`Line ${index + 1} unit price`}
                 className="admin-input text-right tabular-nums"
                 value={item.unit_price}
-                onChange={(e) => setItem(index, { unit_price: e.target.value.trim() })}
+                placeholder="0"
+                aria-invalid={!!item.unit_price && !isAmount(item.unit_price)}
+                onChange={(e) => setItem(index, { unit_price: e.target.value })}
               />
               <span className="text-right text-sm tabular-nums text-[var(--fg-dim)]">
                 {c(lineTotal)}
@@ -783,8 +863,11 @@ function DraftEditor({
           <div className="flex flex-wrap items-center gap-4">
             <button
               type="button"
-              onClick={() => addLine({ description: "", quantity: "1", unit_price: "0" })}
-              className="font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--link)]"
+              onClick={() => {
+                setGrown(input.items.length);
+                addLine({ description: "", quantity: "1", unit_price: "" });
+              }}
+              className="font-mono text-[0.75rem] uppercase tracking-[0.12em] text-[var(--link)]"
             >
               + Add line
             </button>
@@ -807,7 +890,7 @@ function DraftEditor({
                       unit_price: work.budget ?? "0",
                     })
                   }
-                  className="font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--fg-dim)] hover:text-[var(--fg)]"
+                  className="font-mono text-[0.75rem] uppercase tracking-[0.12em] text-[var(--fg-dim)] hover:text-[var(--fg)]"
                 >
                   + {work.billing === "monthly" ? "The month" : "The whole job"}
                 </button>
@@ -818,7 +901,7 @@ function DraftEditor({
                     onClick={() =>
                       addLine({ description: `${t.name} — ${work.title}`, quantity: "1", unit_price: "0" })
                     }
-                    className="font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--fg-dim)] hover:text-[var(--fg)]"
+                    className="font-mono text-[0.75rem] uppercase tracking-[0.12em] text-[var(--fg-dim)] hover:text-[var(--fg)]"
                   >
                     + {t.name}
                   </button>
@@ -834,7 +917,7 @@ function DraftEditor({
                   <dt className="text-[var(--fg-faint)]">Lines</dt>
                   <dd className="tabular-nums">{c(gross)}</dd>
                 </div>
-                <div className="mt-1 flex justify-between gap-6 text-[#2f9a68]">
+                <div className="mt-1 flex justify-between gap-6 text-[#1f7a4d]">
                   <dt>
                     {input.discount_label?.trim() || "Discount"}
                     {input.discount_type === "percent" ? ` ${discountValue}%` : ""}
@@ -890,7 +973,8 @@ function DraftEditor({
         </Field>
       </div>
 
-      <div className="mt-5 flex flex-wrap items-center justify-end gap-3 pb-2">
+      {/* Always in reach: a long invoice used to hide its own Issue button. */}
+      <div className="sticky bottom-0 z-10 -mx-6 mt-5 flex flex-wrap items-center justify-end gap-3 border-t border-[var(--hairline)] bg-[var(--panel)] px-6 py-3">
         <div className="flex flex-wrap items-center gap-4">
           <button
             type="button"
@@ -912,15 +996,15 @@ function DraftEditor({
             type="button"
             onClick={() => save()}
             disabled={busy}
-            className="border border-[var(--hairline)] px-4 py-2 font-mono text-[0.6875rem] uppercase tracking-[0.12em] disabled:opacity-35"
+            className="btn-secondary"
           >
             {busy ? "Working…" : "Save draft"}
           </button>
           <button
             type="button"
             onClick={issue}
-            disabled={busy || input.items.length === 0}
-            className="bg-[var(--fg)] px-4 py-2 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--ground)] disabled:opacity-35"
+            disabled={busy}
+            className="btn-primary"
           >
             Issue
           </button>
@@ -991,7 +1075,7 @@ function DiscountFields({
               placeholder={kind === "percent" ? "10" : "500"}
               value={input.discount_value ?? ""}
               aria-invalid={!!error}
-              onChange={(e) => onChange({ discount_value: e.target.value.replace(",", ".").trim() || null })}
+              onChange={(e) => onChange({ discount_value: e.target.value || null })}
             />
           </Field>
           <Field label="Shown as" hint="On the PDF. “Remise” when empty">
@@ -1058,7 +1142,7 @@ function SendInvoiceOnWhatsApp({ doc, clientPhone }: { doc: BillingDocument; cli
         </button>
       ) : (
         <div className="w-full border border-[var(--hairline)] bg-[var(--panel)] p-4">
-          <p className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+          <p className="font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
             Send on WhatsApp
           </p>
           <div className="mt-3">
@@ -1085,7 +1169,7 @@ function SendInvoiceOnWhatsApp({ doc, clientPhone }: { doc: BillingDocument; cli
               type="button"
               onClick={send}
               disabled={busy || !to.trim()}
-              className="bg-[var(--fg)] px-4 py-2 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--ground)] disabled:opacity-35"
+              className="btn-primary"
             >
               {busy ? "Sending…" : "Send"}
             </button>
@@ -1204,11 +1288,11 @@ function SendInvoiceByEmail({
 }
 
 const ACT =
-  "rounded-md border border-[var(--hairline)] bg-[var(--panel)] px-3.5 py-2 font-mono text-[0.6875rem] uppercase tracking-[0.12em] transition-colors hover:border-[var(--fg)] disabled:opacity-40";
+  "btn-secondary";
 const ACT_PRIMARY =
-  "rounded-md border border-[var(--fg)] bg-[var(--fg)] px-3.5 py-2 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--ground)] transition-colors disabled:opacity-40";
+  "btn-primary";
 const ACT_HOT =
-  "rounded-md border border-[var(--color-signal)] bg-[var(--color-signal-wash)] px-3.5 py-2 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--signal-ink)] transition-colors hover:border-[var(--color-signal-dim)] disabled:opacity-40";
+  "btn-secondary border-[var(--color-signal)] bg-[var(--color-signal-wash)] text-[var(--signal-ink)]";
 
 /** One line that says where an issued document stands, in time. */
 function issuedSentence(doc: BillingDocument): { head: string; hot: boolean; tail: string | null } {
@@ -1234,7 +1318,12 @@ function issuedSentence(doc: BillingDocument): { head: string; hot: boolean; tai
   }
   if (doc.settled) {
     const last = doc.payments[doc.payments.length - 1];
-    return { head: `Paid in full${last ? ` on ${day(last.paid_on)}` : ""}.`, hot: false, tail: null };
+    const extra = Number(doc.totals.paid) - Number(doc.totals.total);
+    return {
+      head: `Paid in full${last ? ` on ${day(last.paid_on)}` : ""}.`,
+      hot: false,
+      tail: extra >= 0.005 ? `They paid ${money(String(extra), doc.currency)} more than the total.` : null,
+    };
   }
   const t = today();
   const lateDays = doc.due_date && doc.due_date < t ? daysBetween(doc.due_date, t) : 0;
@@ -1333,7 +1422,7 @@ function IssuedPanel({
     return (
       <div>
         <div className="max-h-[calc(100dvh-10rem)] overflow-y-auto px-6 pt-6 pb-4">
-          <p className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+          <p className="font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
             Record a payment
           </p>
           <h3 className="mt-1 font-display text-xl font-semibold tracking-[-0.01em]">
@@ -1348,7 +1437,8 @@ function IssuedPanel({
                 inputMode="decimal"
                 className="admin-input tabular-nums"
                 value={amount}
-                onChange={(e) => setAmount(e.target.value.trim())}
+                aria-invalid={!!amount && !isAmount(amount)}
+                onChange={(e) => setAmount(e.target.value)}
               />
             </Field>
             <Field label="Date">
@@ -1433,13 +1523,14 @@ function IssuedPanel({
           </button>
           <button
             type="button"
-            disabled={busy || (confirmOnWhatsApp && !confirmTo.trim()) || (confirmByEmail && !confirmEmail.trim())}
+            disabled={busy || amountOf(amount) <= 0 || (confirmOnWhatsApp && !confirmTo.trim()) || (confirmByEmail && !confirmEmail.trim())}
             onClick={async () => {
+              if (!(await confirmOverpayment(ask, amount, doc.totals.due, doc.currency))) return;
               const before = new Set(doc.payments.map((p) => p.id));
               let added: number | null = null;
               await run(async () => {
                 const next = await admin.addPayment(doc.id, {
-                  amount,
+                  amount: decimal(amount),
                   paid_on: paidOn,
                   method,
                   reference: reference || null,
@@ -1449,6 +1540,8 @@ function IssuedPanel({
                 added = next.payments.find((p) => !before.has(p.id))?.id ?? null;
                 return next;
               }, "Payment recorded.");
+              // Refused: the form stays, with what was typed.
+              if (added === null) return;
               setView("doc");
               if (added !== null && confirmOnWhatsApp) {
                 setBusy(true);
@@ -1461,7 +1554,7 @@ function IssuedPanel({
                 setBusy(false);
               }
             }}
-            className="bg-[var(--fg)] px-4 py-2 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--ground)] disabled:opacity-35"
+            className="btn-primary"
           >
             {busy ? "Saving…" : "Record it"}
           </button>
@@ -1472,13 +1565,13 @@ function IssuedPanel({
   return (
     <div>
       <div className="max-h-[calc(100dvh-10rem)] overflow-y-auto px-6 pt-6 pb-4">
-        <p className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+        <p className="font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
           {typeLabel}
         </p>
         <h3 className="mt-1 flex flex-wrap items-center gap-3 font-display text-xl font-semibold tracking-[-0.01em]">
           {doc.number ?? typeLabel}
           <span
-            className={`rounded-full px-2 py-0.5 font-mono text-[0.6875rem] font-normal uppercase tracking-[0.1em] ${s.chip}`}
+            className={`rounded-full px-2 py-0.5 font-mono text-[0.75rem] font-normal uppercase tracking-[0.1em] ${s.chip}`}
           >
             {s.label}
           </span>
@@ -1509,7 +1602,7 @@ function IssuedPanel({
                   run(() => admin.refreshDocumentClient(doc.id), "Client details updated on the PDF.");
                 }
               }}
-              className="mt-3 border border-[var(--hairline)] px-3 py-2 font-mono text-[0.6875rem] uppercase tracking-[0.12em] hover:border-[var(--fg)] disabled:opacity-35"
+              className="btn-secondary mt-3"
             >
               Update client details
             </button>
@@ -1615,7 +1708,7 @@ function IssuedPanel({
                       <span className="tabular-nums">{money(p.amount, doc.currency)}</span>
                       {p.whatsapp_sent_at ? (
                         <span
-                          className="text-xs text-[#2f9a68]"
+                          className="text-xs text-[#1f7a4d]"
                           title={`Confirmed on WhatsApp ${new Date(p.whatsapp_sent_at).toLocaleString("en-GB")}`}
                         >
                           ✓ WhatsApp
@@ -1649,7 +1742,7 @@ function IssuedPanel({
                       )}
                       {p.emailed_at ? (
                         <span
-                          className="text-xs text-[#2f9a68]"
+                          className="text-xs text-[#1f7a4d]"
                           title={`Confirmed by email ${new Date(p.emailed_at).toLocaleString("en-GB")}`}
                         >
                           ✓ Email
@@ -1685,7 +1778,19 @@ function IssuedPanel({
                       <button
                         type="button"
                         disabled={busy}
-                        onClick={() => run(() => admin.removePayment(p.id), "Payment removed.")}
+                        onClick={async () => {
+                          if (
+                            await ask({
+                              title: `Remove the payment of ${money(p.amount, doc.currency)}?`,
+                              body: `Received ${day(p.paid_on)} by ${p.method}. ${doc.number ?? "The invoice"} goes back to being owed that much.`,
+                              confirmLabel: "Remove payment",
+                              cancelLabel: "Keep it",
+                              tone: "danger",
+                            })
+                          ) {
+                            await run(() => admin.removePayment(p.id), "Payment removed.");
+                          }
+                        }}
                         className="text-xs text-[var(--fg-faint)] hover:text-[var(--signal-ink)]"
                       >
                         Remove
@@ -1703,7 +1808,7 @@ function IssuedPanel({
                   <dt className="text-[var(--fg-faint)]">Lines</dt>
                   <dd className="tabular-nums">{money(doc.totals.gross, doc.currency)}</dd>
                 </div>
-                <div className="mt-1 flex justify-between gap-6 text-[#2f9a68]">
+                <div className="mt-1 flex justify-between gap-6 text-[#1f7a4d]">
                   <dt>
                     {doc.discount_label || "Discount"}
                     {doc.discount_type === "percent" ? ` ${Number(doc.discount_value)}%` : ""}
@@ -1879,7 +1984,7 @@ function IssuedPanel({
           </button>
         </div>
       </div>
-      <p className="border-t border-[var(--hairline)] px-6 py-3 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--fg-faint)]">
+      <p className="border-t border-[var(--hairline)] px-6 py-3 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-[var(--fg-faint)]">
         Esc closes
       </p>
     </div>

@@ -39,7 +39,7 @@ export default function ProjectsPage() {
   return (
     <div>
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <h1 className="font-display text-2xl font-semibold tracking-tight">
+        <h1 className="page-title">
           Case studies
         </h1>
         <NewProject />
@@ -172,7 +172,7 @@ function NewProject() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="bg-[var(--fg)] px-4 py-2.5 text-[0.8125rem] font-medium text-[var(--ground)]"
+        className="btn-primary"
       >
         + New case study
       </button>

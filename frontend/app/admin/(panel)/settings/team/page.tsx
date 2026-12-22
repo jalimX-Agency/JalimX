@@ -238,7 +238,7 @@ export default function TeamPage() {
     <div className="flex flex-col gap-5">
       <header className="flex items-start justify-between gap-3">
         <div>
-          <h1 className="font-display text-2xl font-semibold tracking-tight">Team</h1>
+          <h1 className="page-title">Team</h1>
           <p className="mt-1 text-sm text-[var(--fg-dim)]">
             {members.length} {members.length === 1 ? "person" : "people"}
             {pending > 0 ? ` · ${pending} ${pending === 1 ? "invite" : "invites"} waiting` : ""}
@@ -247,7 +247,7 @@ export default function TeamPage() {
         <button
           type="button"
           onClick={() => setInviteOpen(true)}
-          className="cta justify-center max-lg:fixed max-lg:bottom-24 max-lg:right-4 max-lg:z-20 max-lg:shadow-md"
+          className="btn-primary max-lg:fixed max-lg:bottom-24 max-lg:right-4 max-lg:z-20 max-lg:shadow-md"
         >
           + Invite person
         </button>
@@ -388,7 +388,7 @@ export default function TeamPage() {
                   : m.last_login_at ? `Last signed in ${date(m.last_login_at)}` : "Never signed in"}
               </p>
 
-              <p className="mb-1 mt-4 font-mono text-[0.6875rem] uppercase tracking-[0.08em] text-[var(--fg-faint)]">Role</p>
+              <p className="mb-1 mt-4 font-mono text-[0.75rem] uppercase tracking-[0.08em] text-[var(--fg-faint)]">Role</p>
               <select
                 value={m.role ?? ""}
                 disabled={m.is_you || lockedOwner}
@@ -404,7 +404,7 @@ export default function TeamPage() {
 
               {!m.sees_all_clients && (
                 <>
-                  <p className="mb-1 mt-4 font-mono text-[0.6875rem] uppercase tracking-[0.08em] text-[var(--fg-faint)]">Clients</p>
+                  <p className="mb-1 mt-4 font-mono text-[0.75rem] uppercase tracking-[0.08em] text-[var(--fg-faint)]">Clients</p>
                   <button type="button" onClick={() => setPicking(picking === m.id ? null : m.id)} className={rowBtn}>
                     <span>
                       {m.client_ids.length === 0
@@ -425,7 +425,7 @@ export default function TeamPage() {
                 </>
               )}
 
-              <p className="mb-1 mt-4 font-mono text-[0.6875rem] uppercase tracking-[0.08em] text-[var(--fg-faint)]">
+              <p className="mb-1 mt-4 font-mono text-[0.75rem] uppercase tracking-[0.08em] text-[var(--fg-faint)]">
                 {m.status === "invited" ? "Invite" : "Security"}
               </p>
               {m.status === "invited" && (
@@ -729,7 +729,7 @@ function InviteForm({
         <button type="button" onClick={onCancel} className="min-h-11 border border-[var(--hairline)] bg-[var(--panel)] px-4 text-sm font-medium">
           Cancel
         </button>
-        <button type="submit" disabled={busy || !chosen} className="cta justify-center disabled:opacity-60">
+        <button type="submit" disabled={busy || !chosen} className="btn-primary">
           {busy ? "Sending…" : "Send invite"}
         </button>
       </div>
@@ -931,7 +931,7 @@ function RoleEditor({
             type="button"
             onClick={save}
             disabled={busy || !name.trim()}
-            className="bg-[var(--fg)] px-4 py-2.5 text-xs font-medium uppercase tracking-[0.08em] text-[var(--ground)] disabled:opacity-40"
+            className="btn-primary"
           >
             {busy ? "Saving…" : `Save · ${picked.size} ${picked.size === 1 ? "permission" : "permissions"}`}
           </button>
@@ -1006,7 +1006,7 @@ function ClientPicker({
         <button
           type="button"
           onClick={() => onSave(picked)}
-          className="bg-[var(--fg)] px-4 py-2 text-[0.8125rem] font-medium text-[var(--ground)]"
+          className="btn-primary"
         >
           Save · {picked.length} {picked.length === 1 ? "client" : "clients"}
         </button>

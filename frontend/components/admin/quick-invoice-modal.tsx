@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { FieldLabel, Modal } from "@/components/admin/modal";
 import { useToast } from "@/components/admin/toast";
 import { admin, ApiError, type BillingDocument } from "@/lib/admin/client";
+import { amountOf, isAmount } from "@/lib/admin/decimal";
 
 /**
  * An invoice for someone who is not a client: a name typed on the spot,
@@ -15,7 +16,7 @@ import { admin, ApiError, type BillingDocument } from "@/lib/admin/client";
 type Line = { description: string; quantity: string; price: string };
 const blank = (): Line => ({ description: "", quantity: "1", price: "" });
 
-const num = (v: string) => Number(v.replace(",", ".")) || 0;
+const num = amountOf;
 const mad = (n: number) =>
   `${n.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} MAD`;
 
@@ -61,6 +62,11 @@ export function QuickInvoiceModal({
   }
 
   async function submit() {
+    // It is issued at once, so a price that cannot be read must not become a zero.
+    if (lines.some((l) => l.description.trim() && !(isAmount(l.quantity) && isAmount(l.price)))) {
+      toast.error("One of the lines has no price, or one that is not a number.");
+      return;
+    }
     setBusy(true);
     setErrors({});
     try {
@@ -103,7 +109,7 @@ export function QuickInvoiceModal({
             href={admin.documentPdf(done.id)}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex min-h-11 items-center rounded-[6px] bg-[var(--link)] px-4 text-sm font-medium text-white"
+            className="btn-primary"
           >
             Open PDF
           </a>
@@ -254,7 +260,7 @@ export function QuickInvoiceModal({
           <button
             type="submit"
             disabled={busy}
-            className="min-h-11 rounded-[6px] bg-[var(--link)] px-4 text-sm font-medium text-white disabled:opacity-60"
+            className="btn-primary"
           >
             {busy ? "…" : "Create invoice"}
           </button>

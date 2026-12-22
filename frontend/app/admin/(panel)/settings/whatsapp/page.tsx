@@ -98,7 +98,7 @@ function Preview({ body, template }: { body: string; template: ReminderTemplate 
         {template.document && (
           // The PDF sits above the words, the way WhatsApp shows it.
           <div className="mb-2.5 flex items-center gap-2 rounded bg-[color-mix(in_oklab,var(--fg)_6%,transparent)] px-2.5 py-2 text-xs" dir="ltr">
-            <span className="font-mono text-[0.6875rem] font-bold text-[var(--signal-ink)]">PDF</span>
+            <span className="font-mono text-[0.75rem] font-bold text-[var(--signal-ink)]">PDF</span>
             <span className="truncate">{template.document}</span>
           </div>
         )}
@@ -188,7 +188,7 @@ export default function WhatsAppSettingsPage() {
   return (
     <div className="space-y-10">
       <div>
-        <h1 className="font-display text-2xl font-semibold tracking-tight">WhatsApp</h1>
+        <h1 className="page-title">WhatsApp</h1>
         <p className="mt-2 max-w-[62ch] text-sm text-[var(--fg-dim)]">
           Task reminders are sent from the agency&apos;s WhatsApp number to yours. Here you choose which number
           receives them and what they say. Any change to the wording goes back to Meta for review.
@@ -247,7 +247,7 @@ export default function WhatsAppSettingsPage() {
                   toast.success("Sent to Meta for review.", "It usually takes from a few minutes to a few hours.");
                 })
               }
-              className="bg-[var(--fg)] px-4 py-2.5 text-[0.8125rem] font-medium text-[var(--ground)] disabled:opacity-35"
+              className="btn-primary"
             >
               {busy === "missing" ? "Sending…" : "Create missing templates"}
             </button>
@@ -387,7 +387,7 @@ function Recipient({
           <button
             type="submit"
             disabled={!dirty || saving}
-            className="bg-[var(--fg)] px-4 py-2 text-[0.8125rem] font-medium text-[var(--ground)] disabled:opacity-35"
+            className="btn-primary"
           >
             {saving ? "Saving…" : saved ? "Saved" : "Save"}
           </button>
@@ -568,7 +568,7 @@ function TemplateCard({
                   type="button"
                   onClick={save}
                   disabled={!changed || !!local || saving}
-                  className="bg-[var(--fg)] px-4 py-2 text-[0.8125rem] font-medium text-[var(--ground)] disabled:opacity-35"
+                  className="btn-primary"
                 >
                   {saving ? "Sending…" : template.status ? "Send for review" : "Create"}
                 </button>

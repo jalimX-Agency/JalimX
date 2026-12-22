@@ -87,7 +87,7 @@ export default function SettingsPage() {
 
   return (
     <div className="max-w-5xl pb-28">
-      <h1 className="font-display text-2xl font-semibold tracking-tight">Homepage &amp; contact</h1>
+      <h1 className="page-title">Homepage &amp; contact</h1>
       <p className="mt-2 max-w-[60ch] text-sm text-[var(--fg-dim)]">
         The words that open the homepage, and the contact details shown in the
         footer of every page and on the contact page.

@@ -259,7 +259,7 @@ export function ClientAccessModal({
                   setBusy(false);
                 }
               }}
-              className="cta justify-center disabled:opacity-60"
+              className="btn-primary"
             >
               Save
             </button>
@@ -383,7 +383,7 @@ function Picker({
         </>
       )}
       <div className="sticky bottom-0 -mx-5 mt-3 flex justify-end gap-2 border-t border-[var(--hairline)] bg-[var(--panel)] px-5 py-3">
-        <button type="button" onClick={onDone} className="cta justify-center">
+        <button type="button" onClick={onDone} className="btn-primary">
           Done
         </button>
       </div>

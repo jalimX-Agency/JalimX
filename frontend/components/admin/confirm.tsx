@@ -105,13 +105,13 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
         onClick={(e) => {
           if (e.target === e.currentTarget) answer(false);
         }}
-        className="m-auto w-[min(28rem,calc(100vw-2rem))] border border-[var(--hairline)] bg-[var(--panel)] p-0 text-[var(--fg)] shadow-[0_24px_60px_-20px_rgb(0_0_0/0.45)] backdrop:bg-[color-mix(in_oklab,var(--ground)_55%,black_45%)] backdrop:backdrop-blur-[2px]"
+        className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-[6px] border border-[var(--hairline)] bg-[var(--panel)] p-0 text-[var(--fg)] shadow-[0_24px_60px_-20px_rgb(0_0_0/0.45)] backdrop:bg-[color-mix(in_oklab,var(--ground)_30%,transparent)] backdrop:backdrop-blur-[3px]"
       >
         {options && (
           <div className={`border-t-2 ${danger ? "border-[var(--color-signal)]" : "border-[var(--link)]"}`}>
             <div className="px-6 pt-6 pb-5">
               <p
-                className={`font-mono text-[0.6875rem] uppercase tracking-[0.16em] ${
+                className={`font-mono text-[0.75rem] uppercase tracking-[0.16em] ${
                   danger ? "text-[var(--signal-ink)]" : "text-[var(--fg-faint)]"
                 }`}
               >
@@ -139,11 +139,7 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
                 ref={confirmButton}
                 type="button"
                 onClick={() => answer(true)}
-                className={`px-4 py-2 font-mono text-[0.6875rem] uppercase tracking-[0.12em] outline-offset-2 ${
-                  danger
-                    ? "bg-[var(--color-signal)] text-white"
-                    : "bg-[var(--fg)] text-[var(--ground)]"
-                }`}
+                className={`btn-primary outline-offset-2 ${danger ? "bg-[var(--signal-ink)]" : ""}`}
               >
                 {options.confirmLabel ?? "Confirm"}
               </button>

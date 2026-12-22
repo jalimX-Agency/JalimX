@@ -30,7 +30,7 @@ export default function LoginPage() {
         String(form.get("password")),
         form.get("remember") === "on",
       );
-      router.replace("/admin/leads");
+      router.replace("/admin");
     } catch (e) {
       // Laravel answers a wrong password and an unknown email with the same
       // message on purpose; show it as it comes rather than guessing which.
@@ -51,7 +51,7 @@ export default function LoginPage() {
           <span className="font-display text-[0.95rem] font-semibold uppercase tracking-[0.075em]">
             JalimX
           </span>
-          <span className="ml-auto font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+          <span className="ml-auto font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
             Dashboard
           </span>
         </div>
@@ -65,7 +65,7 @@ export default function LoginPage() {
               >
                 <label
                   htmlFor={f.name}
-                  className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)] transition-colors group-focus-within:text-[var(--link)]"
+                  className="font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-faint)] transition-colors group-focus-within:text-[var(--link)]"
                 >
                   {f.label}
                 </label>
@@ -96,7 +96,7 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={busy}
-            className="cta mt-6 w-full justify-center"
+            className="btn-primary mt-6 w-full"
           >
             {busy ? "Signing in…" : "Sign in"}
           </button>

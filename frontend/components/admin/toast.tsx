@@ -147,7 +147,7 @@ function Card({ item, onClose }: { item: Item; onClose: () => void }) {
       <span
         aria-hidden
         style={{ backgroundColor: colour }}
-        className="mt-px flex size-5 shrink-0 items-center justify-center rounded-full font-mono text-[0.7rem] font-bold text-white"
+        className="mt-px flex size-5 shrink-0 items-center justify-center rounded-full font-mono text-[0.75rem] font-bold text-white"
       >
         {MARK[item.tone]}
       </span>

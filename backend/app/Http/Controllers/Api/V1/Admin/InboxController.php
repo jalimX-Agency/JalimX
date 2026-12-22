@@ -61,9 +61,11 @@ class InboxController extends Controller
         // Someone limited to their clients counts only their conversations.
         // The version stays shared: it only says "something changed, look".
         if (\App\Support\ClientScope::limited($request->user())) {
-            $pulse['unread'] = (int) \App\Support\ClientScope::apply(
+            $mine = fn () => \App\Support\ClientScope::apply(
                 WhatsAppContact::query(), $request->user(), 'client_id', 'inbox.unlinked'
-            )->sum('unread');
+            );
+            $pulse['unread'] = (int) $mine()->sum('unread');
+            $pulse['conversations'] = InboxPulse::waiting($mine());
         }
 
         return response()->json(['data' => $pulse]);

@@ -235,7 +235,7 @@ export function VoicePlayer({ src: rawSrc, mine = false }: { src: string; mine?:
           />
         ))}
       </div>
-      <span className="flex-none font-mono text-[0.68rem] tabular-nums text-[var(--fg)]">{clock(shown)}</span>
+      <span className="flex-none font-mono text-[0.75rem] tabular-nums text-[var(--fg)]">{clock(shown)}</span>
       <button
         type="button"
         onClick={cycleRate}

@@ -18,14 +18,14 @@ const TONE: Record<LeadStatus, string> = {
   new: "border-[color-mix(in_oklab,var(--color-signal)_45%,transparent)] text-[var(--signal-ink)]",
   contacted: "border-[color-mix(in_oklab,var(--link)_40%,transparent)] text-[var(--link)]",
   quoted: "border-[color-mix(in_oklab,var(--link)_40%,transparent)] text-[var(--link)]",
-  won: "border-[color-mix(in_oklab,#1f9d6b_45%,transparent)] text-[#1a8a5d]",
+  won: "border-[color-mix(in_oklab,#1f9d6b_45%,transparent)] text-[#177a52]",
   lost: "border-[var(--hairline)] text-[var(--fg-faint)]",
 };
 
 export function LeadStatusChip({ status }: { status: LeadStatus }) {
   return (
     <span
-      className={`inline-block border px-2 py-0.5 font-mono text-[0.6875rem] uppercase tracking-[0.12em] ${TONE[status]}`}
+      className={`inline-block border px-2 py-0.5 font-mono text-[0.75rem] uppercase tracking-[0.12em] ${TONE[status]}`}
     >
       {STATUS_LABEL[status]}
     </span>

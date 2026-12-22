@@ -258,10 +258,10 @@ export default function TasksPage() {
     <div className="w-full">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="font-mono text-[0.6875rem] uppercase tracking-[0.18em] text-[var(--fg-faint)]">
+          <p className="font-mono text-[0.75rem] uppercase tracking-[0.18em] text-[var(--fg-faint)]">
             Every client, every job
           </p>
-          <h1 className="mt-2 font-display text-3xl font-semibold uppercase tracking-tight">Tasks</h1>
+          <h1 className="page-title mt-2">Tasks</h1>
           <p className="mt-2 text-sm text-[var(--fg-dim)]">
             {all.length === 0 ? (
               "Nothing open."
@@ -290,7 +290,7 @@ export default function TasksPage() {
         <button
           type="button"
           onClick={() => setAddOpen(true)}
-          className="rounded-[4px] bg-[var(--color-jx-deep)] px-4 py-2.5 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-white hover:bg-[var(--color-jx)]"
+          className="btn-primary"
         >
           + Add task
         </button>
@@ -305,7 +305,7 @@ export default function TasksPage() {
               type="button"
               aria-pressed={view === v}
               onClick={() => choose(v)}
-              className={`px-4 py-2 font-mono text-[0.6875rem] uppercase tracking-[0.14em] ${
+              className={`px-4 py-2 font-mono text-[0.75rem] uppercase tracking-[0.14em] ${
                 view === v
                   ? "bg-[var(--fg)] text-[var(--ground)]"
                   : "text-[var(--fg-dim)] hover:text-[var(--fg)]"
@@ -355,7 +355,7 @@ export default function TasksPage() {
               setPicked(new Set());
               lastPicked.current = null;
             }}
-            className={`rounded-[3px] border px-3 py-2 font-mono text-[0.6875rem] uppercase tracking-[0.12em] ${
+            className={`rounded-[3px] border px-3 py-2 font-mono text-[0.75rem] uppercase tracking-[0.12em] ${
               picking
                 ? "border-[var(--fg)] bg-[var(--fg)] text-[var(--ground)]"
                 : "border-[var(--hairline)] text-[var(--fg-dim)] hover:border-[var(--fg)] hover:text-[var(--fg)]"
@@ -383,7 +383,7 @@ export default function TasksPage() {
         /* Sticky, because a selection made at the bottom of a long list
            still needs its buttons. */
         <div className="sticky top-0 z-10 mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-[6px] border border-[var(--hairline)] bg-[var(--panel)] px-4 py-3">
-          <span className="font-mono text-[0.6875rem] uppercase tracking-[0.12em]">
+          <span className="font-mono text-[0.75rem] uppercase tracking-[0.12em]">
             {picked.size} selected
           </span>
           <button
@@ -554,7 +554,7 @@ function ListView({
         return (
           <section key={g.key}>
             <h2
-              className={`flex items-baseline gap-3 font-mono text-[0.6875rem] uppercase tracking-[0.14em] ${
+              className={`flex items-baseline gap-3 font-mono text-[0.75rem] uppercase tracking-[0.14em] ${
                 g.key === "late" ? "text-[var(--signal-ink)]" : "text-[var(--fg-dim)]"
               }`}
             >
@@ -585,7 +585,7 @@ function ListView({
             type="button"
             onClick={() => setShowDone((v) => !v)}
             aria-expanded={showDone}
-            className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)] hover:text-[var(--fg)]"
+            className="font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-faint)] hover:text-[var(--fg)]"
           >
             {showDone ? "Hide" : "Show"} done in the last 30 days ({done.length})
           </button>
@@ -658,7 +658,7 @@ function BoardView({
             }`}
           >
             <header className="flex items-baseline justify-between border-b border-[var(--hairline)] px-4 py-3">
-              <h2 className="font-mono text-[0.6875rem] uppercase tracking-[0.14em]">{STATUS_LABEL[status]}</h2>
+              <h2 className="font-mono text-[0.75rem] uppercase tracking-[0.14em]">{STATUS_LABEL[status]}</h2>
               <span className="text-xs tabular-nums text-[var(--fg-faint)]">{cards.length}</span>
             </header>
             <ul className="flex flex-1 flex-col gap-2 p-2">
@@ -738,7 +738,7 @@ function Card({
           <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--fg-faint)]">
             {w && (
               <span
-                className={`font-mono text-[0.6875rem] uppercase tracking-[0.12em] ${
+                className={`font-mono text-[0.75rem] uppercase tracking-[0.12em] ${
                   w.late ? "text-[var(--signal-ink)]" : w.soon ? "text-[var(--link)]" : ""
                 }`}
               >
