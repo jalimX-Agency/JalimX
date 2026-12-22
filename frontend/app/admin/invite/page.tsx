@@ -74,7 +74,7 @@ function Invite() {
         ) : (
           <form onSubmit={onSubmit} className="mt-8 flex flex-col gap-4">
             <div>
-              <h1 className="font-display text-xl font-semibold">Welcome, {who.name}</h1>
+              <h1 className="page-title text-xl">Welcome, {who.name}</h1>
               <p className="mt-1 text-sm text-[var(--fg-dim)]">
                 Choose a password for <span className="text-[var(--fg)]">{who.email}</span>. At least 12 characters.
               </p>
@@ -92,7 +92,7 @@ function Invite() {
                 {error}
               </p>
             )}
-            <button type="submit" disabled={busy} className="cta w-full justify-center">
+            <button type="submit" disabled={busy} className="btn-primary w-full">
               {busy ? "Signing you in…" : "Set password and sign in"}
             </button>
           </form>

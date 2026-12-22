@@ -221,6 +221,9 @@ class DocumentController extends Controller
             'due_date' => 'due date',
             'tva_rate' => 'VAT rate',
             'discount_value' => 'discount',
+            'items.*.description' => 'line description',
+            'items.*.quantity' => 'quantity',
+            'items.*.unit_price' => 'price',
         ]);
 
         /*

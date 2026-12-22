@@ -12,6 +12,7 @@ import {
   type InvoicingSettings,
   type SchedulerStatus,
 } from "@/lib/admin/client";
+import { decimal } from "@/lib/admin/decimal";
 
 /**
  * What appears at the top of every invoice.
@@ -92,7 +93,7 @@ export default function BillingSettingsPage() {
     setMessage(null);
     try {
       if (profileDirty) {
-        const next = await admin.updateBillingProfile(input);
+        const next = await admin.updateBillingProfile({ ...input, tva_rate: decimal(input.tva_rate) });
         setProfile(next);
         setInput(next);
       }
@@ -119,7 +120,7 @@ export default function BillingSettingsPage() {
 
   return (
     <div>
-      <h1 className="font-display text-2xl font-semibold tracking-tight">Invoicing</h1>
+      <h1 className="page-title">Invoicing</h1>
       <p className="mt-2 max-w-[60ch] text-sm text-[var(--fg-dim)]">
         The details printed at the top of every quote and invoice. Only the
         name is required — leave the rest empty until there is something to
@@ -268,7 +269,7 @@ export default function BillingSettingsPage() {
                 className="admin-input tabular-nums"
                 value={text("tva_rate")}
                 aria-invalid={!!err("tva_rate")}
-                onChange={(e) => set("tva_rate", e.target.value.trim())}
+                onChange={(e) => set("tva_rate", e.target.value)}
               />
             </Field>
             <div className="sm:col-span-2">

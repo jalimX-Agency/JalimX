@@ -12,6 +12,7 @@ import {
   TVA_RATES,
   type Expense,
 } from "@/lib/admin/client";
+import { amountOf, decimal } from "@/lib/admin/decimal";
 
 /**
  * Add or change one expense, without leaving Reports. The amount comes
@@ -79,7 +80,7 @@ export function ExpenseModal({
   }, [open, expense]);
 
   const err = (key: string) => errors[key]?.[0];
-  const paid = Number(amount.replace(",", "."));
+  const paid = amountOf(amount);
   const vat = rate > 0 && paid > 0 ? (paid * rate) / (100 + rate) : 0;
 
   async function submit() {
@@ -89,7 +90,7 @@ export function ExpenseModal({
       await admin.saveExpense(expense?.id ?? null, {
         title: title.trim() || EXPENSE_CATEGORIES.find(([k]) => k === category)?.[1] || "",
         spent_on: spentOn,
-        amount: amount.replace(",", "."),
+        amount: decimal(amount),
         tva_rate: rate,
         tva_deductible: deductible,
         category,
@@ -306,7 +307,7 @@ export function ExpenseModal({
           <button
             type="submit"
             disabled={busy}
-            className="min-h-11 rounded-[6px] bg-[var(--link)] px-4 text-sm font-medium text-white disabled:opacity-60"
+            className="btn-primary"
           >
             {busy ? "…" : "Save expense"}
           </button>

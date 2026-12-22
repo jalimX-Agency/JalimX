@@ -26,13 +26,13 @@ export function AvatarStack({ team, onOpen }: { team: WorkTeam | null; onOpen: (
           <span
             key={p.id}
             title={p.name}
-            className="grid size-7 place-items-center rounded-[4px] border border-[var(--hairline)] bg-[var(--panel)] font-mono text-[0.6875rem] text-[var(--link)]"
+            className="grid size-7 place-items-center rounded-[4px] border border-[var(--hairline)] bg-[var(--panel)] font-mono text-[0.75rem] text-[var(--link)]"
           >
             {initial(p.name)}
           </span>
         ))}
       </span>
-      {more > 0 && <span className="font-mono text-[0.6875rem] text-[var(--fg-faint)]">+{more}</span>}
+      {more > 0 && <span className="font-mono text-[0.75rem] text-[var(--fg-faint)]">+{more}</span>}
     </button>
   );
 }
@@ -83,11 +83,11 @@ function Chips({ p }: { p: WorkPerson }) {
   ];
   return (
     <span className="mt-1 flex flex-wrap gap-1.5">
-      {p.share ? <span className="rounded-[4px] border border-[var(--signal-ink)] px-1.5 font-mono text-[0.6875rem] text-[var(--signal-ink)]">Share {p.share}%</span> : null}
+      {p.share ? <span className="rounded-[4px] border border-[var(--signal-ink)] px-1.5 font-mono text-[0.75rem] text-[var(--signal-ink)]">Share {p.share}%</span> : null}
       {items.map(([n, l]) => (
         <span
           key={n}
-          className={`rounded-[4px] border px-1.5 font-mono text-[0.6875rem] ${
+          className={`rounded-[4px] border px-1.5 font-mono text-[0.75rem] ${
             l === "none" ? "border-[var(--hairline)] text-[var(--fg-faint)] line-through" : "border-[var(--link)] text-[var(--link)]"
           }`}
         >
@@ -153,7 +153,7 @@ export function WorkTeamPanel({
         </p>
         <button
           type="button"
-          className="cta"
+          className="btn-primary"
           disabled={team.candidates.length === 0}
           onClick={() => {
             setPicked([]);
@@ -315,7 +315,7 @@ export function WorkTeamPanel({
                   ) : editedPerson.owed ? (
                     <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
                       <p className="text-sm text-[var(--fg-dim)]">The client has paid in full. Note it here once you have paid {editedPerson.name}.</p>
-                      <button type="button" disabled={busy} className="cta" onClick={() => run(() => admin.setWorkLevel(workId, editedPerson.id, { paid: true }), `Marked as paid to ${editedPerson.name}.`)}>
+                      <button type="button" disabled={busy} className="btn-primary" onClick={() => run(() => admin.setWorkLevel(workId, editedPerson.id, { paid: true }), `Marked as paid to ${editedPerson.name}.`)}>
                         Mark as paid
                       </button>
                     </div>
@@ -332,7 +332,7 @@ export function WorkTeamPanel({
               </button>
               <button
                 type="button"
-                className="cta"
+                className="btn-primary"
                 disabled={busy}
                 onClick={async () => {
                   if (await run(() => admin.setWorkLevel(workId, editedPerson.id, { level: draft.level, tasks: draft.tasks, files: draft.files, share: draft.share === "" ? null : Number(draft.share) }), `${editedPerson.name} updated.`)) setEditing(null);
@@ -397,7 +397,7 @@ export function WorkTeamPanel({
           </button>
           <button
             type="button"
-            className="cta"
+            className="btn-primary"
             disabled={busy || picked.length === 0}
             onClick={async () => {
               if (await run(() => admin.addToWork(workId, picked, level), picked.length === 1 ? "Person added." : "People added.")) setAdding(false);
@@ -424,7 +424,7 @@ export function MyShareLine({ workId }: { workId: number }) {
   if (!share) return null;
   return (
     <span>
-      <span className="block font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">Your share</span>
+      <span className="block font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">Your share</span>
       <span className="mt-0.5 block text-sm tabular-nums">
         {share.percent}% · {share.amount.toLocaleString("en-GB", { maximumFractionDigits: 2 })} MAD{" "}
         <span className={share.owed ? "text-[var(--link)]" : "text-[var(--fg-faint)]"}>{share.owed ? "owed" : "after the client pays in full"}</span>

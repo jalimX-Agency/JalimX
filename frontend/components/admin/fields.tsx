@@ -1,7 +1,9 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
+import { useConfirm } from "@/components/admin/confirm";
 import { useToast } from "@/components/admin/toast";
 
 /**
@@ -141,7 +143,7 @@ export function SaveBar({
             type="button"
             onClick={onSave}
             disabled={!dirty || saving}
-            className="bg-[var(--fg)] px-5 py-2.5 text-[0.8125rem] font-medium text-[var(--ground)] disabled:opacity-35"
+            className="btn-primary"
           >
             {saving ? "Saving…" : "Save"}
           </button>
@@ -151,8 +153,51 @@ export function SaveBar({
   );
 }
 
-/** Warns before the tab closes while there is unsaved work. */
+/** Set while a form on the page has unsaved work; asks before leaving it. */
+let guard: (() => Promise<boolean>) | null = null;
+
+/** For code that navigates by itself: true when nothing is lost, or losing it was accepted. */
+export const mayLeave = async () => (guard ? guard() : true);
+
+/**
+ * Warns before unsaved work is lost: when the tab closes, and when a link
+ * to another page of the dashboard is followed, which the browser itself
+ * never warns about.
+ */
 export function useUnsavedWarning(dirty: boolean) {
+  const ask = useConfirm();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (!dirty) return;
+    const leave = () =>
+      ask({
+        title: "Leave without saving?",
+        body: "What you changed on this page is not saved yet.",
+        confirmLabel: "Leave",
+        cancelLabel: "Keep editing",
+        tone: "danger",
+      });
+    guard = leave;
+
+    // On window, in the capture phase: before Next's own link handler.
+    const onClick = async (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const link = e.target instanceof Element ? e.target.closest<HTMLAnchorElement>("a[href]") : null;
+      if (!link || link.hasAttribute("download") || (link.target && link.target !== "_self")) return;
+      const to = new URL(link.href);
+      if (to.origin !== window.location.origin || to.pathname === window.location.pathname) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (await leave()) router.push(to.pathname + to.search + to.hash);
+    };
+    window.addEventListener("click", onClick, true);
+    return () => {
+      if (guard === leave) guard = null;
+      window.removeEventListener("click", onClick, true);
+    };
+  }, [dirty, ask, router]);
+
   useEffect(() => {
     if (!dirty) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();

@@ -78,7 +78,7 @@ export default function ActivityPageView() {
     <div className="flex flex-col gap-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-display text-2xl font-semibold tracking-tight">Activity</h1>
+          <h1 className="page-title">Activity</h1>
           <p className="mt-2 max-w-[62ch] text-sm leading-relaxed text-[var(--fg-dim)]">
             Who did what, and when. Only the owner sees this. It is kept for 12 months and cannot be edited.
           </p>

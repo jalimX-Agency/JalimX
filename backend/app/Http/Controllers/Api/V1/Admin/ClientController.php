@@ -43,18 +43,20 @@ class ClientController extends Controller
         $clients = \App\Support\ClientScope::apply(Client::query(), $request->user(), 'id', null, 'work', \App\Support\ClientScope::SELECTED)
             ->withCount('engagements')
             ->when($validated['q'] ?? null, function ($query, $term) {
-                // ILIKE: Postgres LIKE is case-sensitive, and nobody types a
-                // client's name with the capitals it was saved with.
+                // whereLike ignores capitals, on Postgres too: nobody types a
+                // client's name with the ones it was saved with.
                 $like = '%'.addcslashes($term, '%_\\').'%';
                 $query->where(fn ($w) => $w
-                    ->where('name', 'ilike', $like)
-                    ->orWhere('legal_name', 'ilike', $like)
-                    ->orWhere('contact_name', 'ilike', $like)
-                    ->orWhere('email', 'ilike', $like)
-                    ->orWhere('city', 'ilike', $like));
+                    ->whereLike('name', $like)
+                    ->orWhereLike('legal_name', $like)
+                    ->orWhereLike('contact_name', $like)
+                    ->orWhereLike('email', $like)
+                    ->orWhereLike('city', $like));
             })
             ->orderBy('name')
-            ->paginate(50)
+            // One page: the list, its counts and the pickers all show everyone,
+            // and the fifty-first client must not quietly go missing.
+            ->paginate(1000)
             ->withQueryString();
 
         return ClientResource::collection($clients);
@@ -137,7 +139,7 @@ class ClientController extends Controller
      * Idempotent by lead: converting the same enquiry twice returns the
      * client already made from it rather than creating a duplicate.
      */
-    public function convertLead(Lead $lead): JsonResponse
+    public function convertLead(Request $request, Lead $lead): JsonResponse
     {
         $existing = Client::where('lead_id', $lead->id)->first();
 

@@ -13,6 +13,7 @@ import {
   type LineItemInput,
   type Revision,
 } from "@/lib/admin/client";
+import { amountOf, decimal, isAmount } from "@/lib/admin/decimal";
 
 /**
  * What can still be done to an invoice once it has a number: change its
@@ -35,12 +36,12 @@ const day = (iso: string | null) =>
       })
     : "none";
 
-const cents = (v: string) => Math.round((Number(v) || 0) * 100);
+const cents = (v: string) => Math.round(amountOf(v) * 100);
 
 /** The total the server will work out, for the preview only: it checks again. */
 function previewTotal(items: LineItemInput[], type: DiscountType | null, value: string | null, tva: string) {
-  const gross = items.reduce((sum, i) => sum + Math.round(Number(i.quantity || 0) * cents(i.unit_price)), 0);
-  const v = Number(value) || 0;
+  const gross = items.reduce((sum, i) => sum + Math.round(amountOf(i.quantity) * cents(i.unit_price)), 0);
+  const v = amountOf(value);
   const off = !type || v <= 0 ? 0 : Math.min(gross, type === "percent" ? Math.round((gross * Math.min(v, 100)) / 100) : cents(value ?? "0"));
   const sub = gross - off;
   return sub + Math.round((sub * Number(tva || 0)) / 100);
@@ -76,16 +77,20 @@ export function AmendForm({
     setItems((rows) => rows.map((r, n) => (n === i ? { ...r, [key]: value } : r)));
 
   async function save() {
+    if (items.some((i) => !isAmount(i.quantity) || !isAmount(i.unit_price))) {
+      toast.error("One of the lines has a quantity or a price that is not a number.");
+      return;
+    }
     setBusy(true);
     setErrors({});
     const input: AmendInput = {
       issue_date: issue || null,
       due_date: due || null,
       discount_type: dType,
-      discount_value: dValue || null,
+      discount_value: dValue ? decimal(dValue) : null,
       discount_label: doc.discount_label,
       reason: reason.trim() || null,
-      items,
+      items: items.map((i) => ({ ...i, quantity: decimal(i.quantity), unit_price: decimal(i.unit_price) })),
     };
     try {
       onSaved(await admin.amendDocument(doc.id, input));
@@ -101,7 +106,7 @@ export function AmendForm({
 
   return (
     <div className="border border-[var(--hairline)] bg-[var(--panel)] p-5">
-      <p className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+      <p className="font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
         Change {doc.number}: prices and dates
       </p>
       <p className="mt-2 max-w-[62ch] text-xs text-[var(--fg-dim)]">
@@ -126,7 +131,7 @@ export function AmendForm({
                 inputMode="decimal"
                 className="admin-input tabular-nums"
                 value={item.quantity}
-                onChange={(e) => set(i, "quantity", e.target.value.trim())}
+                onChange={(e) => set(i, "quantity", e.target.value)}
               />
             </Field>
             <Field label={i === 0 ? `Unit price (${doc.currency})` : ""}>
@@ -135,7 +140,7 @@ export function AmendForm({
                 inputMode="decimal"
                 className="admin-input tabular-nums"
                 value={item.unit_price}
-                onChange={(e) => set(i, "unit_price", e.target.value.trim())}
+                onChange={(e) => set(i, "unit_price", e.target.value)}
               />
             </Field>
             <button
@@ -182,7 +187,7 @@ export function AmendForm({
             disabled={!dType}
             className="admin-input tabular-nums"
             value={dValue}
-            onChange={(e) => setDValue(e.target.value.trim())}
+            onChange={(e) => setDValue(e.target.value)}
           />
         </Field>
       </div>
@@ -210,7 +215,7 @@ export function AmendForm({
             type="button"
             disabled={busy || tooLow || !changed}
             onClick={save}
-            className="bg-[var(--fg)] px-5 py-2.5 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--ground)] disabled:opacity-35"
+            className="btn-primary"
           >
             {busy ? "Saving…" : "Save the change"}
           </button>
@@ -238,7 +243,7 @@ export function CreditNoteForm({
     setBusy(true);
     try {
       const note = await admin.createCreditNote(doc.id, {
-        amount: amount.trim() || undefined,
+        amount: amount.trim() ? decimal(amount) : undefined,
         reason: reason.trim() || undefined,
       });
       onCreated(note);
@@ -253,7 +258,7 @@ export function CreditNoteForm({
 
   return (
     <div className="border border-[var(--hairline)] bg-[var(--panel)] p-5">
-      <p className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+      <p className="font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
         Credit note against {doc.number}
       </p>
       <p className="mt-2 max-w-[62ch] text-xs text-[var(--fg-dim)]">
@@ -265,7 +270,7 @@ export function CreditNoteForm({
             inputMode="decimal"
             className="admin-input tabular-nums"
             value={amount}
-            onChange={(e) => setAmount(e.target.value.trim())}
+            onChange={(e) => setAmount(e.target.value)}
           />
         </Field>
         <Field label="Why" hint="Printed in the notes">
@@ -280,7 +285,7 @@ export function CreditNoteForm({
           type="button"
           disabled={busy}
           onClick={create}
-          className="bg-[var(--fg)] px-5 py-2.5 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--ground)] disabled:opacity-35"
+          className="btn-primary"
         >
           {busy ? "Starting…" : "Start the credit note"}
         </button>
@@ -306,7 +311,7 @@ export function RevisionHistory({ doc }: { doc: BillingDocument }) {
 
   return (
     <div className="border border-[var(--hairline)] bg-[var(--panel)] p-5">
-      <p className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+      <p className="font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
         Changes to {doc.number}
       </p>
       {error && <p className="mt-3 text-xs text-[var(--signal-ink)]">{error}</p>}

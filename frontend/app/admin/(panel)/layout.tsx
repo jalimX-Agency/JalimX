@@ -8,6 +8,8 @@ import { JxMark } from "@/components/brand/logo";
 import { ConfirmProvider } from "@/components/admin/confirm";
 import { ToastProvider } from "@/components/admin/toast";
 import { InboxNotice, InboxPulseProvider, useInboxPulseSource } from "@/components/admin/inbox-pulse";
+import { PageNameProvider, PageTitle } from "@/components/admin/page-name";
+import { SearchDialog } from "@/components/admin/search";
 import { Block } from "@/components/admin/skeleton";
 import { AiAssist } from "@/components/admin/ai-assist";
 import { admin, ApiError, can, prefetch, type User } from "@/lib/admin/client";
@@ -116,7 +118,7 @@ function TabBar({
           >
             {t.label}
             {"badge" in t && t.badge ? (
-              <span className="absolute right-[18%] top-1.5 min-w-4 bg-[var(--color-signal)] px-1 text-center font-mono text-[0.6875rem] leading-4 text-white">
+              <span className="absolute right-[18%] top-1.5 min-w-4 bg-[var(--color-signal)] px-1 text-center font-mono text-[0.75rem] leading-4 font-semibold text-[var(--color-ink)]">
                 {t.badge}
               </span>
             ) : null}
@@ -174,7 +176,27 @@ export default function PanelLayout({ children }: { children: React.ReactNode })
   // WhatsApp is where people write without warning: every page keeps
   // asking, cheaply. See components/admin/inbox-pulse.
   const pulse = useInboxPulseSource(!!user && can(user, "inbox.view"));
-  const inboxUnread = pulse.unread;
+  const inboxUnread = pulse.conversations ?? pulse.unread;
+
+  const [pageName, setPageName] = useState<string | null>(null);
+  const [searching, setSearching] = useState(false);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== "k") return;
+      e.preventDefault();
+      // Not on top of another dialog: that one is waiting for an answer.
+      if (!document.querySelector("dialog[open]")) setSearching(true);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  const pages = [
+    ...NAV.flatMap((s) => s.items)
+      .filter((i) => i.href !== "/admin/settings" && (!i.permission || can(user, i.permission)))
+      .filter((i) => i.needs !== "earnings" || earn.any),
+    ...allowedSettings(user?.permissions).flatMap((s) => s.items),
+    { href: "/admin/security", label: "Security" },
+  ].map(({ href, label }) => ({ href, label }));
 
   async function signOut() {
     await admin.logout().catch(() => {});
@@ -201,6 +223,20 @@ export default function PanelLayout({ children }: { children: React.ReactNode })
               JalimX
             </span>
           </div>
+          <button
+            type="button"
+            onClick={() => setSearching(true)}
+            aria-label="Search"
+            aria-keyshortcuts="Control+K"
+            className="ml-auto mr-2 flex h-11 items-center gap-2.5 rounded-[6px] px-3 text-sm text-[var(--fg-dim)] hover:text-[var(--fg)] md:mx-3 md:mt-3 md:mr-3 md:h-10 md:border md:border-[var(--hairline)] md:hover:border-[var(--fg-faint)]"
+          >
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+              <circle cx="7" cy="7" r="4.5" />
+              <path d="m10.5 10.5 3 3" strokeLinecap="round" />
+            </svg>
+            Search
+            <kbd className="ml-auto hidden font-mono text-xs text-[var(--fg-faint)] md:inline">Ctrl K</kbd>
+          </button>
 
           {/* Group headings only exist from md up: the phone bar is one
               scrolling row, where a label per group costs more room than the
@@ -225,7 +261,7 @@ export default function PanelLayout({ children }: { children: React.ReactNode })
               if (!user || items.length === 0) return null;
               return (
               <div key={section.group} className="flex gap-px md:flex-col md:gap-0 md:[&+div]:mt-5">
-                <p className="hidden px-3 pb-1.5 font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)] md:block">
+                <p className="hidden px-3 pb-1.5 font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-faint)] md:block">
                   {section.group}
                 </p>
                 {items.map((item) => {
@@ -259,7 +295,7 @@ export default function PanelLayout({ children }: { children: React.ReactNode })
                       <span className="flex items-center justify-between gap-3">
                         {item.label}
                         {item.href === "/admin/leads" && unread > 0 && (
-                          <span className="min-w-5 bg-[var(--color-signal)] px-1.5 text-center font-mono text-[0.6875rem] leading-[1.15rem] tabular-nums text-white">
+                          <span className="min-w-5 bg-[var(--color-signal)] px-1.5 text-center font-mono text-[0.75rem] leading-[1.15rem] tabular-nums font-semibold text-[var(--color-ink)]">
                             {unread}
                           </span>
                         )}
@@ -267,7 +303,7 @@ export default function PanelLayout({ children }: { children: React.ReactNode })
                           <span aria-label="Money is owed to you" className="h-2 w-2 rounded-full bg-[var(--color-signal)]" />
                         )}
                         {item.href === "/admin/inbox" && inboxUnread > 0 && (
-                          <span className="min-w-5 bg-[var(--color-signal)] px-1.5 text-center font-mono text-[0.6875rem] leading-[1.15rem] tabular-nums text-white">
+                          <span className="min-w-5 bg-[var(--color-signal)] px-1.5 text-center font-mono text-[0.75rem] leading-[1.15rem] tabular-nums font-semibold text-[var(--color-ink)]">
                             {inboxUnread}
                           </span>
                         )}
@@ -291,7 +327,7 @@ export default function PanelLayout({ children }: { children: React.ReactNode })
 
           <div className="hidden md:mt-auto md:block md:border-t md:border-[var(--hairline)] md:px-5 md:py-4">
             {user ? (
-              <p className="hidden truncate font-mono text-[0.6875rem] text-[var(--fg-faint)] md:block">
+              <p className="hidden truncate font-mono text-[0.75rem] text-[var(--fg-faint)] md:block">
                 {user.email}
               </p>
             ) : (
@@ -323,11 +359,15 @@ export default function PanelLayout({ children }: { children: React.ReactNode })
         <main className="admin-main min-w-0 flex-1 px-4 pb-28 pt-6 md:px-8 md:py-10 lg:px-12">
           <ToastProvider>
             <ConfirmProvider>
-              <InboxPulseProvider value={pulse}>{children}</InboxPulseProvider>
+              <PageNameProvider value={setPageName}>
+                <InboxPulseProvider value={pulse}>{children}</InboxPulseProvider>
+              </PageNameProvider>
+              <SearchDialog open={searching} onClose={() => setSearching(false)} user={user} pages={pages} />
               {/* Writing help on every text field, for accounts allowed to use it. */}
               {can(user, "ai.use") && <AiAssist />}
             </ConfirmProvider>
           </ToastProvider>
+          <PageTitle pathname={pathname} name={pageName} count={inboxUnread} />
           <InboxNotice pulse={pulse} onInbox={pathname.startsWith("/admin/inbox")} />
         </main>
         <TabBar user={user} pathname={pathname} unread={unread} inboxUnread={inboxUnread} />

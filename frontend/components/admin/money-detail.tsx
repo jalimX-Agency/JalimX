@@ -149,13 +149,13 @@ export function MoneyDetailModal({ kind, onClose }: { kind: MoneyKind; onClose: 
           <div className="p-5">
             <dl className="grid grid-cols-3 gap-px overflow-hidden rounded-[6px] border border-[var(--hairline)] bg-[var(--hairline)]">
               <div className="col-span-2 bg-[var(--panel)] px-4 py-3">
-                <dt className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+                <dt className="font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
                   {client ? "For this client" : "Total"}
                 </dt>
                 <dd className="mt-1 font-display text-xl tabular-nums">{sums(rows)}</dd>
               </div>
               <div className="bg-[var(--panel)] px-4 py-3">
-                <dt className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">Lines</dt>
+                <dt className="font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">Lines</dt>
                 <dd className="mt-1 font-display text-xl tabular-nums">{rows.length}</dd>
               </div>
             </dl>
@@ -185,7 +185,7 @@ export function MoneyDetailModal({ kind, onClose }: { kind: MoneyKind; onClose: 
                 groups.map(([name, list]) => (
                   <div key={name}>
                     <div className="flex items-baseline justify-between border-b border-[var(--hairline)] bg-[color-mix(in_oklab,var(--fg)_3%,transparent)] px-5 py-2.5">
-                      <span className="font-mono text-[0.6875rem] uppercase tracking-[0.14em]">{name}</span>
+                      <span className="font-mono text-[0.75rem] uppercase tracking-[0.14em]">{name}</span>
                       <span className="text-sm tabular-nums">{sums(list)}</span>
                     </div>
                     <ul>{list.map(line)}</ul>

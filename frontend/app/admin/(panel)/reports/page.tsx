@@ -165,7 +165,7 @@ export default function ReportsPage() {
       <MoneyTabs />
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="font-display text-2xl font-semibold tracking-tight">Reports</h1>
+          <h1 className="page-title">Reports</h1>
           <p className="mt-1.5 max-w-[60ch] text-sm text-[var(--fg-dim)]">
             Money in, money out, and what is left. A credit note counts against the month it was
             written.
@@ -183,7 +183,7 @@ export default function ReportsPage() {
             <button
               type="button"
               onClick={() => setEditing({ expense: null })}
-              className="hidden min-h-11 rounded-[6px] bg-[var(--fg)] px-4 text-sm font-medium text-[var(--ground)] sm:inline-flex sm:items-center"
+              className="btn-primary hidden sm:inline-flex sm:items-center"
             >
               + Expense
             </button>
@@ -324,7 +324,7 @@ export default function ReportsPage() {
                   <button
                     type="button"
                     onClick={() => setEditing({ expense: null })}
-                    className="mt-3 min-h-11 rounded-[6px] bg-[var(--link)] px-4 text-sm font-medium text-white"
+                    className="btn-primary mt-3"
                   >
                     Add your first expense
                   </button>
@@ -408,7 +408,7 @@ export default function ReportsPage() {
           <button
             type="button"
             onClick={() => setEditing({ expense: null })}
-            className="min-h-12 w-full rounded-[6px] bg-[var(--link)] text-sm font-medium text-white"
+            className="btn-primary min-h-12 w-full"
           >
             + Expense
           </button>

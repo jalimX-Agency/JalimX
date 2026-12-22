@@ -139,7 +139,7 @@ export function MediaDrop({ slug, collection, title, hint, warning, items, singl
   return (
     <section className="border border-[var(--hairline)] bg-[var(--panel)]">
       <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[var(--hairline)] px-5 py-3.5">
-        <h2 className="font-mono text-[0.6875rem] uppercase tracking-[0.14em]">{title}</h2>
+        <h2 className="font-mono text-[0.75rem] uppercase tracking-[0.14em]">{title}</h2>
         <p className="text-xs text-[var(--fg-faint)]">{hint}</p>
       </header>
 
@@ -162,10 +162,10 @@ export function MediaDrop({ slug, collection, title, hint, warning, items, singl
               aria-label="Description of the image"
               placeholder="Describe the image"
               onBlur={(e) => saveAlt(m, e.target.value)}
-              className="block w-full border-t border-[var(--hairline)] bg-transparent px-2.5 py-1.5 text-[0.7rem] text-[var(--fg-dim)] outline-none placeholder:text-[var(--fg-faint)] focus:bg-[var(--panel)]"
+              className="block w-full border-t border-[var(--hairline)] bg-transparent px-2.5 py-1.5 text-[0.75rem] text-[var(--fg-dim)] outline-none placeholder:text-[var(--fg-faint)] focus:bg-[var(--panel)]"
             />
             <figcaption className="flex items-center justify-between gap-2 px-2.5 py-2">
-              <span className="font-mono text-[0.6875rem] tabular-nums text-[var(--fg-faint)]">
+              <span className="font-mono text-[0.75rem] tabular-nums text-[var(--fg-faint)]">
                 {m.width && m.height ? `${m.width} × ${m.height}` : "—"}
               </span>
               {!single && items.length > 1 && (
@@ -194,7 +194,7 @@ export function MediaDrop({ slug, collection, title, hint, warning, items, singl
                 type="button"
                 onClick={() => remove(m)}
                 disabled={removing === m.id}
-                className="text-[0.7rem] text-[var(--fg-dim)] hover:text-[var(--signal-ink)] disabled:opacity-50"
+                className="text-[0.75rem] text-[var(--fg-dim)] hover:text-[var(--signal-ink)] disabled:opacity-50"
               >
                 {removing === m.id ? "Removing…" : "Remove"}
               </button>
@@ -218,13 +218,13 @@ export function MediaDrop({ slug, collection, title, hint, warning, items, singl
             <figcaption className="flex items-center justify-between gap-2 px-2.5 py-2">
               {u.error ? (
                 <>
-                  <span role="alert" className="text-[0.7rem] leading-snug text-[var(--signal-ink)]">{u.error}</span>
-                  <button type="button" onClick={() => dismiss(u.id)} className="text-[0.7rem] text-[var(--fg-dim)]">
+                  <span role="alert" className="text-[0.75rem] leading-snug text-[var(--signal-ink)]">{u.error}</span>
+                  <button type="button" onClick={() => dismiss(u.id)} className="text-[0.75rem] text-[var(--fg-dim)]">
                     Dismiss
                   </button>
                 </>
               ) : (
-                <span className="font-mono text-[0.6875rem] tabular-nums text-[var(--fg-faint)]">
+                <span className="font-mono text-[0.75rem] tabular-nums text-[var(--fg-faint)]">
                   {u.progress < 1 ? `Uploading ${Math.round(u.progress * 100)}%` : "Processing…"}
                 </span>
               )}
@@ -256,7 +256,7 @@ export function MediaDrop({ slug, collection, title, hint, warning, items, singl
             <span className="text-sm text-[var(--fg)]">
               {single && items.length ? "Replace" : "Add"} {single ? "image" : "images"}
             </span>
-            <span className="text-[0.7rem] text-[var(--fg-faint)]">Drop here or click · max 10 MB</span>
+            <span className="text-[0.75rem] text-[var(--fg-faint)]">Drop here or click · max 10 MB</span>
           </button>
         )}
       </div>

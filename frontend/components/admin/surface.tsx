@@ -24,7 +24,7 @@ export function Card({
       className={`overflow-hidden rounded-[6px] border border-[var(--hairline)] bg-[var(--panel)] ${className ?? ""}`}
     >
       <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[var(--hairline)] px-5 py-3">
-        <h2 className="font-mono text-[0.6875rem] font-medium uppercase tracking-[0.16em] text-[var(--fg-dim)]">
+        <h2 className="font-mono text-[0.75rem] font-medium uppercase tracking-[0.16em] text-[var(--fg-dim)]">
           {title}
         </h2>
         <p className="text-xs text-[var(--fg-faint)]">
@@ -34,7 +34,7 @@ export function Card({
               {" · "}
               <Link
                 href={action.href}
-                className="font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--link)] max-md:py-3"
+                className="font-mono text-[0.75rem] uppercase tracking-[0.12em] text-[var(--link)] max-md:py-3"
               >
                 {action.label} &rarr;
               </Link>
@@ -54,7 +54,7 @@ export function Tag({ text, tone }: { text: string; tone: "signal" | "dim" | "bl
     blue: "bg-[var(--color-jx-wash)] text-[var(--color-jx-deep)]",
   }[tone];
   return (
-    <span className={`rounded-[2px] px-1.5 py-0.5 font-mono text-[0.6875rem] uppercase tracking-[0.08em] ${styles}`}>
+    <span className={`rounded-[2px] px-1.5 py-0.5 font-mono text-[0.75rem] uppercase tracking-[0.08em] ${styles}`}>
       {text}
     </span>
   );
@@ -78,8 +78,8 @@ export function ActionButton({
       onClick={onClick}
       className={
         primary
-          ? "rounded-[3px] bg-[var(--color-jx-deep)] px-2.5 py-1.5 font-mono text-[0.6875rem] uppercase tracking-[0.08em] text-white hover:bg-[var(--color-jx)] disabled:opacity-60"
-          : "rounded-[3px] border border-[var(--hairline)] px-2.5 py-1.5 font-mono text-[0.6875rem] uppercase tracking-[0.08em] text-[var(--fg-dim)] hover:border-[var(--fg-faint)] disabled:opacity-60"
+          ? "btn-primary px-3 py-1.5 text-xs"
+          : "btn-secondary px-3 py-1.5 text-xs"
       }
     >
       {busy ? "…" : children}

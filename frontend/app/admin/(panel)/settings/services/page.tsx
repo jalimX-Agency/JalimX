@@ -94,7 +94,7 @@ export default function ServicesPage() {
 
   return (
     <div className="max-w-5xl pb-28">
-      <h1 className="font-display text-2xl font-semibold tracking-tight">Services</h1>
+      <h1 className="page-title">Services</h1>
       <p className="mt-2 max-w-[60ch] text-sm text-[var(--fg-dim)]">
         What the homepage says JalimX does, and the choices in the contact
         form. A hidden service disappears from both.

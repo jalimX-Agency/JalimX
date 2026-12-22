@@ -54,11 +54,11 @@ export default function TaskTemplatesPage() {
   return (
     <div>
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <h1 className="font-display text-2xl font-semibold tracking-tight">Task templates</h1>
+        <h1 className="page-title">Task templates</h1>
         <button
           type="button"
           onClick={() => setOpen(open === "new" ? null : "new")}
-          className="bg-[var(--fg)] px-4 py-2.5 text-[0.8125rem] font-medium text-[var(--ground)]"
+          className="btn-primary"
         >
           {open === "new" ? "Cancel" : "+ New template"}
         </button>
@@ -422,7 +422,7 @@ function TemplateEditor({
             type="button"
             onClick={submit}
             disabled={busy || !input.name.trim()}
-            className="bg-[var(--fg)] px-4 py-2 text-[0.8125rem] font-medium text-[var(--ground)] disabled:opacity-35"
+            className="btn-primary"
           >
             {busy ? "Saving…" : "Save"}
           </button>

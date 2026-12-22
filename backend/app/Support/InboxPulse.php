@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\WhatsAppContact;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
@@ -20,9 +21,9 @@ use Illuminate\Support\Str;
  */
 final class InboxPulse
 {
-    private const KEY = 'inbox.pulse';
+    private const KEY = 'inbox.pulse.2';
 
-    /** @return array{version: string, unread: int} */
+    /** @return array{version: string, unread: int, conversations: int} */
     public static function current(): array
     {
         return Cache::rememberForever(self::KEY, fn () => self::fresh());
@@ -34,9 +35,31 @@ final class InboxPulse
         Cache::forever(self::KEY, self::fresh());
     }
 
-    /** @return array{version: string, unread: int} */
+    /** @return array{version: string, unread: int, conversations: int} */
     private static function fresh(): array
     {
-        return ['version' => (string) Str::ulid(), 'unread' => (int) WhatsAppContact::sum('unread')];
+        return [
+            'version' => (string) Str::ulid(),
+            // Messages: a rise is what announces a new one.
+            'unread' => (int) WhatsAppContact::sum('unread'),
+            'conversations' => self::waiting(WhatsAppContact::query()),
+        ];
+    }
+
+    /**
+     * How many conversations wait to be read: the number on the menu, and
+     * the same one the inbox page prints. The agency's own number, where
+     * the reminders go, and conversations marked done or put off are not
+     * waiting for anybody.
+     */
+    public static function waiting(Builder $contacts): int
+    {
+        return $contacts
+            ->where('unread', '>', 0)
+            ->whereNotNull('last_message_at')
+            ->whereNull('resolved_at')
+            ->where(fn ($q) => $q->whereNull('later_until')->orWhere('later_until', '<=', now()))
+            ->when(WhatsAppSettings::recipient(), fn ($q, $self) => $q->where('wa_id', '!=', $self))
+            ->count();
     }
 }

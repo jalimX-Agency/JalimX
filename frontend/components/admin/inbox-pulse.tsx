@@ -16,7 +16,8 @@ import { admin } from "@/lib/admin/client";
  * instead of 8, and at once when it is looked at again.
  */
 
-export type Pulse = { version: string | null; unread: number };
+/** `unread` counts messages, so one more is noticed; `conversations` is the number people see. */
+export type Pulse = { version: string | null; unread: number; conversations?: number };
 
 const EVERY = 8_000;
 const HIDDEN_EVERY = 30_000;
@@ -72,8 +73,8 @@ export function InboxPulseProvider({ value, children }: { value: Pulse; children
 }
 
 /**
- * A new message while you are somewhere else: the count in the tab title,
- * and a notice in the corner for a few seconds. Not shown on the inbox,
+ * A new message while you are somewhere else: a notice in the corner for a
+ * few seconds. The count in the tab title is page-name.tsx's. Not shown on the inbox,
  * which updates itself.
  */
 export function InboxNotice({ pulse, onInbox }: { pulse: Pulse; onInbox: boolean }) {
@@ -81,11 +82,8 @@ export function InboxNotice({ pulse, onInbox }: { pulse: Pulse; onInbox: boolean
   const [show, setShow] = useState(false);
 
   useEffect(() => {
-    const base = document.title.replace(/^\(\d+\)\s*/, "");
-    document.title = pulse.unread > 0 ? `(${pulse.unread}) ${base}` : base;
-  }, [pulse.unread]);
-
-  useEffect(() => {
+    // Nothing has answered yet: that zero is not a count.
+    if (pulse.version === null) return;
     const before = previous.current;
     previous.current = pulse.unread;
     // Only a rise counts, and not the first answer after the page loads.
@@ -93,14 +91,14 @@ export function InboxNotice({ pulse, onInbox }: { pulse: Pulse; onInbox: boolean
     setShow(true);
     const t = window.setTimeout(() => setShow(false), 10_000);
     return () => window.clearTimeout(t);
-  }, [pulse.unread, onInbox]);
+  }, [pulse.version, pulse.unread, onInbox]);
 
   if (!show || onInbox) return null;
 
   return (
     <div
       role="status"
-      className="fixed inset-x-3 bottom-24 z-50 flex items-center gap-3 rounded-[6px] border border-[var(--hairline)] bg-[var(--panel)] py-1 pr-1 pl-4 text-sm shadow-[0_2px_10px_-4px_rgb(0_0_0/0.18)] sm:inset-x-auto sm:top-auto sm:right-4 sm:bottom-4"
+      className="fixed inset-x-3 bottom-32 z-50 flex items-center gap-3 rounded-[6px] border border-[var(--hairline)] bg-[var(--panel)] py-1 pr-1 pl-4 text-sm shadow-[0_2px_10px_-4px_rgb(0_0_0/0.18)] sm:inset-x-auto sm:top-auto sm:right-4 sm:bottom-20"
     >
       <span className="flex items-center gap-2">
         <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true" className="shrink-0 text-[var(--jx)]">

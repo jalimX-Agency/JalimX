@@ -96,7 +96,7 @@ function Project() {
             {project.client_name}
             {project.year ? ` · ${project.year}` : ""}
           </p>
-          <h1 className="mt-3 font-display text-2xl font-semibold tracking-tight">
+          <h1 className="page-title mt-3">
             {project.title.en}
           </h1>
         </div>

@@ -108,7 +108,7 @@ export function TrendChart({ months }: { months: TrendMonth[] }) {
                     y2={base - y(max * f)}
                     stroke={f === 0 ? "var(--fg-faint)" : "var(--hairline)"}
                   />
-                  <text x={0} y={base - y(max * f) + 4} fontSize={11} fill="var(--fg-faint)" fontFamily="var(--font-mono)">
+                  <text x={0} y={base - y(max * f) + 4} fontSize={12} fill="var(--fg-faint)" fontFamily="var(--font-mono)">
                     {f === 0 ? "0" : k(max * f)}
                   </text>
                 </g>
@@ -131,7 +131,7 @@ export function TrendChart({ months }: { months: TrendMonth[] }) {
                       <text
                         x={left + i * step + step / 2}
                         y={base + 18}
-                        fontSize={11}
+                        fontSize={12}
                         textAnchor="middle"
                         fill="var(--fg-faint)"
                         fontFamily="var(--font-mono)"
@@ -145,15 +145,15 @@ export function TrendChart({ months }: { months: TrendMonth[] }) {
               {flagged >= 0 &&
                 (() => {
                   const text = `${short(months[flagged].month)}: spent more than collected`;
-                  const lw = Math.min(text.length * 6.6 + 16, w - 4);
+                  const lw = Math.min(text.length * 7.25 + 16, w - 4);
                   const cx = left + flagged * step + step / 2;
                   const lx = Math.max(2, Math.min(cx - lw / 2, w - lw - 2));
                   const barTop = base - y(Math.max(months[flagged].expenses, months[flagged].collected));
                   return (
                     <g>
                       <rect x={lx} y={4} width={lw} height={24} rx={4} fill="var(--fg)" />
-                      <text x={lx + 8} y={20} fontSize={11} fill="var(--ground)" fontFamily="var(--font-mono)">
-                        {text.length * 6.6 + 16 > w - 4 ? `${short(months[flagged].month)}: spent > collected` : text}
+                      <text x={lx + 8} y={20} fontSize={12} fill="var(--ground)" fontFamily="var(--font-mono)">
+                        {text.length * 7.25 + 16 > w - 4 ? `${short(months[flagged].month)}: spent > collected` : text}
                       </text>
                       <line x1={cx} x2={cx} y1={28} y2={Math.max(30, barTop - 3)} stroke="var(--fg)" strokeDasharray="3 3" />
                     </g>

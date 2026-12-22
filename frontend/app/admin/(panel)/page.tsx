@@ -12,6 +12,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
 import { MoneyDetailModal } from "@/components/admin/money-detail";
+import { RecordPaymentModal, type PayTarget } from "@/components/admin/record-payment";
 import { ActionButton, Card, Tag } from "@/components/admin/surface";
 import { STATUS_LABEL } from "@/components/admin/lead-status";
 import { PageSkeleton, RowsSkeleton } from "@/components/admin/skeleton";
@@ -52,6 +53,9 @@ export default function OverviewPage() {
   const [error, setError] = useState<string | null>(null);
   const [scheduler, setScheduler] = useState<SchedulerStatus | null>(null);
   const [automation, setAutomation] = useState<InvoicingSettings | null>(null);
+  /** The invoice a payment is being recorded on. */
+  const [paying, setPaying] = useState<PayTarget | null>(null);
+  const [showAll, setShowAll] = useState(false);
   const [detail, setDetail] = useState<MoneyKind | null>(null);
   /** Key of the quick action currently in flight, so its button shows "…". */
   const [busy, setBusy] = useState<string | null>(null);
@@ -86,29 +90,6 @@ export default function OverviewPage() {
     } finally {
       setBusy(null);
     }
-  }
-
-  async function markPaid(row: Overview["overdue"][number]) {
-    if (
-      !(await ask({
-        title: `Mark ${row.number ?? "the invoice"} as paid?`,
-        body: [
-          `${money(row.due, row.currency)} from ${row.client}, received today by transfer.`,
-          "A payment is written on the invoice and it leaves this list.",
-        ],
-        confirmLabel: "Mark paid",
-      }))
-    )
-      return;
-    await run(`paid-${row.id}`, async () => {
-      await admin.addPayment(row.id, {
-        amount: row.due,
-        paid_on: TODAY,
-        method: "transfer",
-        reference: null,
-      });
-      return `${row.number ?? "Invoice"} marked paid.`;
-    });
   }
 
   async function remind(row: Overview["overdue"][number]) {
@@ -224,14 +205,114 @@ export default function OverviewPage() {
 
   const moneyWaiting = nLate + nUnbilled + nDrafts > 0;
 
+  /*
+   * One entry per client, the latest money first: what each owes, is not
+   * billed for yet, or has waiting as a draft, opened when it is wanted.
+   */
+  const byClient = new Map<number, Group>();
+  const group = (row: { client_id: number; client: string; currency: string }, amount: string | null) => {
+    const g: Group = byClient.get(row.client_id) ?? {
+      id: row.client_id,
+      name: row.client,
+      late: 0,
+      unbilled: 0,
+      drafts: 0,
+      sums: new Map(),
+      rows: [],
+    };
+    g.sums.set(row.currency, (g.sums.get(row.currency) ?? 0) + Number(amount ?? 0));
+    byClient.set(row.client_id, g);
+    return g;
+  };
+  for (const row of data.overdue) {
+    const g = group(row, row.due);
+    g.late++;
+    g.rows.push(
+      <ActionRow
+        key={`od-${row.id}`}
+        href={`/admin/clients/${row.client_id}`}
+        title={row.number ?? "Invoice"}
+        note={`due ${row.due_date ? day(row.due_date) : "-"}, ${row.days_late} ${row.days_late === 1 ? "day" : "days"} late`}
+        right={money(row.due, row.currency)}
+        alarm
+        tag={{ text: "Late", tone: "signal" }}
+        actions={
+          <>
+            <ActionButton primary onClick={() => setPaying(row)}>
+              Record payment
+            </ActionButton>
+            <ActionButton busy={busy === `remind-${row.id}`} onClick={() => remind(row)}>
+              Remind
+            </ActionButton>
+          </>
+        }
+      />,
+    );
+  }
+  for (const row of data.unbilled) {
+    const g = group(row, row.amount);
+    g.unbilled++;
+    g.rows.push(
+      <ActionRow
+        key={`ub-${row.engagement_id}-${row.period}`}
+        href={`/admin/clients/${row.client_id}`}
+        title={monthName(row.period)}
+        note={`${row.title}${row.prorated ? " - part of the month" : ""} - not invoiced yet`}
+        right={row.amount ? money(row.amount, row.currency) : "No price set"}
+        tag={{ text: "Unbilled", tone: "dim" }}
+        actions={
+          <ActionButton
+            busy={busy === `issue-${row.engagement_id}-${row.period}`}
+            onClick={() => issueRetainer(row)}
+          >
+            Issue invoice
+          </ActionButton>
+        }
+      />,
+    );
+  }
+  for (const row of data.drafts) {
+    const g = group(row, row.total);
+    g.drafts++;
+    g.rows.push(
+      <ActionRow
+        key={`dr-${row.id}`}
+        href={`/admin/clients/${row.client_id}?doc=${row.id}`}
+        title={row.type === "invoice" ? "Invoice" : "Quote"}
+        note={
+          (row.auto
+            ? `Written automatically${row.subject ? ` - ${row.subject}` : ""} - never sent on its own`
+            : `${row.subject ?? "No subject"} - not sent yet`)
+        }
+        right={money(row.total, row.currency)}
+        tag={{ text: row.auto ? "Auto-draft" : "Draft", tone: "blue" }}
+        actions={
+          <>
+            <ActionButton busy={busy === `send-${row.id}`} primary onClick={() => sendDraft(row)}>
+              {row.type === "invoice" ? "Send" : "Issue"}
+            </ActionButton>
+            <Link
+              href={`/admin/clients/${row.client_id}?doc=${row.id}`}
+              className="btn-secondary px-3 py-1.5 text-xs"
+            >
+              Edit
+            </Link>
+          </>
+        }
+      />,
+    );
+  }
+  const groups = [...byClient.values()];
+  const hasSide = data.tasks.length > 0 || data.leads.recent.length > 0;
+
   return (
     <div className="w-full">
       {/* Greeting + one-line summary of what needs attention today. */}
       <header>
-        <p className="font-mono text-[0.6875rem] uppercase tracking-[0.18em] text-[var(--fg-faint)]">
+        <p className="font-mono text-[0.75rem] uppercase tracking-[0.18em] text-[var(--fg-faint)]">
           {dateLine}
         </p>
-        <h1 className="mt-2 font-display text-3xl font-semibold uppercase tracking-tight">
+        <h1 className="page-title mt-2">
           {greeting}, {firstName}
         </h1>
         {!quiet && summaryTotal > 0 && (
@@ -340,89 +421,29 @@ export default function OverviewPage() {
         </div>
       )}
 
-      {!quiet && moneyWaiting && (
-        <>
-          <div className="mt-9 flex flex-wrap items-end justify-between gap-2">
-            <h2 className="font-mono text-[0.6875rem] font-medium uppercase tracking-[0.18em] text-[var(--fg-dim)]">
-              Needs attention
-            </h2>
-            <p className="text-xs text-[var(--fg-faint)]">
-              What you write from here lands straight in the accounts.
-            </p>
-          </div>
-
-          <Card className="mt-4" title="Money waiting" hint={`${nLate + nUnbilled + nDrafts} open`}>
-            {data.overdue.map((row) => (
-              <ActionRow
-                key={`od-${row.id}`}
-                href={`/admin/clients/${row.client_id}`}
-                title={`${row.client} - ${row.number ?? "Invoice"}`}
-                note={`due ${row.due_date ? day(row.due_date) : "-"}, ${row.days_late} ${row.days_late === 1 ? "day" : "days"} late`}
-                right={money(row.due, row.currency)}
-                alarm
-                tag={{ text: "Late", tone: "signal" }}
-                actions={
-                  <>
-                    <ActionButton busy={busy === `paid-${row.id}`} primary onClick={() => markPaid(row)}>
-                      Mark paid
-                    </ActionButton>
-                    <ActionButton busy={busy === `remind-${row.id}`} onClick={() => remind(row)}>
-                      Remind
-                    </ActionButton>
-                  </>
-                }
-              />
+      <div className={`mt-8 grid items-start gap-4 ${moneyWaiting && hasSide ? "xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]" : ""}`}>
+        {!quiet && moneyWaiting && (
+          <Card title="Money waiting" hint={`${groups.length} ${groups.length === 1 ? "client" : "clients"}, ${summaryTotal} open`}>
+            {(showAll ? groups : groups.slice(0, FIRST)).map((g) => (
+              <ClientGroup key={g.id} group={g} />
             ))}
-            {data.unbilled.map((row) => (
-              <ActionRow
-                key={`ub-${row.engagement_id}-${row.period}`}
-                href={`/admin/clients/${row.client_id}`}
-                title={`${row.client} - ${monthName(row.period)}`}
-                note={`${row.title}${row.prorated ? " - part of the month" : ""} - not invoiced yet`}
-                right={row.amount ? money(row.amount, row.currency) : "No price set"}
-                tag={{ text: "Unbilled", tone: "dim" }}
-                actions={
-                  <ActionButton
-                    busy={busy === `issue-${row.engagement_id}-${row.period}`}
-                    onClick={() => issueRetainer(row)}
-                  >
-                    Issue invoice
-                  </ActionButton>
-                }
-              />
-            ))}
-            {data.drafts.map((row) => (
-              <ActionRow
-                key={`dr-${row.id}`}
-                href={`/admin/clients/${row.client_id}`}
-                title={`${row.client} - ${row.type === "invoice" ? "Invoice" : "Quote"}`}
-                note={
-                  (row.auto
-                    ? `Written automatically${row.subject ? ` - ${row.subject}` : ""} - never sent on its own`
-                    : `${row.subject ?? "No subject"} - not sent yet`)
-                }
-                right={money(row.total, row.currency)}
-                tag={{ text: row.auto ? "Auto-draft" : "Draft", tone: "blue" }}
-                actions={
-                  <>
-                    <ActionButton busy={busy === `send-${row.id}`} primary onClick={() => sendDraft(row)}>
-                      {row.type === "invoice" ? "Send" : "Issue"}
-                    </ActionButton>
-                    <Link
-                      href={`/admin/clients/${row.client_id}`}
-                      className="inline-flex items-center rounded-[3px] border border-[var(--hairline)] px-2.5 py-1.5 font-mono text-[0.6875rem] uppercase tracking-[0.08em] text-[var(--fg-dim)] hover:border-[var(--fg-faint)]"
-                    >
-                      Edit
-                    </Link>
-                  </>
-                }
-              />
-            ))}
+            {groups.length > FIRST && (
+              <li>
+                <button
+                  type="button"
+                  aria-expanded={showAll}
+                  onClick={() => setShowAll((v) => !v)}
+                  className="min-h-11 w-full px-5 text-left text-sm text-[var(--link)] hover:underline"
+                >
+                  {showAll ? "Show fewer" : `Show ${groups.length - FIRST} more`}
+                </button>
+              </li>
+            )}
           </Card>
-        </>
-      )}
+        )}
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+        {hasSide && (
+        <div className={`grid items-start gap-4 ${moneyWaiting ? "lg:max-xl:grid-cols-2" : "lg:grid-cols-2"}`}>
         {data.tasks.length > 0 && <Due tasks={data.tasks} />}
 
         {data.leads.recent.length > 0 && (
@@ -447,7 +468,7 @@ export default function OverviewPage() {
                 {!lead.is_read && <Tag text="New" tone="blue" />}
                 <Link
                   href={`/admin/leads/${lead.id}`}
-                  className="inline-flex items-center rounded-[3px] border border-[var(--hairline)] px-2.5 py-1.5 font-mono text-[0.6875rem] uppercase tracking-[0.08em] text-[var(--fg-dim)] hover:border-[var(--fg-faint)]"
+                  className="btn-secondary px-3 py-1.5 text-xs"
                 >
                   Reply
                 </Link>
@@ -455,14 +476,69 @@ export default function OverviewPage() {
             ))}
           </Card>
         )}
+        </div>
+        )}
       </div>
 
+      <RecordPaymentModal target={paying} onClose={() => setPaying(null)} onDone={load} />
       {detail && <MoneyDetailModal kind={detail} onClose={() => setDetail(null)} />}
     </div>
   );
 }
 
 /* ---------------------------------------------------------------- pieces */
+
+/** Clients shown before "Show more". */
+const FIRST = 6;
+/** Tasks shown before "Show more". */
+const FIRST_TASKS = 7;
+
+type Group = {
+  id: number;
+  name: string;
+  late: number;
+  unbilled: number;
+  drafts: number;
+  /** Per currency: dirhams and euros do not add up. */
+  sums: Map<string, number>;
+  rows: React.ReactNode[];
+};
+
+function ClientGroup({ group: g }: { group: Group }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <li className="border-b border-[var(--hairline)] last:border-b-0">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className="flex min-h-14 w-full flex-wrap items-center gap-x-3 gap-y-1 px-5 py-3 text-left hover:bg-[color-mix(in_oklab,var(--link)_4%,var(--panel))]"
+      >
+        <svg
+          width="12"
+          height="12"
+          viewBox="0 0 12 12"
+          aria-hidden="true"
+          className={`shrink-0 text-[var(--fg-faint)] transition-transform ${open ? "rotate-90" : ""}`}
+        >
+          <path d="m4 2 4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+        <span className="min-w-0 flex-1 truncate text-sm font-medium">{g.name}</span>
+        <span className="flex flex-wrap gap-1.5 max-sm:order-last max-sm:w-full max-sm:pl-6">
+          {g.late > 0 && <Tag text={`${g.late} late`} tone="signal" />}
+          {g.unbilled > 0 && <Tag text={`${g.unbilled} unbilled`} tone="dim" />}
+          {g.drafts > 0 && <Tag text={`${g.drafts} ${g.drafts === 1 ? "draft" : "drafts"}`} tone="blue" />}
+        </span>
+        <span
+          className={`text-right text-sm tabular-nums sm:min-w-28 ${g.late > 0 ? "font-semibold text-[var(--signal-ink)]" : ""}`}
+        >
+          {[...g.sums].map(([currency, sum]) => money(String(sum), currency)).join(" + ")}
+        </span>
+      </button>
+      {open && <ul className="border-t border-[var(--hairline)] bg-[var(--ground)]">{g.rows}</ul>}
+    </li>
+  );
+}
 
 function ActionRow({
   href,
@@ -482,20 +558,16 @@ function ActionRow({
   actions: React.ReactNode;
 }) {
   return (
-    <li className="border-b border-[var(--hairline)] px-5 py-3.5 last:border-b-0">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-        <Link href={href} className="group min-w-0 flex-1">
-          <span className="block text-sm font-medium group-hover:text-[var(--link)]">{title}</span>
-          <span className="mt-0.5 block text-xs text-[var(--fg-faint)]">{note}</span>
-        </Link>
-        <Tag text={tag.text} tone={tag.tone} />
-        <span
-          className={`text-sm tabular-nums ${alarm ? "font-semibold text-[var(--signal-ink)]" : "text-[var(--fg)]"}`}
-        >
-          {right}
+    <li className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-[var(--hairline)] py-3 pl-11 pr-5 last:border-b-0">
+      <Link href={href} className="group min-w-0 flex-1 basis-44">
+        <span className="flex flex-wrap items-center gap-2 text-sm font-medium group-hover:text-[var(--link)]">
+          {title}
+          <Tag text={tag.text} tone={tag.tone} />
         </span>
-      </div>
-      <div className="mt-2.5 flex flex-wrap gap-2">{actions}</div>
+        <span className="mt-0.5 block text-xs text-[var(--fg-dim)]">{note}</span>
+      </Link>
+      <span className={`text-sm tabular-nums ${alarm ? "font-semibold text-[var(--signal-ink)]" : ""}`}>{right}</span>
+      <div className="flex flex-wrap gap-2 max-sm:w-full">{actions}</div>
     </li>
   );
 }
@@ -516,7 +588,7 @@ function Figure({
 }) {
   const body = (
     <>
-      <p className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">{label}</p>
+      <p className="font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">{label}</p>
       <p className={`mt-2 font-display text-2xl tabular-nums md:text-[1.7rem] ${alarm ? "text-[var(--signal-ink)]" : ""}`}>
         {value}
       </p>
@@ -546,6 +618,7 @@ function Figure({
  */
 function Due({ tasks }: { tasks: Overview["tasks"] }) {
   const [done, setDone] = useState<Set<number>>(new Set());
+  const [all, setAll] = useState(false);
   const toast = useToast();
 
   const late = tasks.filter((t) => t.days < 0 && !done.has(t.id)).length;
@@ -587,7 +660,7 @@ function Due({ tasks }: { tasks: Overview["tasks"] }) {
       hint={late > 0 ? `${late} late` : undefined}
       action={{ href: "/admin/calendar", label: "Calendar" }}
     >
-      {tasks.map((task) => {
+      {(all ? tasks : tasks.slice(0, FIRST_TASKS)).map((task) => {
         const isDone = done.has(task.id);
         return (
           <li
@@ -626,7 +699,7 @@ function Due({ tasks }: { tasks: Overview["tasks"] }) {
               </span>
             </Link>
             <span
-              className={`shrink-0 font-mono text-[0.6875rem] uppercase tracking-[0.12em] ${
+              className={`shrink-0 font-mono text-[0.75rem] uppercase tracking-[0.12em] ${
                 isDone
                   ? "text-[var(--fg-faint)]"
                   : task.days < 0
@@ -641,6 +714,18 @@ function Due({ tasks }: { tasks: Overview["tasks"] }) {
           </li>
         );
       })}
+      {tasks.length > FIRST_TASKS && (
+        <li>
+          <button
+            type="button"
+            aria-expanded={all}
+            onClick={() => setAll((v) => !v)}
+            className="min-h-11 w-full px-5 text-left text-sm text-[var(--link)] hover:underline"
+          >
+            {all ? "Show fewer" : `Show ${tasks.length - FIRST_TASKS} more`}
+          </button>
+        </li>
+      )}
     </Card>
   );
 }

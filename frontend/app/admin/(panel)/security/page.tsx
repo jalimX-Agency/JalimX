@@ -99,7 +99,7 @@ export default function SecurityPage() {
 
   return (
     <div className="w-full max-w-xl">
-      <h1 className="font-display text-2xl font-semibold tracking-tight">Security</h1>
+      <h1 className="page-title">Security</h1>
       <p className="mt-2 text-sm text-[var(--fg-dim)]">Your password and where you are signed in.</p>
 
       <form onSubmit={onSubmit} className="mt-6 flex flex-col gap-4 border border-[var(--hairline)] bg-[var(--panel)] p-5">
@@ -126,7 +126,7 @@ export default function SecurityPage() {
         </label>
         {errors.form && <p role="alert" className="text-sm text-[var(--signal-ink)]">{errors.form}</p>}
         <div className="flex justify-end">
-          <button type="submit" disabled={busy} className="cta justify-center">
+          <button type="submit" disabled={busy} className="btn-primary">
             {busy ? "Saving…" : "Save password"}
           </button>
         </div>

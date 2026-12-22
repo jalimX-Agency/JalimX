@@ -11,6 +11,7 @@ import { Documents } from "@/components/admin/documents";
 import { WorkExpenses } from "@/components/admin/work-expenses";
 import { Engagements } from "@/components/admin/engagements";
 import { Logins } from "@/components/admin/logins";
+import { usePageName } from "@/components/admin/page-name";
 import { PageSkeleton, PanelsSkeleton } from "@/components/admin/skeleton";
 import { useToast } from "@/components/admin/toast";
 import { admin, can, isSignedOut, type Client, type DocumentType } from "@/lib/admin/client";
@@ -20,11 +21,11 @@ const money = (amount: number, currency: string) =>
 
 /* Small bordered mono buttons, the same gesture as Today's quick actions. */
 const ACT =
-  "rounded-md border border-[var(--hairline)] bg-[var(--panel)] px-3.5 py-2 font-mono text-[0.6875rem] uppercase tracking-[0.12em] transition-colors hover:border-[var(--fg)] disabled:opacity-40";
+  "btn-secondary";
 const ACT_HOT =
-  "rounded-md border border-[var(--color-signal)] bg-[var(--color-signal-wash)] px-3.5 py-2 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--signal-ink)] transition-colors hover:border-[var(--color-signal-dim)] disabled:opacity-40";
+  "btn-secondary border-[var(--color-signal)] bg-[var(--color-signal-wash)] text-[var(--signal-ink)]";
 const CHIP =
-  "rounded-full px-2 py-0.5 font-mono text-[0.6875rem] uppercase tracking-[0.08em]";
+  "rounded-full px-2 py-0.5 font-mono text-[0.75rem] uppercase tracking-[0.08em]";
 const CHIP_N = `${CHIP} bg-[var(--color-ink-wash)] text-[var(--fg-dim)]`;
 const CHIP_DUE = `${CHIP} bg-[var(--color-signal-wash)] text-[var(--signal-ink)]`;
 
@@ -52,6 +53,8 @@ export default function ClientPage() {
   /* Bump a signal to ask a tab to open its add form after switching to it. */
   const [workSignal, setWorkSignal] = useState(0);
   const [loginSignal, setLoginSignal] = useState(0);
+  const [docOpen, setDocOpen] = useState<number | null>(null);
+  usePageName(client?.name);
   const [docSignal, setDocSignal] = useState<{ type: DocumentType; n: number }>({ type: "invoice", n: 0 });
   const [reminding, setReminding] = useState(false);
 
@@ -60,6 +63,15 @@ export default function ClientPage() {
   useEffect(() => {
     if (!client || deepLinked.current) return;
     deepLinked.current = true;
+    const docId = Number(new URLSearchParams(window.location.search).get("doc"));
+    if (docId) {
+      window.history.replaceState(null, "", window.location.pathname);
+      const t = setTimeout(() => {
+        setTab("Money");
+        setDocOpen(docId);
+      }, 0);
+      return () => clearTimeout(t);
+    }
     if (new URLSearchParams(window.location.search).get("new") === "invoice") {
       window.history.replaceState(null, "", window.location.pathname);
       const t = setTimeout(() => {
@@ -201,14 +213,14 @@ export default function ClientPage() {
     <div className="w-full">
       <Link
         href="/admin/clients"
-        className="tap-link font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[var(--fg-faint)] hover:text-[var(--fg)]"
+        className="tap-link font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-faint)] hover:text-[var(--fg)]"
       >
         ← Clients
       </Link>
 
       <div className="mt-6 flex max-w-5xl flex-wrap items-end justify-between gap-6">
         <div className="min-w-0">
-          <h1 className="font-display text-3xl font-semibold tracking-tight">{client.name}</h1>
+          <h1 className="page-title">{client.name}</h1>
           {client.legal_name && client.legal_name !== client.name && (
             <p className="mt-1 text-sm text-[var(--fg-dim)]">{client.legal_name}</p>
           )}
@@ -247,7 +259,7 @@ export default function ClientPage() {
         {client.city && <span>{client.city}</span>}
         {reach.length === 0 && <span className="text-[var(--fg-faint)]">No contact details yet</span>}
         {!client.ice && (
-          <span className="font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-[var(--signal-ink)]">
+          <span className="font-mono text-[0.75rem] uppercase tracking-[0.12em] text-[var(--signal-ink)]">
             No ICE
           </span>
         )}
@@ -351,7 +363,7 @@ export default function ClientPage() {
             role="tab"
             aria-selected={tab === t}
             onClick={() => setTab(t)}
-            className={`-mb-px flex items-center gap-2 border-b px-1 pb-3 font-mono text-[0.6875rem] uppercase tracking-[0.14em] transition-colors ${
+            className={`-mb-px flex items-center gap-2 border-b px-1 pb-3 font-mono text-[0.75rem] uppercase tracking-[0.14em] transition-colors ${
               tab === t
                 ? "border-[var(--fg)] text-[var(--fg)]"
                 : "border-transparent text-[var(--fg-faint)] hover:text-[var(--fg)]"
@@ -382,7 +394,7 @@ export default function ClientPage() {
 
       {seesMoney && (
         <div className="mt-8 max-w-5xl" hidden={tab !== "Money"}>
-          <Documents client={client} signalStart={docSignal} />
+          <Documents client={client} signalStart={docSignal} openDoc={docOpen} />
           <WorkExpenses client={client} canManage={canManageMoney} />
         </div>
       )}

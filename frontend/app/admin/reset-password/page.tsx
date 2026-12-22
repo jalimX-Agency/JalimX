@@ -65,7 +65,7 @@ function Reset() {
         ) : (
           <form onSubmit={onSubmit} className="mt-8 flex flex-col gap-4">
             <div>
-              <h1 className="font-display text-xl font-semibold">Choose a new password</h1>
+              <h1 className="page-title text-xl">Choose a new password</h1>
               <p className="mt-1 text-sm text-[var(--fg-dim)]">
                 For <span className="text-[var(--fg)]">{email}</span>. At least 12 characters. You will be signed out
                 everywhere else.
@@ -84,7 +84,7 @@ function Reset() {
                 {error}
               </p>
             )}
-            <button type="submit" disabled={busy} className="cta w-full justify-center">
+            <button type="submit" disabled={busy} className="btn-primary w-full">
               {busy ? "Saving…" : "Save and sign in"}
             </button>
           </form>

@@ -46,7 +46,7 @@ export default function ForgotPasswordPage() {
 
         {sent ? (
           <div className="mt-8" role="status">
-            <h1 className="font-display text-xl font-semibold">Check your email</h1>
+            <h1 className="page-title text-xl">Check your email</h1>
             <p className="mt-2 text-sm leading-relaxed text-[var(--fg-dim)]">
               If <span className="text-[var(--fg)]">{sent}</span> belongs to an account, a link is on its way. It works
               for 60 minutes, once.
@@ -55,7 +55,7 @@ export default function ForgotPasswordPage() {
         ) : (
           <form onSubmit={onSubmit} className="mt-8 flex flex-col gap-4">
             <div>
-              <h1 className="font-display text-xl font-semibold">Forgot your password?</h1>
+              <h1 className="page-title text-xl">Forgot your password?</h1>
               <p className="mt-1 text-sm text-[var(--fg-dim)]">
                 Enter your email. We send a link to choose a new one.
               </p>
@@ -69,7 +69,7 @@ export default function ForgotPasswordPage() {
                 {error}
               </p>
             )}
-            <button type="submit" disabled={busy} className="cta w-full justify-center">
+            <button type="submit" disabled={busy} className="btn-primary w-full">
               {busy ? "Sending…" : "Send the link"}
             </button>
           </form>

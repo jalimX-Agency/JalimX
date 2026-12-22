@@ -32,14 +32,14 @@ class LeadController extends Controller
             ->with('client')
             ->when($validated['status'] ?? null, fn ($q, $status) => $q->where('status', $status))
             ->when($validated['q'] ?? null, function ($q, $term) {
-                // ILIKE: Postgres LIKE is case-sensitive, and nobody types an
-                // email address with the capitals the sender used.
+                // whereLike ignores capitals, on Postgres too: nobody types an
+                // email address with the ones the sender used.
                 $like = '%'.addcslashes($term, '%_\\').'%';
                 $q->where(fn ($w) => $w
-                    ->where('name', 'ilike', $like)
-                    ->orWhere('email', 'ilike', $like)
-                    ->orWhere('company', 'ilike', $like)
-                    ->orWhere('phone', 'ilike', $like));
+                    ->whereLike('name', $like)
+                    ->orWhereLike('email', $like)
+                    ->orWhereLike('company', $like)
+                    ->orWhereLike('phone', $like));
             })
             ->latest()
             ->paginate(30)

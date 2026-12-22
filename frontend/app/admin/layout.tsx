@@ -25,7 +25,7 @@ export default function AdminRoot({ children }: { children: React.ReactNode }) {
       lang="en"
       className={`${chakra.variable} ${plexSans.variable} ${plexMono.variable}`}
     >
-      <body className="surface-light min-h-screen">{children}</body>
+      <body className="surface-light admin-ui min-h-screen">{children}</body>
     </html>
   );
 }

@@ -34,7 +34,7 @@ export default function MorePage() {
   return (
     <div className="w-full max-w-xl">
       <p className="eyebrow text-[var(--fg-faint)]">Everything else</p>
-      <h1 className="h-display mt-1.5 text-3xl">More</h1>
+      <h1 className="page-title mt-1.5">More</h1>
       <ul className="mt-5 rounded-[4px] border border-[var(--hairline)] bg-[var(--panel)]">
         {rows
           .filter((r) => r.show)
@@ -46,7 +46,7 @@ export default function MorePage() {
                   {r.note && <span className="block text-xs text-[var(--fg-faint)]">{r.note}</span>}
                 </span>
                 {r.badge ? (
-                  <span className="bg-[var(--color-signal)] px-2 font-mono text-[0.6875rem] leading-5 text-white">{r.badge} new</span>
+                  <span className="bg-[var(--color-signal)] px-2 font-mono text-[0.75rem] leading-5 font-semibold text-[var(--color-ink)]">{r.badge} new</span>
                 ) : (
                   <span className="text-[var(--fg-faint)]">›</span>
                 )}
@@ -71,7 +71,7 @@ export default function MorePage() {
           </button>
         </li>
       </ul>
-      {user && <p className="mt-4 truncate font-mono text-[0.6875rem] text-[var(--fg-faint)]">{user.email}</p>}
+      {user && <p className="mt-4 truncate font-mono text-[0.75rem] text-[var(--fg-faint)]">{user.email}</p>}
     </div>
   );
 }
