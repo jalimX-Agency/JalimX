@@ -96,6 +96,10 @@ export default async function ServicePage({ params }: Params) {
   // The dashboard's wording when it is there; the page's own title when the
   // API did not answer at build time.
   const title = service ? pickLocale(service.title, active) : seo(`service.${slug}.title`);
+  // The dashboard names the service ("Web Development"); the page's heading is
+  // the phrase a buyer types, when messages carry one. The dashboard's name
+  // stays on the page as the line above it.
+  const h1 = seo.has(`service.${slug}.h1`) ? seo(`service.${slug}.h1`) : title;
   const tagline = service ? pickLocale(service.tagline, active) : "";
   const body = service ? pickLocale(service.body, active) : seo(`service.${slug}.description`);
 
@@ -150,8 +154,13 @@ export default async function ServicePage({ params }: Params) {
             >
               ← {t("allServices")}
             </Link>
-            <h1 className="mt-6 max-w-[22ch] font-display text-[clamp(2.2rem,5vw,3.6rem)] font-semibold leading-[1.04] tracking-[-0.02em] text-balance">
-              {title}
+            {h1 !== title && (
+              <p className="mt-6 font-mono text-[0.72rem] uppercase tracking-[0.18em] text-[var(--fg-faint)]">
+                {title}
+              </p>
+            )}
+            <h1 className={`${h1 !== title ? "mt-3" : "mt-6"} max-w-[22ch] font-display text-[clamp(2.2rem,5vw,3.6rem)] font-semibold leading-[1.04] tracking-[-0.02em] text-balance`}>
+              {h1}
             </h1>
             {tagline && (
               <p className="mt-4 max-w-[40ch] font-display text-xl text-[var(--link)]">

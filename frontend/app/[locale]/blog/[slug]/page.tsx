@@ -12,7 +12,7 @@ import { routing } from "@/i18n/routing";
 import { api } from "@/lib/api/client";
 import { degrade } from "@/lib/api/degrade";
 import { getPost, POSTS } from "@/lib/blog";
-import { absoluteUrl, ogImage, pageAlternates, SITE_NAME, SITE_URL } from "@/lib/seo";
+import { absoluteUrl, fitDescription, fitTitle, ogImage, pageAlternates, SITE_NAME, SITE_URL } from "@/lib/seo";
 import { numbers, text } from "@/lib/settings";
 
 type Params = { params: Promise<{ locale: string; slug: string }> };
@@ -28,14 +28,17 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const v = post[locale === "fr" ? "fr" : "en"];
   const path = `/blog/${slug}`;
 
+  const title = fitTitle(v.title);
+  const description = fitDescription(v.description);
+
   return {
-    title: v.title,
-    description: v.description,
+    title,
+    description,
     alternates: pageAlternates(locale, path),
     openGraph: {
       type: "article",
-      title: `${v.title} · ${SITE_NAME}`,
-      description: v.description,
+      title: `${title} · ${SITE_NAME}`,
+      description,
       url: absoluteUrl(locale, path),
       publishedTime: post.published,
       images: [ogImage(locale)],

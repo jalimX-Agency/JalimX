@@ -102,9 +102,9 @@ export const POSTS: Post[] = [
         note: "8 December 2026",
       },
       method: "Lighthouse 13.7.0, mobile, median of three runs",
-      title: "We tested our sites against template sites. Here are the real numbers.",
+      title: "Our sites vs template sites: the real numbers",
       description:
-        "Four of our sites and three template-built tour sites, tested on a simulated mid-range phone. The average gap is real. It is not a clean sweep, and we show where we lose.",
+        "Four of our sites and three template sites, tested on a simulated mid-range phone. The gap is real, it is not a clean sweep, and we show where we lose.",
       blocks: [
         {
           type: "lead",
@@ -233,9 +233,9 @@ export const POSTS: Post[] = [
         note: "8 décembre 2026",
       },
       method: "Lighthouse 13.7.0, mobile, médiane de trois mesures",
-      title: "Nous avons testé nos sites face à des sites sur modèle. Voici les chiffres réels.",
+      title: "Nos sites face aux sites sur modèle : les chiffres",
       description:
-        "Quatre de nos sites et trois sites de voyagistes sur modèle, testés sur un téléphone moyen simulé. L'écart moyen est réel. Ce n'est pas un sans-faute, et nous montrons où nous perdons.",
+        "Quatre de nos sites et trois sites sur modèle, testés sur un téléphone moyen simulé. L'écart est réel, sans être un sans-faute : nous montrons où nous perdons.",
       blocks: [
         {
           type: "lead",

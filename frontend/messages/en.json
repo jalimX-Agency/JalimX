@@ -282,22 +282,24 @@
     "contactDescription": "Tell us what the site has to do. A call, then a written scope with a fixed price. Studio based in Marrakech.",
     "privacyTitle": "Privacy: what happens to what you send us",
     "privacyDescription": "What the JalimX contact form collects, who handles it, how long it is kept, and how to have it corrected or deleted. No cookies, no analytics.",
-    "tourismTitle": "Websites for tour operators, camps and villas in Morocco",
+    "tourismTitle": "Websites for camps, villas and tour operators",
     "tourismDescription": "Websites that take direct bookings for Moroccan tour operators, desert camps and villas: multilingual, fast on a phone, WhatsApp, and your own dashboard.",
-    "servicesTitle": "Services: web development, branding, content and SEO",
+    "servicesTitle": "Services: websites, branding, content, SEO",
     "servicesDescription": "Web development, brand identity, content and SEO for businesses in Morocco, from the studio that built the sites, with case studies for each.",
     "service": {
       "web-development": {
-        "title": "Custom website development in Marrakech",
-        "description": "Websites and booking systems built from an empty file on Next.js and Laravel, with your own dashboard. Fixed scope, fixed price, and the code is yours."
+        "title": "Web development in Marrakech",
+        "description": "Websites and booking systems built from an empty file on Next.js and Laravel, with your own dashboard. Fixed scope, fixed price, and the code is yours.",
+        "h1": "Web development in Marrakech"
       },
       "brand-identity": {
         "title": "Brand identity and logo design in Morocco",
         "description": "Logo systems, type, colour and a written guide, applied to your website, booking listings and social accounts."
       },
       "content-social": {
-        "title": "Content and social media for hospitality brands",
-        "description": "Content plans, shot briefs, Reel scripts and campaign templates for hotels, villas, camps and tour operators in Morocco."
+        "title": "Content and community management in Morocco",
+        "description": "Content plans, shot briefs, Reel scripts, publishing calendars and community management for hotels, villas, camps and tour operators in Morocco.",
+        "h1": "Content and community management"
       },
       "seo-growth": {
         "title": "SEO and Google Business Profile in Morocco",

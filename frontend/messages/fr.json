@@ -270,34 +270,36 @@
     }
   },
   "seo": {
-    "homeTitle": "JalimX — Studio de développement web à Marrakech",
+    "homeTitle": "Agence web à Marrakech : sites sur mesure · JalimX",
     "homeDescription": "Studio de développement web à Marrakech. Sites sur mesure et systèmes de réservation pour tour-opérateurs, camps et villas — cadrage et prix fixes, code à vous.",
     "workTitle": "Sites pour tour-opérateurs, camps et villas",
     "workDescription": "Études de cas des sites réalisés pour des tour-opérateurs, des camps dans le désert et des villas privées — ce que chacun devait faire, et ce qui en est sorti.",
     "aboutTitle": "Le studio : cadrage fixe, votre code",
-    "aboutDescription": "Quatre choses que nous ne ferons pas à votre site, et quatre que nous ferons : cadrage fixe, prix fixe, aucun abonnement obligatoire, et le code est à vous dès la mise en ligne.",
+    "aboutDescription": "Quatre choses que nous ne ferons pas à votre site, et quatre que nous ferons : cadrage fixe, prix fixe, pas d'abonnement, et le code est à vous.",
     "approachTitle": "Comment nous construisons un site, étape par étape",
-    "approachDescription": "Tout le processus, écrit noir sur blanc : chaque étape d'un projet JalimX, ce dont nous avons besoin de vous, le temps que cela prend, et ce que reçoit chaque site quel que soit le budget.",
+    "approachDescription": "Tout le processus, écrit noir sur blanc : chaque étape, ce dont nous avons besoin de vous, le temps que cela prend, et ce que reçoit chaque site.",
     "contactTitle": "Contact : dites-nous ce que votre site doit faire",
     "contactDescription": "Dites-nous ce que le site doit faire. Un appel, puis un périmètre écrit à prix ferme. Studio basé à Marrakech.",
     "privacyTitle": "Confidentialité : ce que devient votre message",
-    "privacyDescription": "Ce que collecte le formulaire de contact JalimX, qui le traite, combien de temps il est conservé, et comment le faire corriger ou supprimer. Ni cookies, ni analytics.",
+    "privacyDescription": "Ce que collecte le formulaire de contact, qui le traite, combien de temps il est conservé, et comment le faire corriger ou supprimer. Ni cookies, ni analytics.",
     "tourismTitle": "Création de site web pour tour-opérateurs au Maroc",
-    "tourismDescription": "Sites web qui prennent des réservations directes pour tour-opérateurs, camps du désert et villas au Maroc : multilingues, rapides, WhatsApp et votre tableau de bord.",
-    "servicesTitle": "Services : création de site web, identité, contenu et SEO",
-    "servicesDescription": "Création de site web, identité de marque, contenu et référencement pour les entreprises au Maroc, par le studio qui a construit les sites, avec des études de cas.",
+    "tourismDescription": "Sites qui prennent des réservations directes pour tour-opérateurs, camps et villas au Maroc : multilingues, rapides, WhatsApp et votre tableau de bord.",
+    "servicesTitle": "Services : site web, identité, contenu, SEO",
+    "servicesDescription": "Création de site, identité de marque, contenu et référencement pour les entreprises au Maroc, par le studio qui a construit les sites, avec des études de cas.",
     "service": {
       "web-development": {
-        "title": "Création de site web sur mesure à Marrakech",
-        "description": "Sites et systèmes de réservation développés à partir d'une page blanche avec Next.js et Laravel, avec votre tableau de bord. Prix ferme, code à vous."
+        "title": "Création de site web à Marrakech",
+        "description": "Sites et systèmes de réservation développés à partir d'une page blanche avec Next.js et Laravel, avec votre tableau de bord. Prix ferme, code à vous.",
+        "h1": "Création de site web à Marrakech"
       },
       "brand-identity": {
         "title": "Création de logo et identité visuelle au Maroc",
         "description": "Système de logo, typographie, couleurs et charte écrite, appliqués à votre site, vos annonces de réservation et vos réseaux sociaux."
       },
       "content-social": {
-        "title": "Contenu et réseaux sociaux pour l'hôtellerie",
-        "description": "Plans de contenu, briefs de tournage, scripts de Reels et modèles de campagne pour hôtels, villas, camps et tour-opérateurs au Maroc."
+        "title": "Contenu et community management au Maroc",
+        "description": "Plans de contenu, briefs de tournage, scripts de Reels, calendriers de publication et community management pour hôtels, villas, camps et tour-opérateurs.",
+        "h1": "Contenu et community management"
       },
       "seo-growth": {
         "title": "Référencement naturel et fiche Google au Maroc",
