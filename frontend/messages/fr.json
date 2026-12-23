@@ -291,7 +291,8 @@
     "service": {
       "web-development": {
         "title": "Création de site web sur mesure",
-        "description": "Sites et systèmes de réservation développés à partir d'une page blanche avec Next.js et Laravel, avec votre tableau de bord. Prix ferme, code à vous."
+        "description": "Sites et systèmes de réservation développés à partir d'une page blanche, avec votre tableau de bord. Prix ferme, code à vous.",
+        "body": "Sites vitrines, parcours de réservation et tableaux de bord. Chaque projet part de zéro : rien n'est livré dont le site n'a pas besoin — c'est l'essentiel de la raison pour laquelle ils chargent vite."
       },
       "brand-identity": {
         "title": "Création de logo et identité visuelle au Maroc",

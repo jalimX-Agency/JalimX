@@ -291,7 +291,8 @@
     "service": {
       "web-development": {
         "title": "Custom website development",
-        "description": "Websites and booking systems built from an empty file on Next.js and Laravel, with your own dashboard. Fixed scope, fixed price, and the code is yours."
+        "description": "Websites and booking systems built from an empty file, with your own dashboard. Fixed scope, fixed price, and the code is yours.",
+        "body": "Marketing sites, booking flows and admin dashboards. Every project starts from scratch, so nothing ships that the site does not need — which is most of why they load fast."
       },
       "brand-identity": {
         "title": "Brand identity and logo design in Morocco",

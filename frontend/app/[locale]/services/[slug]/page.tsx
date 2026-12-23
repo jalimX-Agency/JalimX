@@ -101,7 +101,15 @@ export default async function ServicePage({ params }: Params) {
   // stays on the page as the line above it.
   const h1 = seo.has(`service.${slug}.h1`) ? seo(`service.${slug}.h1`) : title;
   const tagline = service ? pickLocale(service.tagline, active) : "";
-  const body = service ? pickLocale(service.body, active) : seo(`service.${slug}.description`);
+  // The dashboard writes a service's short body, and that is where it should be
+  // edited. This override exists for the one thing a dashboard edit cannot do
+  // quickly: taking a tool name out of public copy, site-wide and in one place.
+  // Drop the key and the paragraph goes back to the dashboard's wording.
+  const body = seo.has(`service.${slug}.body`)
+    ? seo(`service.${slug}.body`)
+    : service
+      ? pickLocale(service.body, active)
+      : seo(`service.${slug}.description`);
 
   const path = servicePath(slug);
   const pageUrl = absoluteUrl(active, path);
