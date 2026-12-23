@@ -175,6 +175,16 @@ export default async function TourismPage({
               <ItemGrid items={build} />
             </div>
           </section>
+
+          <p className="mt-16 max-w-[62ch] border-t border-[var(--hairline)] pt-8 leading-relaxed text-[var(--fg-dim)]">
+            {t("marrakechLine")}{" "}
+            <Link
+              href="/marrakech"
+              className="text-[var(--link)] underline-offset-4 hover:underline"
+            >
+              {t("marrakechLink")} →
+            </Link>
+          </p>
         </main>
 
         {projects.length > 0 && (

@@ -290,7 +290,7 @@
     "servicesDescription": "Création de site, identité de marque, contenu et référencement pour les entreprises au Maroc, par le studio qui a construit les sites, avec des études de cas.",
     "service": {
       "web-development": {
-        "title": "Création de site web à Marrakech",
+        "title": "Création de site web sur mesure",
         "description": "Sites et systèmes de réservation développés à partir d'une page blanche avec Next.js et Laravel, avec votre tableau de bord. Prix ferme, code à vous."
       },
       "brand-identity": {
@@ -452,7 +452,9 @@
         "a": "À vous. Le code, le nom de domaine et les comptes sont à votre nom dès la mise en ligne."
       }
     ],
-    "cta": "Parlez-nous de votre activité"
+    "cta": "Parlez-nous de votre activité",
+    "marrakechLine": "L'essentiel de ce que nous construisons est pour des entreprises de Marrakech et des vallées alentour ; la page de la ville en donne la version courte.",
+    "marrakechLink": "La page Marrakech"
   },
   "marrakech": {
     "eyebrow": "Feuille M · Marrakech",

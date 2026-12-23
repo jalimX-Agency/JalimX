@@ -74,11 +74,25 @@ async function getProjects(): Promise<Project[]> {
  * Deliberately not a hand-kept list: a project published from the dashboard
  * appears without anyone remembering to add it, and no client's name lives in
  * this file. The cap keeps the row to one line of four on a wide screen.
+ *
+ * Only case studies the dashboard gives figures for: a card with a summary and
+ * no metrics sat next to three with two figures each, and the row read as an
+ * unfinished grid. Nothing is invented to fill the gap — if the dashboard has
+ * figures for fewer than two projects, the plain list comes back instead.
  */
 function cityWork(projects: Project[], limit = 4): Project[] {
-  const featured = projects.filter((project) => project.is_featured);
-  const rest = projects.filter((project) => !project.is_featured);
-  return [...featured, ...rest].slice(0, limit);
+  const ordered = [
+    ...projects.filter((project) => project.is_featured),
+    ...projects.filter((project) => !project.is_featured),
+  ];
+  const twoFigures = ordered.filter((project) => project.metrics.length >= 2);
+  const oneFigure = ordered.filter((project) => project.metrics.length >= 1);
+
+  // Two figures a card, so the four rows line up; one figure each before a
+  // card with none; the plain list when the dashboard carries no figures yet.
+  const pool = twoFigures.length >= 2 ? twoFigures : oneFigure.length >= 2 ? oneFigure : ordered;
+
+  return pool.slice(0, limit);
 }
 
 function Band({
@@ -277,7 +291,7 @@ export default async function MarrakechPage({
                             <b className="block font-display text-[1.15rem] font-semibold leading-none text-[var(--fg)]">
                               {metric.value}
                             </b>
-                            <span className="mt-1.5 block font-mono text-[0.6rem] uppercase leading-tight tracking-[0.1em] text-[var(--fg-faint)]">
+                            <span className="mt-1.5 line-clamp-2 font-mono text-[0.6rem] uppercase leading-tight tracking-[0.1em] text-[var(--fg-faint)]">
                               {pickLocale(metric.label, active)}
                             </span>
                           </span>

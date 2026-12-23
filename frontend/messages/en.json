@@ -291,8 +291,7 @@
     "service": {
       "web-development": {
         "title": "Web development in Marrakech",
-        "description": "Websites and booking systems built from an empty file on Next.js and Laravel, with your own dashboard. Fixed scope, fixed price, and the code is yours.",
-        "h1": "Web development in Marrakech"
+        "description": "Websites and booking systems built from an empty file on Next.js and Laravel, with your own dashboard. Fixed scope, fixed price, and the code is yours."
       },
       "brand-identity": {
         "title": "Brand identity and logo design in Morocco",
@@ -453,7 +452,9 @@
         "a": "You do. The code, the domain and the accounts are in your name from the day the site goes live."
       }
     ],
-    "cta": "Tell us about your business"
+    "cta": "Tell us about your business",
+    "marrakechLine": "Most of what we build is for businesses in Marrakech and the valleys around it; the city page is the short version of what that means.",
+    "marrakechLink": "The Marrakech page"
   },
   "marrakech": {
     "eyebrow": "Sheet M · Marrakech",
