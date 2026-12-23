@@ -284,13 +284,14 @@
     "privacyDescription": "What the JalimX contact form collects, who handles it, how long it is kept, and how to have it corrected or deleted. No cookies, no analytics.",
     "tourismTitle": "Websites for camps, villas and tour operators",
     "tourismDescription": "Websites that take direct bookings for Moroccan tour operators, desert camps and villas: multilingual, fast on a phone, WhatsApp, and your own dashboard.",
+    "marrakechTitle": "Web design and development in Marrakech",
+    "marrakechDescription": "Booking-led websites for riads, villas, camps and tour operators in Marrakech. French and English copy, built for phones, handed over with the code.",
     "servicesTitle": "Services: websites, branding, content, SEO",
     "servicesDescription": "Web development, brand identity, content and SEO for businesses in Morocco, from the studio that built the sites, with case studies for each.",
     "service": {
       "web-development": {
         "title": "Web development in Marrakech",
-        "description": "Websites and booking systems built from an empty file on Next.js and Laravel, with your own dashboard. Fixed scope, fixed price, and the code is yours.",
-        "h1": "Web development in Marrakech"
+        "description": "Websites and booking systems built from an empty file on Next.js and Laravel, with your own dashboard. Fixed scope, fixed price, and the code is yours."
       },
       "brand-identity": {
         "title": "Brand identity and logo design in Morocco",
@@ -451,7 +452,79 @@
         "a": "You do. The code, the domain and the accounts are in your name from the day the site goes live."
       }
     ],
-    "cta": "Tell us about your business"
+    "cta": "Tell us about your business",
+    "marrakechLine": "Most of what we build is for businesses in Marrakech and the valleys around it; the city page is the short version of what that means.",
+    "marrakechLink": "The Marrakech page"
+  },
+  "marrakech": {
+    "eyebrow": "Sheet M · Marrakech",
+    "heading": "Web design and development in Marrakech",
+    "intro": "We build the kind of site that takes a booking or an enquiry directly: for riads, villas, camps and tour operators working out of Marrakech and the valleys around it. Written in French and English, built to be read on a phone, handed over with the code.",
+    "factsCity": "City",
+    "factsCityValue": "31.6295 N · 7.9811 W",
+    "factsStudio": "Studio",
+    "factsStudioValue": "Marrakech",
+    "factsLanguages": "Languages",
+    "factsLanguagesValue": "FR · EN",
+    "factsBuilt": "Built here",
+    "factsBuiltValue": "{count, plural, one {# project} other {# projects}}",
+    "plateCaption": "Plate M · The medina, drawn",
+    "plateAlt": "A drawn plan of a medina street network with three markers on it, one of them in orange.",
+    "partsEyebrow": "Sheet M · Parts",
+    "partsHeading": "What we do here",
+    "partsNote": "Four parts, one project",
+    "partLink": "Open the part",
+    "parts": [
+      {
+        "title": "Web development",
+        "body": "Sites and booking systems built from an empty file, so a page opens on a phone on medina data before the guest gives up."
+      },
+      {
+        "title": "Brand & identity",
+        "body": "A logo and a type system that survive being carved on a door, printed on a key tag, and shrunk to a favicon."
+      },
+      {
+        "title": "Content & community",
+        "body": "Photographs, Reels and posts, planned a month ahead and written in the language the guest is reading."
+      },
+      {
+        "title": "SEO & growth",
+        "body": "The searches your guests actually type, the Google profile they land on, and the pages that answer both."
+      }
+    ],
+    "workEyebrow": "Sheet M · Register",
+    "workHeading": "Built here",
+    "workNote": "{count, plural, one {# project, this city} other {# projects, this city}}",
+    "workAll": "See every project",
+    "methodEyebrow": "Sheet M · Method",
+    "methodHeading": "How a project runs from here",
+    "methodNote": "The same four steps, every time",
+    "steps": [
+      "One call, in French or English, to understand the job.",
+      "Scope and a fixed price for that scope, in writing.",
+      "One person answers you, from the first sketch to the day it ships.",
+      "The code is yours the day it ships, with no retainer attached."
+    ],
+    "faqEyebrow": "Sheet M · Notes",
+    "faqHeading": "Questions we get here",
+    "faq": [
+      {
+        "q": "Do you only work with riads and tour operators?",
+        "a": "No. That is where most of our work is, because those sites have to take a booking or an enquiry on their own. A restaurant group, a clinic or a services business fits the same shape."
+      },
+      {
+        "q": "Can you work with the site we already have?",
+        "a": "Sometimes, when the base is sound. We will say plainly when a rebuild costs less than a repair, and we will not sell a rebuild when a repair is enough."
+      },
+      {
+        "q": "Do you have to come to us?",
+        "a": "No. A project runs in writing and on calls, with a visit when there is something worth seeing in person: the rooms, the light, the courtyard at the hour guests arrive."
+      },
+      {
+        "q": "What does a project cost?",
+        "a": "It depends on what the site has to do, so the number comes after the call rather than off a grid. What does not change: one scope, one price for it, written down before we start."
+      }
+    ]
   },
   "servicePages": {
     "eyebrow": "Services",

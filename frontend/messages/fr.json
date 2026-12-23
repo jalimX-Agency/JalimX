@@ -284,13 +284,14 @@
     "privacyDescription": "Ce que collecte le formulaire de contact, qui le traite, combien de temps il est conservé, et comment le faire corriger ou supprimer. Ni cookies, ni analytics.",
     "tourismTitle": "Création de site web pour tour-opérateurs au Maroc",
     "tourismDescription": "Sites qui prennent des réservations directes pour tour-opérateurs, camps et villas au Maroc : multilingues, rapides, WhatsApp et votre tableau de bord.",
+    "marrakechTitle": "Création de site web à Marrakech",
+    "marrakechDescription": "Sites avec réservation directe pour riads, villas, camps et tour-opérateurs à Marrakech. Français et anglais, pensés pour le téléphone, livrés avec le code.",
     "servicesTitle": "Services : site web, identité, contenu, SEO",
     "servicesDescription": "Création de site, identité de marque, contenu et référencement pour les entreprises au Maroc, par le studio qui a construit les sites, avec des études de cas.",
     "service": {
       "web-development": {
-        "title": "Création de site web à Marrakech",
-        "description": "Sites et systèmes de réservation développés à partir d'une page blanche avec Next.js et Laravel, avec votre tableau de bord. Prix ferme, code à vous.",
-        "h1": "Création de site web à Marrakech"
+        "title": "Création de site web sur mesure",
+        "description": "Sites et systèmes de réservation développés à partir d'une page blanche avec Next.js et Laravel, avec votre tableau de bord. Prix ferme, code à vous."
       },
       "brand-identity": {
         "title": "Création de logo et identité visuelle au Maroc",
@@ -451,7 +452,79 @@
         "a": "À vous. Le code, le nom de domaine et les comptes sont à votre nom dès la mise en ligne."
       }
     ],
-    "cta": "Parlez-nous de votre activité"
+    "cta": "Parlez-nous de votre activité",
+    "marrakechLine": "L'essentiel de ce que nous construisons est pour des entreprises de Marrakech et des vallées alentour ; la page de la ville en donne la version courte.",
+    "marrakechLink": "La page Marrakech"
+  },
+  "marrakech": {
+    "eyebrow": "Feuille M · Marrakech",
+    "heading": "Création de site web à Marrakech",
+    "intro": "Nous construisons le site qui prend la réservation ou la demande directement : pour riads, villas, camps et tour-opérateurs de Marrakech et des vallées alentour. Écrit en français et en anglais, pensé pour être lu sur un téléphone, livré avec le code.",
+    "factsCity": "Ville",
+    "factsCityValue": "31.6295 N · 7.9811 W",
+    "factsStudio": "Studio",
+    "factsStudioValue": "Marrakech",
+    "factsLanguages": "Langues",
+    "factsLanguagesValue": "FR · EN",
+    "factsBuilt": "Réalisé ici",
+    "factsBuiltValue": "{count, plural, one {# projet} other {# projets}}",
+    "plateCaption": "Planche M · La médina, dessinée",
+    "plateAlt": "Plan dessiné d'un réseau de rues de la médina, avec trois repères dont un en orange.",
+    "partsEyebrow": "Feuille M · Parties",
+    "partsHeading": "Ce que nous faisons ici",
+    "partsNote": "Quatre parties, un projet",
+    "partLink": "Ouvrir la partie",
+    "parts": [
+      {
+        "title": "Développement web",
+        "body": "Des sites et des systèmes de réservation construits depuis une page blanche, pour qu'une page s'ouvre sur un téléphone, sur les données de la médina, avant que le client abandonne."
+      },
+      {
+        "title": "Marque & identité",
+        "body": "Un logo et un système typographique qui tiennent sur une porte gravée, une étiquette de clé et un favicon."
+      },
+      {
+        "title": "Contenu & communauté",
+        "body": "Photos, Reels et publications, planifiés un mois à l'avance et écrits dans la langue que lit le client."
+      },
+      {
+        "title": "SEO & croissance",
+        "body": "Les recherches que vos clients tapent vraiment, la fiche Google sur laquelle ils arrivent, et les pages qui répondent aux deux."
+      }
+    ],
+    "workEyebrow": "Feuille M · Registre",
+    "workHeading": "Réalisé ici",
+    "workNote": "{count, plural, one {# projet, cette ville} other {# projets, cette ville}}",
+    "workAll": "Voir tous les projets",
+    "methodEyebrow": "Feuille M · Méthode",
+    "methodHeading": "Comment se déroule un projet ici",
+    "methodNote": "Les mêmes quatre étapes, à chaque fois",
+    "steps": [
+      "Un appel, en français ou en anglais, pour comprendre le travail.",
+      "Un périmètre et un prix ferme pour ce périmètre, écrits.",
+      "Une seule personne vous répond, du premier croquis au jour de la livraison.",
+      "Le code est à vous le jour de la livraison, sans abonnement obligatoire."
+    ],
+    "faqEyebrow": "Feuille M · Notes",
+    "faqHeading": "Les questions qu'on nous pose ici",
+    "faq": [
+      {
+        "q": "Travaillez-vous seulement avec des riads et des tour-opérateurs ?",
+        "a": "Non. C'est là que se trouve l'essentiel de notre travail, parce que ces sites doivent prendre une réservation ou une demande tout seuls. Un groupe de restaurants, une clinique ou une entreprise de services relève de la même logique."
+      },
+      {
+        "q": "Pouvez-vous travailler avec le site que nous avons déjà ?",
+        "a": "Parfois, quand la base est saine. Nous dirons franchement quand une refonte coûte moins cher qu'une réparation, et nous ne vendrons pas une refonte quand une réparation suffit."
+      },
+      {
+        "q": "Faut-il que nous venions vous voir ?",
+        "a": "Non. Un projet se déroule par écrit et par appels, avec une visite quand il y a quelque chose à voir sur place : les chambres, la lumière, le patio à l'heure où arrivent les clients."
+      },
+      {
+        "q": "Combien coûte un projet ?",
+        "a": "Cela dépend de ce que le site doit faire : le chiffre vient après l'appel, pas d'une grille. Ce qui ne change pas : un périmètre, un prix pour ce périmètre, écrits avant de commencer."
+      }
+    ]
   },
   "servicePages": {
     "eyebrow": "Services",

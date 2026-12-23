@@ -53,6 +53,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...entry("/about", { changeFrequency: "yearly", priority: 0.6 }),
     ...entry("/contact", { changeFrequency: "yearly", priority: 0.7 }),
     ...entry("/tourism-websites", { changeFrequency: "monthly", priority: 0.9 }),
+    ...entry("/marrakech", { changeFrequency: "monthly", priority: 0.9 }),
     ...entry("/services", { changeFrequency: "monthly", priority: 0.8 }),
     ...SERVICE_SLUGS.flatMap((slug) =>
       entry(servicePath(slug), { changeFrequency: "monthly", priority: 0.8 })
