@@ -69,28 +69,71 @@ async function getProjects(): Promise<Project[]> {
 }
 
 /**
- * The work shown here is the published case studies, featured first.
+ * What counts as built here.
  *
- * Deliberately not a hand-kept list: a project published from the dashboard
+ * The dashboard has no city field on a case study, so this reads the project's
+ * own copy: a project belongs to Marrakech when its words name the city or one
+ * of the valleys around it. The durable fix is a city field on the case-study
+ * form; until it exists this is the honest version of the same question, and a
+ * project that names none of these places stays off the page rather than being
+ * claimed for a city it is not in.
+ */
+const HERE = [
+  "marrakech",
+  "medina",
+  "guéliz",
+  "gueliz",
+  "hivernage",
+  "semlalia",
+  "kasbah",
+  "imlil",
+  "toubkal",
+  "ourika",
+  "agafay",
+  "amizmiz",
+  "asni",
+  "tahannaout",
+  "tameslouht",
+  "lalla takerkoust",
+];
+
+function isHere(project: Project): boolean {
+  const copy = [
+    project.title.en,
+    project.title.fr,
+    project.summary.en,
+    project.summary.fr,
+    project.challenge.en,
+    project.solution.en,
+    project.outcome.en,
+  ]
+    .join(" ")
+    .toLowerCase();
+
+  return HERE.some((place) => copy.includes(place));
+}
+
+/**
+ * The row: published case studies from this city, featured first.
+ *
+ * Deliberately not a hand-kept list — a project published from the dashboard
  * appears without anyone remembering to add it, and no client's name lives in
- * this file. The cap keeps the row to one line of four on a wide screen.
- *
- * Only case studies the dashboard gives figures for: a card with a summary and
- * no metrics sat next to three with two figures each, and the row read as an
- * unfinished grid. Nothing is invented to fill the gap — if the dashboard has
- * figures for fewer than two projects, the plain list comes back instead.
+ * this file. Two figures a card, so the columns line up; a project with one
+ * figure or none waits until the dashboard has more, because a card with an
+ * empty bottom row next to full ones reads as an unfinished grid. The cap
+ * keeps the row to one line of four on a wide screen.
  */
 function cityWork(projects: Project[], limit = 4): Project[] {
+  const here = projects.filter(isHere);
   const ordered = [
-    ...projects.filter((project) => project.is_featured),
-    ...projects.filter((project) => !project.is_featured),
+    ...here.filter((project) => project.is_featured),
+    ...here.filter((project) => !project.is_featured),
   ];
   const twoFigures = ordered.filter((project) => project.metrics.length >= 2);
   const oneFigure = ordered.filter((project) => project.metrics.length >= 1);
 
-  // Two figures a card, so the four rows line up; one figure each before a
-  // card with none; the plain list when the dashboard carries no figures yet.
-  const pool = twoFigures.length >= 2 ? twoFigures : oneFigure.length >= 2 ? oneFigure : ordered;
+  const pool =
+    twoFigures.length >= 2 ? twoFigures : oneFigure.length >= 2 ? oneFigure : ordered;
 
   return pool.slice(0, limit);
 }
@@ -266,7 +309,15 @@ export default async function MarrakechPage({
 
           {work.length > 0 && (
             <Band eyebrow={t("workEyebrow")} heading={t("workHeading")} note={t("workNote", { count: work.length })}>
-              <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <div
+                className={`mt-6 grid gap-4 sm:grid-cols-2 ${
+                  work.length >= 4
+                    ? "lg:grid-cols-4"
+                    : work.length === 3
+                      ? "lg:grid-cols-3"
+                      : "lg:grid-cols-2"
+                }`}
+              >
                 {work.map((project) => (
                   <article
                     key={project.slug}
