@@ -12,7 +12,7 @@ import { Link } from "@/i18n/navigation";
 import { routing } from "@/i18n/routing";
 import type { Locale, Project } from "@/lib/api/client";
 import { api, ApiError, t as pickLocale } from "@/lib/api/client";
-import { absoluteUrl, ogImage, pageAlternates, SITE_NAME, SITE_URL } from "@/lib/seo";
+import { absoluteUrl, caseStudyTitle, fitDescription, ogImage, pageAlternates, SITE_NAME, SITE_URL } from "@/lib/seo";
 import { numbers, text } from "@/lib/settings";
 import { getWorkShots, shotFor } from "@/lib/work-shots";
 import { degrade } from "@/lib/api/degrade";
@@ -69,8 +69,11 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   if (!project) return { title: t("notFound") };
 
   const active = locale as Locale;
-  const title = `${project.client_name} — ${pickLocale(project.title, active)}`;
-  const description = pickLocale(project.summary, active);
+  // The dashboard writes this tagline and summary for the page, not for a
+  // search result, and both run past what Google shows. Fit them here rather
+  // than trimming the client's own words in the database.
+  const title = caseStudyTitle(project.client_name, pickLocale(project.title, active));
+  const description = fitDescription(pickLocale(project.summary, active));
 
   // What a shared link shows: the cover when one was uploaded, otherwise the
   // capture of the live site — without either, the platform picks whatever

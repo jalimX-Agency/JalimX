@@ -19,6 +19,96 @@ export const SITE_URL = "https://www.jalimx.com";
 export const SITE_NAME = "JalimX";
 
 /**
+ * What a search result actually shows: about 60 characters of a title and 160
+ * of a description. Past that Google cuts the line itself, so a page that
+ * writes 300 characters is writing for nobody.
+ */
+const TITLE_MAX = 60;
+const DESCRIPTION_MAX = 160;
+
+/**
+ * Cut on a word boundary, and end where a reader would: at the end of a
+ * sentence, else at a dash or colon, else at the last whole word. No ellipsis:
+ * it costs three characters and buys nothing in a result.
+ */
+function cut(text: string, limit: number): string {
+  const clean = text.replace(/\s+/g, " ").trim();
+
+  if (clean.length <= limit) return clean;
+
+  const slice = clean.slice(0, limit + 1);
+  const sentence = slice.lastIndexOf(". ");
+
+  if (sentence >= limit * 0.55) return slice.slice(0, sentence + 1);
+
+  const clause = Math.max(
+    slice.lastIndexOf(" — "),
+    slice.lastIndexOf(": "),
+    slice.lastIndexOf("; "),
+    slice.lastIndexOf(", ")
+  );
+
+  if (clause >= limit * 0.6) return slice.slice(0, clause);
+
+  const space = slice.lastIndexOf(" ");
+
+  const words = (space > 0 ? slice.slice(0, space) : clean.slice(0, limit)).split(" ");
+
+  // A cut that stops on "that" or "de" reads like a mistake, so trailing
+  // joining words go with it.
+  while (words.length > 1 && JOINERS.has(words[words.length - 1].toLowerCase().replace(/[,;:—–-]+$/, ""))) {
+    words.pop();
+  }
+
+  return words.join(" ").replace(/[,;:—–-]+$/, "");
+}
+
+/** Words a title or a sentence must not end on. */
+const JOINERS = new Set([
+  "a", "an", "and", "as", "at", "but", "by", "for", "from", "in", "into", "of", "on", "or", "the", "to", "with",
+  "au", "aux", "avec", "ce", "ces", "ceux", "comme", "dans", "de", "des", "du", "en", "et", "la", "le", "les",
+  "ni", "nos", "notre", "ou", "par", "pas", "pour", "qui", "que", "sans", "ses", "son", "sur", "un", "une", "vos", "votre",
+]);
+
+/** A title that still fits once the " · JalimX" suffix the layout adds is counted. */
+export function fitTitle(title: string): string {
+  return cut(title, TITLE_MAX - ` · ${SITE_NAME}`.length);
+}
+
+/**
+ * A case study's title: the client's name, then as much of the tagline as fits.
+ *
+ * The tagline is written for the page and can run long, and cutting it mid
+ * phrase reads like a mistake ("... a tour catalogue that takes"). So it is
+ * used whole when it fits, reduced to its first clause when it has one, and
+ * dropped in favour of the client's name when it does not.
+ */
+export function caseStudyTitle(name: string, tagline: string): string {
+  const limit = TITLE_MAX - ` · ${SITE_NAME}`.length;
+  const full = tagline.toLowerCase() === name.toLowerCase() ? name : `${name} — ${tagline}`;
+
+  if (full.length <= limit) return full;
+
+  const head = tagline.split(/[,;:—]/)[0].trim();
+
+  if (head && head !== tagline && head.toLowerCase() !== name.toLowerCase()) {
+    const clause = `${name} — ${head}`;
+
+    if (clause.length <= limit) return clause;
+  }
+
+  // No clause to stop at. Cutting the tagline anywhere here leaves a fragment
+  // that reads like a mistake ("... a tour catalogue that takes"), so the
+  // client's name stands alone until the dashboard tagline is shortened.
+  return name;
+}
+
+/** A meta description inside the length a search result shows. */
+export function fitDescription(description: string): string {
+  return cut(description, DESCRIPTION_MAX);
+}
+
+/**
  * A path as it is served in a locale: English at the root, French under /fr.
  * "/" is "/" in English and "/fr" in French, never "/fr/".
  */
