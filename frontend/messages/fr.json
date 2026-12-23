@@ -572,7 +572,7 @@
         "faq": [
           {
             "q": "Quelle technologie utilisez-vous ?",
-            "a": "Next.js pour le site et Laravel pour le tableau de bord et les données. Les deux sont très répandus : n'importe quel développeur compétent peut reprendre le code après nous."
+            "a": "C'est une question pour l'appel : la technologie suit le projet. Ce qui ne change pas, c'est que le code vous appartient : n'importe quel développeur compétent peut le reprendre après nous."
           },
           {
             "q": "Puis-je modifier le contenu moi-même ?",
