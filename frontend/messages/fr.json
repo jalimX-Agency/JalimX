@@ -270,7 +270,7 @@
     }
   },
   "seo": {
-    "homeTitle": "JalimX — Studio de développement web à Marrakech",
+    "homeTitle": "Agence web à Marrakech : sites sur mesure · JalimX",
     "homeDescription": "Studio de développement web à Marrakech. Sites sur mesure et systèmes de réservation pour tour-opérateurs, camps et villas — cadrage et prix fixes, code à vous.",
     "workTitle": "Sites pour tour-opérateurs, camps et villas",
     "workDescription": "Études de cas des sites réalisés pour des tour-opérateurs, des camps dans le désert et des villas privées — ce que chacun devait faire, et ce qui en est sorti.",
@@ -288,16 +288,18 @@
     "servicesDescription": "Création de site, identité de marque, contenu et référencement pour les entreprises au Maroc, par le studio qui a construit les sites, avec des études de cas.",
     "service": {
       "web-development": {
-        "title": "Création de site web sur mesure à Marrakech",
-        "description": "Sites et systèmes de réservation développés à partir d'une page blanche avec Next.js et Laravel, avec votre tableau de bord. Prix ferme, code à vous."
+        "title": "Création de site web à Marrakech",
+        "description": "Sites et systèmes de réservation développés à partir d'une page blanche avec Next.js et Laravel, avec votre tableau de bord. Prix ferme, code à vous.",
+        "h1": "Création de site web à Marrakech"
       },
       "brand-identity": {
         "title": "Création de logo et identité visuelle au Maroc",
         "description": "Système de logo, typographie, couleurs et charte écrite, appliqués à votre site, vos annonces de réservation et vos réseaux sociaux."
       },
       "content-social": {
-        "title": "Contenu et réseaux sociaux pour l'hôtellerie",
-        "description": "Plans de contenu, briefs de tournage, scripts de Reels et modèles de campagne pour hôtels, villas, camps et tour-opérateurs au Maroc."
+        "title": "Contenu et community management au Maroc",
+        "description": "Plans de contenu, briefs de tournage, scripts de Reels, calendriers de publication et community management pour hôtels, villas, camps et tour-opérateurs.",
+        "h1": "Contenu et community management"
       },
       "seo-growth": {
         "title": "Référencement naturel et fiche Google au Maroc",
