@@ -291,7 +291,8 @@
     "service": {
       "web-development": {
         "title": "Custom website development",
-        "description": "Websites and booking systems built from an empty file on Next.js and Laravel, with your own dashboard. Fixed scope, fixed price, and the code is yours."
+        "description": "Websites and booking systems built from an empty file, with your own dashboard. Fixed scope, fixed price, and the code is yours.",
+        "body": "Marketing sites, booking flows and admin dashboards. Every project starts from scratch, so nothing ships that the site does not need — which is most of why they load fast."
       },
       "brand-identity": {
         "title": "Brand identity and logo design in Morocco",
@@ -571,7 +572,7 @@
         "faq": [
           {
             "q": "Which technology do you use?",
-            "a": "Next.js for the website and Laravel for the dashboard and the data. Both are widely used, so any competent developer can work on the code after us."
+            "a": "That is a question for the call: the stack follows the project. What does not change is that the code is yours, so any competent developer can work on it after us."
           },
           {
             "q": "Can I change the content myself?",
