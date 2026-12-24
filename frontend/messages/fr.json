@@ -572,19 +572,19 @@
         "faq": [
           {
             "q": "Quelle technologie utilisez-vous ?",
-            "a": "C'est une question pour l'appel : la technologie suit le projet. Ce qui ne change pas, c'est que le code vous appartient : n'importe quel développeur compétent peut le reprendre après nous."
+            "a": "La technologie suit le projet : elle se décide à l'appel, pas sur cette page. Ce qui ne change pas, c'est à qui appartient le code : JalimX remet le dépôt, le nom de domaine et les comptes, et n'importe quel développeur compétent peut reprendre le site ensuite."
           },
           {
             "q": "Puis-je modifier le contenu moi-même ?",
-            "a": "Oui. Chaque site a son propre tableau de bord pour les contenus, les tarifs et les photos."
+            "a": "Oui. Chaque site JalimX est livré avec son propre tableau de bord pour les contenus, les tarifs et les photos : une nouvelle offre se met en ligne sans attendre un développeur."
           },
           {
             "q": "Le site est-il conçu pour Google ?",
-            "a": "Oui : titres, descriptions, données structurées, sitemaps et rapidité font partie du développement. Le positionnement dépend aussi du contenu et des liens avec le temps : nous ne promettons pas de positions."
+            "a": "Oui. Titres, descriptions, données structurées, sitemaps et rapidité font partie du développement chez JalimX : ce n'est pas une option en plus. Le positionnement dépend aussi du contenu et des liens dans le temps : nous ne promettons pas de positions."
           },
           {
             "q": "Combien ça coûte ?",
-            "a": "Cela dépend du projet. Après un court appel, vous recevez un cadrage écrit à prix ferme, et vous ne payez rien avant de l'avoir accepté."
+            "a": "Le prix est ferme, fixé projet par projet et écrit dans le cadrage après un court appel. Rien n'est payé avant l'acceptation de ce cadrage, qui liste ce qui est inclus."
           }
         ]
       },
@@ -715,6 +715,13 @@
           }
         ]
       }
+    },
+    "label": "Service",
+    "figure": {
+      "title": "Fig. 01 — ce dont le travail est fait",
+      "parts": "Six parties",
+      "foot": "Un cadrage fixe, un prix ferme",
+      "sheet": "Feuille 1 sur 1"
     }
   },
   "blog": {

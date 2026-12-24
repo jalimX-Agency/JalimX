@@ -20,6 +20,12 @@ type Props = {
   projects: Project[];
   shots: Map<string, WorkShot[]>;
   locale: Locale;
+  /**
+   * `full` is the work index's rhythm: one lead case at twice the size of the
+   * others. `compact` is the service page's: three cards in one row, because
+   * there the work is the evidence for the service, not the subject.
+   */
+  variant?: "full" | "compact";
 };
 
 function hostOf(url: string): string {
@@ -141,13 +147,39 @@ function Card({
   );
 }
 
-export async function WorkSection({ projects, shots, locale }: Props) {
+export async function WorkSection({ projects, shots, locale, variant = "full" }: Props) {
   const t = await getTranslations("work");
 
   if (projects.length === 0) return null;
 
   const [lead, ...rest] = projects;
   const readLabel = t("readCase");
+
+  if (variant === "compact") {
+    return (
+      <section id="work" className="mx-auto max-w-6xl px-6 pb-24 sm:px-10">
+        <div className="mt-10 grid gap-10 md:grid-cols-3">
+          {projects.slice(0, 3).map((project) => (
+            <Card
+              key={project.slug}
+              project={project}
+              shot={shotFor(shots, project.slug, "desktop")}
+              locale={locale}
+              readLabel={readLabel}
+            />
+          ))}
+        </div>
+
+        <Link
+          href="/work"
+          className="mt-10 inline-flex items-center gap-2 text-sm text-[var(--link)] underline-offset-4 hover:underline"
+        >
+          {t("allProjects")}
+          <span aria-hidden="true">→</span>
+        </Link>
+      </section>
+    );
+  }
 
   return (
     <section
