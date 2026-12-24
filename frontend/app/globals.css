@@ -608,3 +608,262 @@
     font-size: 0.92rem;
   }
 }
+
+/* --------------------------------------------------------------------------
+ * The booking path — the tourism page.
+ *
+ * A hairline runs through six numbered stops; each stop is a square on the
+ * line and a link to the section that explains it, so the figure is also the
+ * page's table of contents. The last square is filled: that is the booking.
+ * The rows below keep the same rhythm as the service figure — mono number in
+ * the gutter, a question in display type, then the leak and the build side by
+ * side — so the page reads as one drawing rather than as an article.
+ * ------------------------------------------------------------------------ */
+
+.path-figure {
+  margin: 0;
+  border: 1px solid var(--fg);
+  border-radius: 6px;
+  background: var(--panel);
+  overflow: hidden;
+}
+
+.path-figure-head,
+.path-figure-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.4rem 1rem;
+  padding: 1rem 1.25rem;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.path-figure-head {
+  border-bottom: 1px dashed var(--hairline);
+}
+
+.path-figure-head h2 {
+  margin: 0;
+  font: inherit;
+  font-weight: 500;
+  color: var(--fg);
+}
+
+.path-figure-head span,
+.path-figure-foot {
+  color: var(--fg-faint);
+}
+
+.path-figure-foot {
+  padding: 0.9rem 1.25rem;
+  border-top: 1px dashed var(--hairline);
+}
+
+.path-track {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  margin: 0;
+  padding: 1.4rem 0 0;
+  list-style: none;
+}
+
+.path-stop {
+  position: relative;
+  padding: 2.1rem 1.1rem 1.6rem 1.25rem;
+}
+
+.path-stop::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: calc(1.25rem + 4px);
+  right: calc(-1.25rem - 4px);
+  height: 1px;
+  background: var(--hairline);
+}
+
+.path-stop:last-child::before {
+  display: none;
+}
+
+.path-dot {
+  position: absolute;
+  top: -4px;
+  left: 1.25rem;
+  width: 9px;
+  height: 9px;
+  border: 1px solid var(--fg);
+  background: var(--panel);
+}
+
+.path-stop:last-child .path-dot {
+  border-color: var(--color-signal);
+  background: var(--color-signal);
+}
+
+.path-stop-link {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+
+.path-no {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.16em;
+  color: var(--fg-faint);
+}
+
+.path-name {
+  display: block;
+  margin-top: 0.3rem;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.path-line {
+  display: block;
+  margin-top: 0.35rem;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  color: var(--fg-dim);
+}
+
+.path-stop-link:hover .path-name {
+  color: var(--link);
+}
+
+.path-row {
+  display: grid;
+  grid-template-columns: 4.5rem 1fr;
+  gap: 1.5rem;
+  padding: 2.2rem 0 2.4rem;
+  border-top: 1px solid var(--hairline);
+  scroll-margin-top: 6rem;
+}
+
+.path-row-no {
+  margin: 0;
+  padding-top: 0.35rem;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.16em;
+  color: var(--signal-ink);
+}
+
+.path-row-body h2 {
+  margin: 0;
+  max-width: 28ch;
+  font-family: var(--font-display);
+  font-size: clamp(1.35rem, 2.6vw, 1.9rem);
+  font-weight: 600;
+  line-height: 1.18;
+  letter-spacing: -0.015em;
+}
+
+.path-row-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.4rem 2.5rem;
+  margin-top: 1.4rem;
+}
+
+.path-label {
+  margin: 0 0 0.45rem;
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--fg-faint);
+}
+
+.path-label-leak {
+  color: var(--signal-ink);
+}
+
+.path-copy {
+  margin: 0;
+  max-width: 46ch;
+  line-height: 1.6;
+  color: var(--fg-dim);
+}
+
+.path-case {
+  margin: 1.3rem 0 0;
+  max-width: 62ch;
+  font-size: 0.9rem;
+  line-height: 1.55;
+  color: var(--fg-dim);
+}
+
+.path-case a {
+  color: var(--link);
+  text-decoration: none;
+  text-underline-offset: 4px;
+}
+
+.path-case a:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 820px) {
+  .path-track {
+    grid-template-columns: 1fr;
+    padding: 1rem 0 0.4rem;
+  }
+
+  .path-stop {
+    padding: 0 1.1rem 1.5rem 2.9rem;
+  }
+
+  .path-stop::before {
+    display: block;
+    top: 0;
+    bottom: 0;
+    left: calc(1.1rem + 4px);
+    right: auto;
+    width: 1px;
+    height: auto;
+  }
+
+  .path-stop:last-child::before {
+    display: block;
+    top: 0;
+    bottom: auto;
+    height: calc(0.45rem + 4px);
+  }
+
+  .path-dot {
+    top: 0.45rem;
+    left: 1.1rem;
+  }
+
+  .path-row {
+    grid-template-columns: 1fr;
+    gap: 0.35rem;
+    padding: 1.9rem 0 2rem;
+  }
+
+  .path-row-no {
+    padding-top: 0;
+  }
+
+  .path-row-pair {
+    grid-template-columns: 1fr;
+    gap: 1.1rem;
+    margin-top: 1.1rem;
+  }
+
+  .path-figure-head,
+  .path-figure-foot {
+    font-size: 0.6rem;
+    letter-spacing: 0.12em;
+  }
+}

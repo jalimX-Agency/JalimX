@@ -283,7 +283,7 @@
     "privacyTitle": "Confidentialité : ce que devient votre message",
     "privacyDescription": "Ce que collecte le formulaire de contact, qui le traite, combien de temps il est conservé, et comment le faire corriger ou supprimer. Ni cookies, ni analytics.",
     "tourismTitle": "Création de site web pour tour-opérateurs au Maroc",
-    "tourismDescription": "Sites qui prennent des réservations directes pour tour-opérateurs, camps et villas au Maroc : multilingues, rapides, WhatsApp et votre tableau de bord.",
+    "tourismDescription": "Sites pour tour-opérateurs, camps et villas au Maroc : chaque circuit et chaque chambre sur sa page, deux à quatre langues, réservation en direct.",
     "marrakechTitle": "Création de site web à Marrakech",
     "marrakechDescription": "Sites avec réservation directe pour riads, villas, camps et tour-opérateurs à Marrakech. Français et anglais, pensés pour le téléphone, livrés avec le code.",
     "servicesTitle": "Services : site web, identité, contenu, SEO",
@@ -365,97 +365,144 @@
   },
   "tourism": {
     "eyebrow": "Sites pour le tourisme",
-    "heading": "Sites web pour tour-opérateurs, camps du désert et villas au Maroc.",
-    "intro": "Conçus pour que vos clients réservent directement chez vous : dans leur langue, sur leur téléphone, avec une réponse avant qu'ils ne partent. Tous les clients de cette page reçoivent aujourd'hui des réservations par leur propre site.",
-    "problemsHeading": "Où se perdent les réservations",
-    "problems": [
+    "heading": "Des sites web pour tour‑opérateurs, camps du désert et villas au Maroc.",
+    "intro": "Un voyageur vous trouve, lit, demande, réserve et paie : six étapes, et une réservation se perd à chacune d'elles. Cette page, c'est ce parcours, ce que nous construisons à chaque étape, et les sites qui le font déjà.",
+    "cta": "Parlez-nous de votre activité",
+    "pathTitle": "Fig. 01 — Le parcours, d'une recherche à une nuit réservée",
+    "pathCount": "Six étapes",
+    "pathFoot": "Fig. 01 · Une réservation se perd à une étape sur six",
+    "pathLegend": "À chaque étape, une façon de perdre le voyageur",
+    "pathSheet": "Feuille 1 sur 1",
+    "leakLabel": "Là où ça fuit",
+    "buildLabel": "Ce que nous construisons",
+    "stops": [
       {
-        "term": "Une commission sur chaque nuit.",
-        "note": "Quand la seule façon de réserver passe par une plateforme, elle prend sa part de chaque chambre et de chaque circuit, et garde les coordonnées du client."
+        "name": "Trouvé",
+        "line": "Une recherche, une épingle sur la carte, un nom entendu.",
+        "q": "Est-ce qu'on vous trouve, tout simplement ?",
+        "leak": "Un site où tous les circuits tiennent sur une page n'a rien à proposer à Google. C'est la page de la plateforme qui gagne la recherche, et qui prend le voyageur avec elle.",
+        "build": "Chaque circuit, chaque chambre, chaque tente a sa propre page, son titre, sa description et ses données structurées. La fiche Google fait partie du travail, pas d'un supplément.",
+        "caseSlug": "globale-explore-tours",
+        "caseName": "Globale Explore Tours",
+        "caseNote": "un catalogue en trois langues, avec la recherche locale et la fiche Google construites avec le site."
       },
       {
-        "term": "Une langue, des clients du monde entier.",
-        "note": "Vos clients viennent de France, d'Espagne, du Royaume-Uni et du Golfe. Un site qui ne parle qu'à l'un d'eux perd les autres dès la première page."
+        "name": "Lu",
+        "line": "La page s'ouvre, dans la langue du voyageur.",
+        "q": "La page parle-t-elle la langue du voyageur ?",
+        "leak": "Les voyageurs arrivent de France, d'Espagne, de Grande-Bretagne et du Golfe. Un site qui n'en parle qu'une les perd dès le premier écran.",
+        "build": "Deux, trois, quatre ou cinq langues, écrites dans chacune plutôt que traduites à la volée, avec les bonnes polices et le bon sens de lecture.",
+        "caseSlug": "villa-elk",
+        "caseName": "Villa Elk",
+        "caseNote": "quatre langues, arabe compris, écrit de droite à gauche dans ses propres polices."
       },
       {
-        "term": "Pas de réponse à 23 heures.",
-        "note": "Un client qui a une question avant de réserver n'attend pas le lendemain. Il réserve le camp d'à côté."
+        "name": "Demandé",
+        "line": "Une question, à n'importe quelle heure.",
+        "q": "Que se passe-t-il à onze heures du soir ?",
+        "leak": "Un voyageur avec une question n'attend pas le matin. Il réserve le camp d'à côté.",
+        "build": "La réponse est sur la page avant la question : ce qui est compris, ce que ça coûte, comment venir. WhatsApp reste à un geste de chaque page pour le reste.",
+        "caseSlug": "arabian-desert-home",
+        "caseName": "Arabian Desert Home",
+        "caseNote": "une nuit, un dîner, une journée et un événement privé, chacun avec sa réponse et son propre parcours de réservation."
       },
       {
-        "term": "Invisible sur Google.",
-        "note": "Un site où tous les circuits tiennent sur une seule page ne peut se positionner sur aucun d'eux."
+        "name": "Réservé",
+        "line": "Les dates, la chambre, le prix, confirmés.",
+        "q": "Peut-il réserver sans passer par une plateforme ?",
+        "leak": "Quand la seule façon de réserver est une plateforme, elle prend sa part de chaque nuit et garde les coordonnées du voyageur.",
+        "build": "Une demande de réservation qui vous arrive tout de suite, ou un moteur complet avec disponibilités et calendrier que vous gérez, selon la façon dont vous vendez.",
+        "caseSlug": "riad-dar-banat",
+        "caseName": "Riad Dar Banat",
+        "caseNote": "des réservations en direct avec acompte, et des dates bloquées depuis le calendrier du riad."
+      },
+      {
+        "name": "Payé",
+        "line": "Un acompte, et le solde à l'arrivée.",
+        "q": "Qui encaisse, et quand ?",
+        "leak": "Une commission sur chaque nuit, c'est une remise permanente que personne n'a signée.",
+        "build": "Le paiement en direct : un acompte qui confirme la réservation, le solde à l'arrivée, ou un lien que le voyageur règle avant de partir. Les conditions sont les vôtres.",
+        "caseSlug": "riad-berber-towers",
+        "caseName": "Riad Berber Towers",
+        "caseNote": "20 % confirment la réservation, le reste se paie au riad."
+      },
+      {
+        "name": "Revenu",
+        "line": "Un avis, un deuxième séjour, un ami prévenu.",
+        "q": "Reviennent-ils, et en amènent-ils d'autres ?",
+        "leak": "Un séjour, un avis, et rien qui fasse revenir le voyageur ni parler de vous au suivant.",
+        "build": "Les avis là où ils ont été écrits, une fiche Google tenue à jour, et chaque demande qui arrive dans votre boîte au lieu de celle d'une plateforme.",
+        "caseSlug": "agadir-local-tours",
+        "caseName": "Agadir Local Tours",
+        "caseNote": "un 4,9 sur plus de 6 000 voyageurs, affiché sur la page qui vend les sorties."
       }
     ],
-    "buildHeading": "Ce que reçoit chaque site touristique",
-    "build": [
+    "segmentsHeading": "Pour qui c'est",
+    "segmentsNote": "Quatre métiers",
+    "segments": [
       {
-        "term": "Un catalogue que vous modifiez vous-même.",
-        "note": "Circuits, chambres, tentes, day pass et tarifs, chacun sur sa propre page, modifiés depuis votre propre tableau de bord."
+        "title": "Riads et maisons d'hôtes",
+        "note": "Des chambres à la nuit, une maison avec une histoire, des voyageurs qui lisent en deux ou trois langues.",
+        "slug": "riad-berber-towers",
+        "caseName": "Riad Berber Towers"
       },
       {
-        "term": "Des réservations, comme vous vendez.",
-        "note": "Une demande de réservation qui vous parvient immédiatement, ou un vrai système de réservation avec disponibilités, selon votre façon de travailler."
+        "title": "Camps du désert et lodges",
+        "note": "Une nuit, un dîner, une journée et un événement privé, chacun vendu séparément.",
+        "slug": "arabian-desert-home",
+        "caseName": "Arabian Desert Home"
       },
       {
-        "term": "Les langues de vos clients.",
-        "note": "Les sites de nos clients fonctionnent en deux, trois ou quatre langues, chacune rédigée correctement, pas traduite à la volée par une machine."
+        "title": "Villas",
+        "note": "Une maison entière, louée en entier, chiffrée selon les dates et le nombre de personnes.",
+        "slug": "villa-elk",
+        "caseName": "Villa Elk"
       },
       {
-        "term": "WhatsApp là où on l'attend.",
-        "note": "Depuis n'importe quelle page, un geste suffit pour vous écrire : la question trouve sa réponse avant que le client ne cherche ailleurs."
-      },
-      {
-        "term": "Rapide sur téléphone.",
-        "note": "La plupart des clients préparent leur voyage sur téléphone, souvent avec une connexion faible. Le site est pensé pour cela d'abord."
-      },
-      {
-        "term": "Fait pour être trouvé.",
-        "note": "Chaque circuit et chaque chambre a sa propre adresse, son titre et sa description, avec les données structurées que lit Google."
+        "title": "Tour-opérateurs et activités",
+        "note": "Un catalogue de circuits avec prix et durées, qui finit en itinéraire confirmé.",
+        "slug": "toubkal-peaks-travel",
+        "caseName": "Toubkal Peaks Travel"
       }
     ],
-    "proofHeading": "Réalisé pour ces établissements",
-    "proofNote": "Chacun de ces clients a commencé à recevoir des réservations par son propre site.",
+    "marrakechLine": "La plupart de nos clients sont à Marrakech et dans les vallées autour ; la page de la ville en est la version courte.",
+    "marrakechLink": "La page Marrakech",
+    "proofHeading": "Construits pour ces métiers",
+    "proofNote": "Chacun de ces clients prend aujourd'hui ses réservations ou ses demandes sur son propre site.",
     "howHeading": "Comment ça se passe",
     "how": [
-      "Un court appel sur votre activité : qui réserve, ce qu'on vous demande, où se perdent les réservations aujourd'hui.",
-      "Un cadrage écrit à prix ferme, y compris ce qui n'est pas inclus. Rien ne commence avant votre accord.",
-      "Le site, le tableau de bord et le code sont à vous dès la mise en ligne."
+      "Un appel court sur l'activité : qui réserve, ce qu'ils demandent, où les réservations se perdent aujourd'hui.",
+      "Un périmètre écrit à prix ferme, y compris ce qui n'est pas inclus. Rien ne commence avant que vous l'acceptiez.",
+      "Le site, le tableau de bord et le code sont à vous le jour de la mise en ligne."
     ],
     "howLink": "Tout le processus, étape par étape",
-    "faqHeading": "Les questions qu'on nous pose",
+    "faqHeading": "Les questions des opérateurs",
     "faq": [
       {
-        "q": "Puis-je modifier moi-même les circuits, les chambres et les tarifs ?",
-        "a": "Oui. Chaque site a son propre tableau de bord. Changer un prix, ajouter un circuit ou remplacer des photos ne nécessite pas notre intervention."
+        "q": "Puis-je changer mes circuits, mes chambres et mes prix moi-même ?",
+        "a": "Oui. Chaque site JalimX pour le tourisme est livré avec son propre tableau de bord : changer un prix, ajouter un circuit ou remplacer des photos ne passe pas par nous. Globale Explore Tours et Riad Dar Banat tiennent aujourd'hui leur catalogue eux-mêmes."
       },
       {
         "q": "Est-ce que je garde mes annonces Booking.com et Airbnb ?",
-        "a": "Oui. Le site ajoute un canal direct à côté, pour que les clients qui vous trouvent puissent réserver sans commission. Nous pouvons aussi créer ces annonces, comme pour Villa Elk."
+        "a": "Oui. Un site JalimX ajoute un canal direct à côté d'elles, pour les voyageurs qui vous trouvent et préfèrent réserver chez vous. Le site de Villa Elk vit à côté de ses annonces Booking.com, Airbnb et Google, pas à leur place."
       },
       {
-        "q": "En combien de langues le site peut-il être ?",
-        "a": "Autant qu'il en faut à vos clients. Les sites de nos clients fonctionnent en deux, trois ou quatre langues."
+        "q": "Quelles langues le site peut-il avoir ?",
+        "a": "Autant que vos voyageurs en demandent. JalimX a construit des sites touristiques en français, anglais, espagnol, allemand et arabe, écrits dans chaque langue plutôt que traduits à la volée, avec les polices et le sens de lecture qui vont avec."
       },
       {
-        "q": "Comment les clients me contactent-ils ?",
-        "a": "Par une demande ou un formulaire de réservation sur le site, et par WhatsApp depuis n'importe quelle page si vous l'utilisez."
+        "q": "Comment le voyageur réserve-t-il, concrètement ?",
+        "a": "Deux façons, choisies selon le métier : une demande de réservation qui arrive dans votre boîte avec les dates et le nombre de personnes, ou un moteur avec disponibilités en direct, acompte et calendrier que vous contrôlez. Riad Berber Towers demande 20 % d'acompte, le solde se règle au riad."
       },
       {
         "q": "Le site apparaîtra-t-il sur Google ?",
-        "a": "Chaque page est conçue pour être indexée : son propre titre et sa description, des données structurées, un chargement rapide sur téléphone. Le positionnement dépend aussi du contenu et des liens construits avec le temps : nous ne promettons pas de positions."
+        "a": "Chaque page construite par JalimX a sa propre adresse, son titre, sa description et ses données structurées, et se charge vite sur un téléphone. C'est la partie que nous maîtrisons. Le classement dépend aussi du contenu et des liens construits dans le temps : JalimX ne promet pas de positions."
       },
       {
-        "q": "Combien ça coûte, et combien de temps ça prend ?",
-        "a": "Cela dépend du projet. Après un court appel, vous recevez un cadrage écrit à prix ferme, et vous ne payez rien avant de l'avoir accepté."
-      },
-      {
-        "q": "À qui appartient le site ?",
-        "a": "À vous. Le code, le nom de domaine et les comptes sont à votre nom dès la mise en ligne."
+        "q": "À qui appartient le site, et combien ça coûte ?",
+        "a": "Le code, le domaine et les comptes sont à votre nom le jour de la mise en ligne, sans abonnement obligatoire. Le prix est fixé dans un devis écrit après un premier appel, et rien n'est payé avant que vous l'acceptiez."
       }
-    ],
-    "cta": "Parlez-nous de votre activité",
-    "marrakechLine": "L'essentiel de ce que nous construisons est pour des entreprises de Marrakech et des vallées alentour ; la page de la ville en donne la version courte.",
-    "marrakechLink": "La page Marrakech"
+    ]
   },
   "marrakech": {
     "eyebrow": "Feuille M · Marrakech",
