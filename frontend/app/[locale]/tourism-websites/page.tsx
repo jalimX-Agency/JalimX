@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 
+import { BookingPath } from "@/components/site/booking-path";
 import { ClosingBlock } from "@/components/site/footer";
 import { Header } from "@/components/site/header";
 import { JsonLd } from "@/components/site/json-ld";
@@ -19,14 +20,29 @@ import { getWorkShots } from "@/lib/work-shots";
  *
  * The rest of the site says "web development studio", which competes with
  * every agency in Marrakech. Every case study is a tourism business, so this
- * page says so, for the operator searching for exactly that, and lets the
- * case studies carry the proof.
+ * page says so, for the operator searching for exactly that.
+ *
+ * It is built as the guest's route rather than as a list of services: six
+ * stops between a search and a booked night, each one carrying where the
+ * booking leaks, what we build there, and a real project that already does it.
+ * The six questions are the page's headings, which is also what makes the page
+ * quotable — one answer stands on its own, without the question above it.
  *
  * Deliberately not in the menu (linked from Work instead), and deliberately
  * without prices or durations: both depend on the project.
  */
 
-type Item = { term: string; note: string };
+type Stop = {
+  name: string;
+  line: string;
+  q: string;
+  leak: string;
+  build: string;
+  caseSlug: string;
+  caseName: string;
+  caseNote: string;
+};
+type Segment = { title: string; note: string; slug: string; caseName: string };
 type Faq = { q: string; a: string };
 
 export function generateStaticParams() {
@@ -62,16 +78,44 @@ async function getProjects(): Promise<Project[]> {
   }
 }
 
-function ItemGrid({ items }: { items: Item[] }) {
+function StopRow({
+  stop,
+  index,
+  labels,
+}: {
+  stop: Stop;
+  index: number;
+  labels: { leak: string; build: string };
+}) {
+  const no = String(index + 1).padStart(2, "0");
+
   return (
-    <dl className="grid gap-x-12 gap-y-10 md:grid-cols-2">
-      {items.map((item) => (
-        <div key={item.term}>
-          <dt className="font-display text-lg font-semibold tracking-tight">{item.term}</dt>
-          <dd className="mt-2 max-w-[48ch] leading-relaxed text-[var(--fg-dim)]">{item.note}</dd>
+    <article id={`stop-${no}`} className="path-row">
+      <p className="path-row-no" aria-hidden="true">
+        {no}
+      </p>
+
+      <div className="path-row-body">
+        <h2>{stop.q}</h2>
+
+        <div className="path-row-pair">
+          <div>
+            <p className="path-label path-label-leak">{labels.leak}</p>
+            <p className="path-copy">{stop.leak}</p>
+          </div>
+          <div>
+            <p className="path-label">{labels.build}</p>
+            <p className="path-copy">{stop.build}</p>
+          </div>
         </div>
-      ))}
-    </dl>
+
+        <p className="path-case">
+          <Link href={`/work/${stop.caseSlug}`}>{stop.caseName}</Link>
+          <span aria-hidden="true"> — </span>
+          {stop.caseNote}
+        </p>
+      </div>
+    </article>
   );
 }
 
@@ -92,8 +136,8 @@ export default async function TourismPage({
     getWorkShots(),
   ]);
 
-  const problems = t.raw("problems") as Item[];
-  const build = t.raw("build") as Item[];
+  const stops = t.raw("stops") as Stop[];
+  const segments = t.raw("segments") as Segment[];
   const how = t.raw("how") as string[];
   const faq = t.raw("faq") as Faq[];
 
@@ -118,6 +162,7 @@ export default async function TourismPage({
               name: t("heading"),
               serviceType: t("eyebrow"),
               areaServed: { "@type": "Country", name: "Morocco" },
+              availableLanguage: ["fr", "en"],
               provider: { "@id": `${SITE_URL}/#organization` },
               url: pageUrl,
             },
@@ -146,56 +191,90 @@ export default async function TourismPage({
             <h1 className="mt-6 max-w-[24ch] font-display text-[clamp(2.2rem,5vw,3.6rem)] font-semibold leading-[1.04] tracking-[-0.02em] text-balance">
               {t("heading")}
             </h1>
+            <p className="mt-8 max-w-[60ch] text-lg leading-relaxed text-[var(--fg-dim)]">
+              {t("intro")}
+            </p>
+            <div className="mt-10">
+              <Link href="/contact" className="cta">
+                {t("cta")}
+              </Link>
+            </div>
           </header>
 
-          <p className="mt-8 max-w-[58ch] text-lg leading-relaxed text-[var(--fg-dim)]">
-            {t("intro")}
-          </p>
-
-          <div className="mt-10">
-            <Link href="/contact" className="cta">
-              {t("cta")}
-            </Link>
+          <div className="mt-16 md:mt-20">
+            <BookingPath
+              stops={stops.map((stop) => ({ name: stop.name, line: stop.line }))}
+              labels={{
+                title: t("pathTitle"),
+                count: t("pathCount"),
+                foot: t("pathFoot"),
+                sheet: t("pathSheet"),
+                legend: t("pathLegend"),
+              }}
+            />
           </div>
 
-          <section className="mt-24">
-            <h2 className="border-t border-[var(--hairline)] pt-8 font-mono text-[0.72rem] uppercase tracking-[0.18em] text-signal">
-              {t("problemsHeading")}
-            </h2>
-            <div className="mt-10">
-              <ItemGrid items={problems} />
-            </div>
-          </section>
-
-          <section className="mt-20">
-            <h2 className="border-t border-[var(--hairline)] pt-8 font-mono text-[0.72rem] uppercase tracking-[0.18em] text-[var(--link)]">
-              {t("buildHeading")}
-            </h2>
-            <div className="mt-10">
-              <ItemGrid items={build} />
-            </div>
-          </section>
-
-          <p className="mt-16 max-w-[62ch] border-t border-[var(--hairline)] pt-8 leading-relaxed text-[var(--fg-dim)]">
-            {t("marrakechLine")}{" "}
-            <Link
-              href="/marrakech"
-              className="text-[var(--link)] underline-offset-4 hover:underline"
-            >
-              {t("marrakechLink")} →
-            </Link>
-          </p>
+          <div className="mt-6 md:mt-10">
+            {stops.map((stop, index) => (
+              <StopRow
+                key={stop.q}
+                stop={stop}
+                index={index}
+                labels={{ leak: t("leakLabel"), build: t("buildLabel") }}
+              />
+            ))}
+          </div>
         </main>
+
+        <div className="mx-auto max-w-6xl px-6 pb-8 sm:px-10">
+          <section className="border-t border-[var(--hairline)] pt-8">
+            <div className="flex flex-wrap items-baseline justify-between gap-3">
+              <h2 className="font-display text-2xl font-semibold tracking-tight">
+                {t("segmentsHeading")}
+              </h2>
+              <p className="font-mono text-[0.72rem] uppercase tracking-[0.18em] text-[var(--fg-faint)]">
+                {t("segmentsNote")}
+              </p>
+            </div>
+
+            <ul className="mt-8 grid gap-x-10 gap-y-8 md:grid-cols-2 lg:grid-cols-4">
+              {segments.map((segment) => (
+                <li key={segment.title} className="border-t border-[var(--hairline)] pt-5">
+                  <h3 className="font-display text-lg font-semibold tracking-tight">
+                    {segment.title}
+                  </h3>
+                  <p className="mt-2 text-[0.95rem] leading-relaxed text-[var(--fg-dim)]">
+                    {segment.note}
+                  </p>
+                  <Link
+                    href={`/work/${segment.slug}`}
+                    className="mt-3 inline-flex items-center gap-2 text-sm text-[var(--link)] underline-offset-4 hover:underline"
+                  >
+                    {segment.caseName}
+                    <span aria-hidden="true">→</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+
+            <p className="mt-10 max-w-[62ch] leading-relaxed text-[var(--fg-dim)]">
+              {t("marrakechLine")}{" "}
+              <Link href="/marrakech" className="text-[var(--link)] underline-offset-4 hover:underline">
+                {t("marrakechLink")} →
+              </Link>
+            </p>
+          </section>
+        </div>
 
         {projects.length > 0 && (
           <>
-            <div className="mx-auto max-w-6xl px-6 pb-8 sm:px-10">
-              <h2 className="font-display text-2xl font-semibold tracking-tight">
+            <div className="mx-auto max-w-6xl px-6 pb-2 sm:px-10">
+              <h2 className="border-t border-[var(--hairline)] pt-8 font-display text-2xl font-semibold tracking-tight">
                 {t("proofHeading")}
               </h2>
               <p className="mt-3 max-w-[56ch] text-[var(--fg-dim)]">{t("proofNote")}</p>
             </div>
-            <WorkSection projects={projects} shots={shots} locale={active} />
+            <WorkSection projects={projects} shots={shots} locale={active} variant="compact" />
           </>
         )}
 
@@ -229,10 +308,7 @@ export default async function TourismPage({
             </h2>
             <div className="mt-6 max-w-[70ch]">
               {faq.map((item) => (
-                <details
-                  key={item.q}
-                  className="group border-b border-[var(--hairline)] py-5"
-                >
+                <details key={item.q} className="group border-b border-[var(--hairline)] py-5">
                   <summary className="flex cursor-pointer list-none items-baseline justify-between gap-6 font-medium">
                     {item.q}
                     <span
