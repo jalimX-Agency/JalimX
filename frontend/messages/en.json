@@ -572,19 +572,19 @@
         "faq": [
           {
             "q": "Which technology do you use?",
-            "a": "That is a question for the call: the stack follows the project. What does not change is that the code is yours, so any competent developer can work on it after us."
+            "a": "The stack follows the project, so it is settled on the call rather than on this page. What does not change is who owns the code: JalimX hands over the repository, the domain and the accounts, so any competent developer can work on the site after us."
           },
           {
             "q": "Can I change the content myself?",
-            "a": "Yes. Every site comes with its own dashboard for the content, the prices and the photos."
+            "a": "Yes. Every JalimX site is delivered with its own dashboard for the content, the prices and the photos, so a new offer goes live without waiting on a developer."
           },
           {
             "q": "Is the site built for Google?",
-            "a": "Yes: titles, descriptions, structured data, sitemaps and speed are part of the build. Rankings also depend on content and links over time, so we do not promise positions."
+            "a": "Yes. Titles, descriptions, structured data, a sitemap and speed are part of the build at JalimX, not an extra. Rankings also depend on content and links over time, so we do not promise positions."
           },
           {
             "q": "What does it cost?",
-            "a": "It depends on the project. After a short call you receive a written scope with a fixed price, and you pay nothing until you accept it."
+            "a": "The price is fixed per project and written into the scope after a short call. Nothing is paid until that scope is accepted, and the scope lists what is included."
           }
         ]
       },
@@ -715,6 +715,13 @@
           }
         ]
       }
+    },
+    "label": "Service",
+    "figure": {
+      "title": "Fig. 01 — what the work is made of",
+      "parts": "Six parts",
+      "foot": "One fixed scope, one fixed price",
+      "sheet": "Sheet 1 of 1"
     }
   },
   "blog": {

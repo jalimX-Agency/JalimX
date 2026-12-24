@@ -5,6 +5,7 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { ClosingBlock } from "@/components/site/footer";
 import { Header } from "@/components/site/header";
 import { JsonLd } from "@/components/site/json-ld";
+import { ServiceFigure } from "@/components/site/service-figure";
 import { WorkSection } from "@/components/site/work-section";
 import { Link } from "@/i18n/navigation";
 import { routing } from "@/i18n/routing";
@@ -162,6 +163,9 @@ export default async function ServicePage({ params }: Params) {
             >
               ← {t("allServices")}
             </Link>
+            <p className="mt-6 font-mono text-[0.72rem] uppercase tracking-[0.18em] text-[var(--fg-faint)]">
+              {t("label")}
+            </p>
             {h1 !== title && (
               <p className="mt-6 font-mono text-[0.72rem] uppercase tracking-[0.18em] text-[var(--fg-faint)]">
                 {title}
@@ -187,18 +191,16 @@ export default async function ServicePage({ params }: Params) {
             </Link>
           </div>
 
-          <section className="mt-24">
-            <h2 className="border-t border-[var(--hairline)] pt-8 font-mono text-[0.72rem] uppercase tracking-[0.18em] text-[var(--link)]">
-              {t(`pages.${slug}.includesHeading`)}
-            </h2>
-            <dl className="mt-10 grid gap-x-12 gap-y-10 md:grid-cols-2">
-              {includes.map((item) => (
-                <div key={item.term}>
-                  <dt className="font-display text-lg font-semibold tracking-tight">{item.term}</dt>
-                  <dd className="mt-2 max-w-[48ch] leading-relaxed text-[var(--fg-dim)]">{item.note}</dd>
-                </div>
-              ))}
-            </dl>
+          <section className="mt-16">
+            <ServiceFigure
+              items={includes}
+              labels={{
+                title: t("figure.title"),
+                parts: t("figure.parts"),
+                foot: t("figure.foot"),
+                sheet: t("figure.sheet"),
+              }}
+            />
           </section>
 
           <section className="mt-20">
@@ -231,21 +233,21 @@ export default async function ServicePage({ params }: Params) {
 
         {proof.length > 0 && (
           <>
-            <div className="mx-auto max-w-6xl px-6 pb-8 sm:px-10">
-              <h2 className="font-display text-2xl font-semibold tracking-tight">
+            <div className="mx-auto max-w-6xl px-6 sm:px-10">
+              <h2 className="border-t border-[var(--hairline)] pt-8 font-mono text-[0.72rem] uppercase tracking-[0.18em] text-[var(--fg-faint)]">
                 {t("proofHeading")}
               </h2>
             </div>
-            <WorkSection projects={proof} shots={shots} locale={active} />
+            <WorkSection projects={proof} shots={shots} locale={active} variant="compact" />
           </>
         )}
 
         <div className="mx-auto max-w-6xl px-6 pb-24 sm:px-10">
           <section>
-            <h2 className="border-t border-[var(--hairline)] pt-8 font-display text-2xl font-semibold tracking-tight">
+            <h2 className="border-t border-[var(--hairline)] pt-8 font-mono text-[0.72rem] uppercase tracking-[0.18em] text-[var(--fg-faint)]">
               {t("faqHeading")}
             </h2>
-            <div className="mt-6 max-w-[70ch]">
+            <div className="mt-6 grid gap-x-16 md:grid-cols-2">
               {faq.map((item) => (
                 <details key={item.q} className="group border-b border-[var(--hairline)] py-5">
                   <summary className="flex cursor-pointer list-none items-baseline justify-between gap-6 font-medium">
