@@ -203,7 +203,7 @@
       "requests": "Requests",
       "thirdParty": "Third-party",
       "lcp": "Largest paint",
-      "note": "Read from your browser's Performance API as this page loaded. Not our numbers — yours. Reload and watch them settle."
+      "note": "Read from your own browser as this page loaded. Not our numbers — yours. Reload and watch them settle."
     },
     "processHeading": "How a project goes",
     "processIntro": "Five steps. The only one with a variable length is the build, and the scope document tells you which end of the range you are at before you pay anything.",
