@@ -35,6 +35,89 @@ type Faq = { q: string; a: string };
 const PLATE = { src: "/plates/marrakech-medina.webp", width: 1672, height: 941 };
 const COORDS = "31.6295 N · 7.9811 W";
 
+/**
+ * The photographs.
+ *
+ * The four cards carry the projects' own photographs, taken from the sites
+ * this studio built for them: they are the proof, and they are never replaced
+ * by anything else. The band below the cards is atmosphere, a free photograph
+ * from Pexels (licence: commercial use, no attribution required), and it is
+ * captioned and credited so it can never be read as our work.
+ */
+type Photo = { src: string; width: number; height: number; alt: { en: string; fr: string } };
+
+const PROJECT_PHOTOS: Record<string, Photo> = {
+  "villa-elk": {
+    src: "/mk/ve-lounge.webp",
+    width: 1800,
+    height: 1200,
+    alt: {
+      en: "The living room of Villa Elk, orange sofas along a long window.",
+      fr: "Le salon de la Villa Elk, canapés orange le long d'une grande baie.",
+    },
+  },
+  "toubkal-peaks-travel": {
+    src: "/mk/tp-village.webp",
+    width: 1800,
+    height: 1200,
+    alt: {
+      en: "A stone village stacked on a hillside below the Atlas.",
+      fr: "Un village de pierre accroché à une colline sous l'Atlas.",
+    },
+  },
+  "riad-berber-towers": {
+    src: "/mk/bt-court.webp",
+    width: 1800,
+    height: 1200,
+    alt: {
+      en: "The fountain courtyard of Riad Berber Towers, tiles and carved doors.",
+      fr: "Le patio du Riad Berber Towers, zellige et portes sculptées.",
+    },
+  },
+  "riad-dar-banat": {
+    src: "/mk/db-room.webp",
+    width: 1536,
+    height: 1024,
+    alt: {
+      en: "A room at Riad Dar Banat, a green bed under brass lamps.",
+      fr: "Une chambre du Riad Dar Banat, lit vert sous des lampes en laiton.",
+    },
+  },
+};
+
+const HERO: Photo = {
+  src: "/mk/bt-aerial.webp",
+  width: 1800,
+  height: 1012,
+  alt: {
+    en: "Riad Berber Towers standing in the valley above Marrakech, photographed from the air.",
+    fr: "Le Riad Berber Towers dans la vallée au-dessus de Marrakech, vu du ciel.",
+  },
+};
+
+const INSET: Photo = {
+  src: "/mk/db-door.webp",
+  width: 1536,
+  height: 1024,
+  alt: {
+    en: "A carved doorway at Riad Dar Banat, open onto a patio with a fountain.",
+    fr: "Une porte sculptée du Riad Dar Banat, ouverte sur un patio avec fontaine.",
+  },
+};
+
+const BAND = {
+  src: "/mk/free-medina.webp",
+  width: 1500,
+  height: 750,
+  alt: {
+    en: "A narrow street in the medina, walls close on both sides.",
+    fr: "Une ruelle de la médina, des murs serrés de chaque côté.",
+  },
+};
+
+/** Cards run 7, 5, 5, 7 across twelve columns: a collage, not a row. */
+const SPANS = ["lg:col-span-7", "lg:col-span-5", "lg:col-span-5", "lg:col-span-7"];
+
 export function generateStaticParams() {
   return routing.locales.map((locale) => ({ locale }));
 }
@@ -240,48 +323,157 @@ export default async function MarrakechPage({
       <div className="surface-light">
         <Header />
 
-        <main className="mx-auto max-w-6xl px-6 pt-14 sm:px-10 md:pt-20">
-          <header className="grid gap-8 md:grid-cols-[1fr_320px] md:items-end">
-            <div>
-              <p className="font-mono text-[0.7rem] uppercase tracking-[0.18em] text-[var(--fg-faint)]">
-                {t("eyebrow")}
-              </p>
-              <h1 className="mt-5 max-w-[20ch] font-display text-[clamp(2rem,5.4vw,3.6rem)] font-semibold leading-[1.02] tracking-[-0.02em] text-balance">
-                {t("heading")}
-              </h1>
-              <p className="mt-6 max-w-[56ch] text-[1.06rem] leading-relaxed text-[var(--fg-dim)]">
-                {t("intro")}
-              </p>
+        <main>
+          <section className="relative flex flex-col lg:block">
+            <div className="relative order-2 h-[52vh] min-h-[340px] w-full overflow-hidden lg:order-none">
+              <Image
+                src={HERO.src}
+                alt={HERO.alt[active]}
+                width={HERO.width}
+                height={HERO.height}
+                priority
+                fetchPriority="high"
+                sizes="(min-width: 1080px) 1080px, 100vw"
+                className="h-full w-full object-cover"
+              />
+              <div className="absolute bottom-8 right-6 hidden w-[220px] overflow-hidden rounded-[3px] border-[6px] border-white shadow-sm lg:block xl:right-12 xl:w-[260px]">
+                <Image
+                  src={INSET.src}
+                  alt={INSET.alt[active]}
+                  width={INSET.width}
+                  height={INSET.height}
+                  sizes="260px"
+                  loading="lazy"
+                  className="h-[280px] w-full object-cover"
+                />
+              </div>
             </div>
 
-            <dl className="grid gap-3.5 border-t border-[var(--hairline)] pt-4">
+            <div className="order-1 mx-auto w-full max-w-6xl px-6 sm:px-10 lg:order-none">
+              <div className="relative max-w-[540px] rounded-[3px] border border-[var(--hairline)] bg-white p-7 sm:p-9 lg:-mt-24">
+                <p className="font-mono text-[0.7rem] uppercase tracking-[0.18em] text-[var(--fg-faint)]">
+                  {t("eyebrow")}
+                </p>
+                <h1 className="mt-4 font-display text-[clamp(1.9rem,3.6vw,2.9rem)] font-semibold leading-[1.03] tracking-[-0.02em] text-balance">
+                  {t("heading")}
+                </h1>
+                <p className="mt-4 text-[1rem] leading-relaxed text-[var(--fg-dim)]">{t("intro")}</p>
+              </div>
+            </div>
+          </section>
+
+          <section className="mx-auto mt-12 flex max-w-6xl flex-col gap-6 border-y border-[var(--hairline)] px-6 py-5 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between sm:px-10">
+            <dl className="grid grid-cols-2 gap-x-8 gap-y-3 sm:flex sm:flex-wrap sm:gap-x-10">
               {facts.map((fact) => (
-                <div key={fact.label} className="flex flex-wrap items-baseline justify-between gap-3">
+                <div key={fact.label}>
                   <dt className="font-mono text-[0.66rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
                     {fact.label}
                   </dt>
-                  <dd className="font-mono text-[0.8rem]">{fact.value}</dd>
+                  <dd className="mt-1 font-mono text-[0.8rem]">{fact.value}</dd>
                 </div>
               ))}
             </dl>
-          </header>
+            <figure className="flex items-center gap-3">
+              <Image
+                src={PLATE.src}
+                alt={t("plateAlt")}
+                width={PLATE.width}
+                height={PLATE.height}
+                sizes="120px"
+                className="h-[54px] w-[96px] rounded-[2px] border border-[var(--hairline)] object-cover"
+              />
+              <figcaption className="font-mono text-[0.62rem] uppercase leading-relaxed tracking-[0.14em] text-[var(--fg-faint)]">
+                {t("plateCaption")}
+                <br />
+                {COORDS}
+              </figcaption>
+            </figure>
+          </section>
 
-          <figure className="mt-14 overflow-hidden rounded-[3px] border border-[var(--hairline)] bg-white">
-            <Image
-              src={PLATE.src}
-              width={PLATE.width}
-              height={PLATE.height}
-              alt={t("plateAlt")}
-              sizes="(min-width: 1120px) 1080px, 100vw"
-              priority
-              className="block h-auto w-full"
-            />
-            <figcaption className="flex flex-wrap justify-between gap-5 border-t border-[var(--hairline)] bg-white px-3.5 py-2.5 font-mono text-[0.68rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
-              <span>{t("plateCaption")}</span>
-              <span>{COORDS}</span>
+          <div className="mx-auto max-w-6xl px-6 sm:px-10">
+          {work.length > 0 && (
+            <Band eyebrow={t("workEyebrow")} heading={t("workHeading")} note={t("workNote", { count: work.length })}>
+              <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-12">
+                {work.map((project, i) => {
+                  const photo = PROJECT_PHOTOS[project.slug];
+                  return (
+                    <article
+                      key={project.slug}
+                      className={`flex flex-col overflow-hidden rounded-[3px] border border-[var(--hairline)] bg-white ${SPANS[i % SPANS.length]}`}
+                    >
+                      {photo && (
+                        <Image
+                          src={photo.src}
+                          alt={photo.alt[active]}
+                          width={photo.width}
+                          height={photo.height}
+                          sizes="(min-width: 1024px) 640px, 100vw"
+                          loading="lazy"
+                          className={`w-full object-cover ${i % 4 === 0 || i % 4 === 3 ? "h-[220px] lg:h-[320px]" : "h-[220px] lg:h-[280px]"}`}
+                        />
+                      )}
+                      <div className="flex flex-1 flex-col gap-2.5 p-5">
+                        <span className="font-mono text-[0.64rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+                          {project.client_name}
+                          {project.year ? ` · ${project.year}` : ""}
+                        </span>
+                        <h3 className="font-display text-[1.05rem] font-semibold leading-snug">
+                          <Link href={`/work/${project.slug}`} className="hover:text-[var(--link)]">
+                            {pickLocale(project.title, active)}
+                          </Link>
+                        </h3>
+                        <p className="flex-1 text-[0.92rem] leading-relaxed text-[var(--fg-dim)]">
+                          {pickLocale(project.summary, active)}
+                        </p>
+                        {project.metrics.length > 0 && (
+                          <div className="flex gap-[18px] border-t border-[var(--hairline)] pt-3">
+                            {project.metrics.slice(0, 2).map((metric) => (
+                              <span key={metric.label.en} className="flex-1">
+                                <b className="block font-display text-[1.15rem] font-semibold leading-none text-[var(--fg)]">
+                                  {metric.value}
+                                </b>
+                                <span className="mt-1.5 line-clamp-2 font-mono text-[0.6rem] uppercase leading-tight tracking-[0.1em] text-[var(--fg-faint)]">
+                                  {pickLocale(metric.label, active)}
+                                </span>
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+              <Link
+                href="/work"
+                className="mt-6 inline-flex items-center gap-2 text-sm text-[var(--link)] underline-offset-4 hover:underline"
+              >
+                {t("workAll")}
+                <span aria-hidden="true">→</span>
+              </Link>
+            </Band>
+          )}
+          </div>
+
+          <figure className="mt-20">
+            <div className="h-[280px] w-full overflow-hidden sm:h-[360px] lg:h-[420px]">
+              <Image
+                src={BAND.src}
+                alt={BAND.alt[active]}
+                width={BAND.width}
+                height={BAND.height}
+                sizes="(min-width: 1080px) 1080px, 100vw"
+                loading="lazy"
+                className="h-full w-full object-cover"
+              />
+            </div>
+            <figcaption className="mx-auto mt-2 flex max-w-6xl flex-wrap justify-between gap-3 px-6 font-mono text-[0.62rem] uppercase tracking-[0.14em] text-[var(--fg-faint)] sm:px-10">
+              <span>{t("bandCaption")}</span>
+              <span>{t("bandCredit")}</span>
             </figcaption>
           </figure>
 
+          <div className="mx-auto max-w-6xl px-6 sm:px-10">
           <Band eyebrow={t("partsEyebrow")} heading={t("partsHeading")} note={t("partsNote")}>
             <div className="mt-6 grid border-t border-[var(--hairline)] md:grid-cols-2 md:gap-x-12">
               {parts.map((part, i) => (
@@ -306,61 +498,6 @@ export default async function MarrakechPage({
               ))}
             </div>
           </Band>
-
-          {work.length > 0 && (
-            <Band eyebrow={t("workEyebrow")} heading={t("workHeading")} note={t("workNote", { count: work.length })}>
-              <div
-                className={`mt-6 grid gap-4 sm:grid-cols-2 ${
-                  work.length >= 4
-                    ? "lg:grid-cols-4"
-                    : work.length === 3
-                      ? "lg:grid-cols-3"
-                      : "lg:grid-cols-2"
-                }`}
-              >
-                {work.map((project) => (
-                  <article
-                    key={project.slug}
-                    className="flex flex-col gap-2.5 rounded-[3px] border border-[var(--hairline)] bg-white p-5"
-                  >
-                    <span className="font-mono text-[0.64rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
-                      {project.client_name}
-                      {project.year ? ` · ${project.year}` : ""}
-                    </span>
-                    <h3 className="font-display text-[1.05rem] font-semibold leading-snug">
-                      <Link href={`/work/${project.slug}`} className="hover:text-[var(--link)]">
-                        {pickLocale(project.title, active)}
-                      </Link>
-                    </h3>
-                    <p className="flex-1 text-[0.92rem] leading-relaxed text-[var(--fg-dim)]">
-                      {pickLocale(project.summary, active)}
-                    </p>
-                    {project.metrics.length > 0 && (
-                      <div className="flex gap-[18px] border-t border-[var(--hairline)] pt-3">
-                        {project.metrics.slice(0, 2).map((metric) => (
-                          <span key={metric.label.en} className="flex-1">
-                            <b className="block font-display text-[1.15rem] font-semibold leading-none text-[var(--fg)]">
-                              {metric.value}
-                            </b>
-                            <span className="mt-1.5 line-clamp-2 font-mono text-[0.6rem] uppercase leading-tight tracking-[0.1em] text-[var(--fg-faint)]">
-                              {pickLocale(metric.label, active)}
-                            </span>
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                  </article>
-                ))}
-              </div>
-              <Link
-                href="/work"
-                className="mt-6 inline-flex items-center gap-2 text-sm text-[var(--link)] underline-offset-4 hover:underline"
-              >
-                {t("workAll")}
-                <span aria-hidden="true">→</span>
-              </Link>
-            </Band>
-          )}
 
           <Band eyebrow={t("methodEyebrow")} heading={t("methodHeading")} note={t("methodNote")}>
             <ol className="mt-6 grid border-t border-[var(--hairline)] md:grid-cols-4 md:gap-x-7">
@@ -393,6 +530,7 @@ export default async function MarrakechPage({
               ))}
             </div>
           </Band>
+          </div>
         </main>
       </div>
 

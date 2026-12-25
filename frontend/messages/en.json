@@ -572,7 +572,9 @@
         "q": "What does a project cost?",
         "a": "It depends on what the site has to do, so the number comes after the call rather than off a grid. What does not change: one scope, one price for it, written down before we start."
       }
-    ]
+    ],
+    "bandCaption": "The medina, Marrakech",
+    "bandCredit": "Photograph: Pexels"
   },
   "servicePages": {
     "eyebrow": "Services",

@@ -572,7 +572,9 @@
         "q": "Combien coûte un projet ?",
         "a": "Cela dépend de ce que le site doit faire : le chiffre vient après l'appel, pas d'une grille. Ce qui ne change pas : un périmètre, un prix pour ce périmètre, écrits avant de commencer."
       }
-    ]
+    ],
+    "bandCaption": "La médina, Marrakech",
+    "bandCredit": "Photographie : Pexels"
   },
   "servicePages": {
     "eyebrow": "Services",
