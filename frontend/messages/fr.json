@@ -35,7 +35,8 @@
     "pageHeading": "Chacune est partie d'un fichier vide.",
     "pageDescription": "Des sites construits à partir d'un fichier vide pour des tour-opérateurs, des camps et des villas privées.",
     "empty": "Rien de publié pour l'instant.",
-    "tourismLink": "Tour-opérateur, camp ou villa ? Voyez comment nous concevons les sites touristiques"
+    "tourismLink": "Tour-opérateur, camp ou villa ? Voyez comment nous concevons les sites touristiques",
+    "registerHeading": "Chaque projet, en une ligne"
   },
   "caseStudy": {
     "allWork": "Toutes les réalisations",
