@@ -384,7 +384,10 @@
         "build": "Every tour, room and tent gets its own page, its own title, description and structured data. The Google profile is part of the build, not an afterthought.",
         "caseSlug": "globale-explore-tours",
         "caseName": "Globale Explore Tours",
-        "caseNote": "a catalogue in three languages, with local search and the Google profile built alongside it."
+        "caseNote": "a catalogue in three languages, with local search and the Google profile built alongside it.",
+        "plateAlt": "Globale Explore Tours: the signature trips band, each trip on its own page",
+        "plateCaption": "globaleexploretours.com — every trip, its own page",
+        "plateDomain": "globaleexploretours.com"
       },
       {
         "name": "Read",
@@ -394,7 +397,10 @@
         "build": "Two, three, four or five languages, written in each one rather than machine-translated on the fly, with the right fonts and the right reading direction.",
         "caseSlug": "villa-elk",
         "caseName": "Villa Elk",
-        "caseNote": "four languages, Arabic included, written right to left in its own type."
+        "caseNote": "four languages, Arabic included, written right to left in its own type.",
+        "plateAlt": "Villa Elk in Arabic: the header and the title set right to left",
+        "plateCaption": "villaelk.com/ar — the same page, in Arabic",
+        "plateDomain": "villaelk.com/ar"
       },
       {
         "name": "Ask",
@@ -404,7 +410,10 @@
         "build": "The answer is on the page before the question: what is included, what it costs, how to get there. WhatsApp sits one tap from every page for the rest.",
         "caseSlug": "arabian-desert-home",
         "caseName": "Arabian Desert Home",
-        "caseNote": "a night, a dinner, a day pass and a private event, each with its own answer and its own booking path."
+        "caseNote": "a night, a dinner, a day pass and a private event, each with its own answer and its own booking path.",
+        "plateAlt": "Arabian Desert Home: the tents, each with what it includes",
+        "plateCaption": "arabiandeserthome.ma — what is included, per tent",
+        "plateDomain": "arabiandeserthome.ma"
       },
       {
         "name": "Book",
@@ -414,7 +423,10 @@
         "build": "A booking request that reaches you straight away, or a full booking system with availability and a calendar you control, depending on how you sell.",
         "caseSlug": "riad-dar-banat",
         "caseName": "Riad Dar Banat",
-        "caseNote": "direct reservations with a deposit, and dates blocked from the riad's own calendar."
+        "caseNote": "direct reservations with a deposit, and dates blocked from the riad's own calendar.",
+        "plateAlt": "Riad Dar Banat: the booking bar, arrival, departure and free rooms",
+        "plateCaption": "riaddarbanat.com — dates, guests, free rooms",
+        "plateDomain": "riaddarbanat.com"
       },
       {
         "name": "Pay",
@@ -424,7 +436,10 @@
         "build": "Payment direct to you: a deposit that confirms the booking, the balance on arrival, or a link the guest pays before travelling. The terms are yours.",
         "caseSlug": "riad-berber-towers",
         "caseName": "Riad Berber Towers",
-        "caseNote": "20% confirms the booking, the rest is paid at the riad."
+        "caseNote": "20% confirms the booking, the rest is paid at the riad.",
+        "plateAlt": "Riad Berber Towers: book direct, a 20% advance confirms the booking",
+        "plateCaption": "riadberbertowers.com — 20% confirms, the rest at the riad",
+        "plateDomain": "riadberbertowers.com"
       },
       {
         "name": "Return",
@@ -434,7 +449,10 @@
         "build": "Reviews where guests wrote them, a Google profile kept current, and every enquiry landing in your own inbox instead of a marketplace's.",
         "caseSlug": "agadir-local-tours",
         "caseName": "Agadir Local Tours",
-        "caseNote": "a 4.9 from more than 6,000 guests, shown on the page that sells the trips."
+        "caseNote": "a 4.9 from 5,014 guest reviews, shown on the page that sells the trips.",
+        "plateAlt": "Agadir Local Tours: a trip card carrying its guest rating",
+        "plateCaption": "agadirlocaltours.com — the rating sits on the trip",
+        "plateDomain": "agadirlocaltours.com"
       }
     ],
     "segmentsHeading": "Who this is for",
@@ -502,7 +520,12 @@
         "q": "Who owns the site, and what does it cost?",
         "a": "The code, the domain and the accounts are in your name from the day the site goes live, with no retainer attached. The price is fixed in a written scope after a short call, and nothing is paid before you accept it."
       }
-    ]
+    ],
+    "sheetNote": "Six stops · captured on the clients' live sites",
+    "sheetCtaNote": "Six stops, and a booking is lost at any one of them. Tell us where yours leaks.",
+    "sheetCtaLink": "Tell us about your business",
+    "sheetFoot": "Six stops, six screens, none of them a mockup",
+    "sheetFootNote": "Each frame is a live client page, credited to its domain"
   },
   "marrakech": {
     "eyebrow": "Sheet M · Marrakech",
