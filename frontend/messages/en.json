@@ -306,7 +306,8 @@
       },
       "seo-growth": {
         "title": "SEO and Google Business Profile in Morocco",
-        "description": "Technical SEO built into the site, local search, Google Business Profile and multilingual pages, measured in Search Console."
+        "description": "Technical SEO built into the site, local search, Google Business Profile and multilingual pages, measured in Search Console.",
+        "h1": "SEO and Google Business Profile"
       }
     },
     "blogTitle": "Blog: tests and notes from the studio",
@@ -849,6 +850,61 @@
             "q": "What does it cost?",
             "a": "It depends on the business and the market. After a short call you receive a written scope with a fixed price."
           }
+        ],
+        "places": [
+          {
+            "name": "The search results",
+            "note": "The page that answers the question a guest typed, in their words."
+          },
+          {
+            "name": "The map",
+            "note": "The profile that shows the hours, the photographs and the reviews, next to the competition."
+          },
+          {
+            "name": "The right language",
+            "note": "The version of the page shown to a guest searching in French, English, Spanish or Arabic."
+          },
+          {
+            "name": "The AI answer",
+            "note": "The page an assistant quotes when someone asks it instead of scrolling."
+          }
+        ],
+        "itemPlaces": [
+          [
+            1,
+            4
+          ],
+          [
+            1
+          ],
+          [
+            3
+          ],
+          [
+            2
+          ],
+          [
+            4
+          ],
+          [
+            1,
+            2,
+            3,
+            4
+          ]
+        ],
+        "measuredHeading": "How you know it worked",
+        "measured": [
+          "Search Console: what is indexed, what is clicked, and what position it holds.",
+          "Analytics: which pages bring enquiries rather than visits.",
+          "A written read of the numbers, in the same language as the work."
+        ],
+        "setCount": "{count, plural, one {# part} other {# parts}}",
+        "nextHeading": "How it starts",
+        "nextSteps": [
+          "One call on what the business sells and who searches for it.",
+          "A written scope and a fixed price.",
+          "The work, then the numbers that show what changed."
         ]
       }
     },
