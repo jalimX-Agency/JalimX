@@ -82,7 +82,8 @@
   "footer": {
     "tagline": "Made, not assembled",
     "privacy": "Privacy",
-    "copyright": "© {year} JalimX"
+    "copyright": "© {year} JalimX",
+    "country": "Morocco"
   },
   "contact": {
     "title": "Contact",
@@ -746,6 +747,62 @@
           {
             "q": "What does it cost?",
             "a": "It depends on what the business needs. After a short call you receive a written scope with a fixed price."
+          }
+        ],
+        "setCount": "Five parts",
+        "nextHeading": "How it starts",
+        "nextSteps": [
+          "One call on what the business sells and who books it.",
+          "A written scope, a month at a time, with a fixed price.",
+          "The first month planned, shot and published."
+        ],
+        "monthHeading": "A month, as it is delivered",
+        "monthNote": "Illustrative days. The plan is built around the business's own season, so no two months look alike.",
+        "monthDays": [
+          "Mon",
+          "Tue",
+          "Wed",
+          "Thu",
+          "Fri",
+          "Sat",
+          "Sun"
+        ],
+        "monthCells": [
+          {
+            "day": 2,
+            "part": 1,
+            "label": "The month planned",
+            "format": "before it starts"
+          },
+          {
+            "day": 5,
+            "part": 2,
+            "label": "Shoot day",
+            "format": "brief & shot list"
+          },
+          {
+            "day": 7,
+            "part": 3,
+            "label": "Reel",
+            "format": "30s, two languages"
+          },
+          {
+            "day": 9,
+            "part": 4,
+            "label": "Carousel",
+            "format": "5 frames"
+          },
+          {
+            "day": 13,
+            "part": 4,
+            "label": "Campaign",
+            "format": "offer format"
+          },
+          {
+            "day": 16,
+            "part": 5,
+            "label": "Profiles set up",
+            "format": "name, bio, links"
           }
         ]
       },

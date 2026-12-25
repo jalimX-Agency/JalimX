@@ -13,6 +13,11 @@ export function formatPhone(digits: string): string {
   return m ? `+212 ${m[1]} ${m[2]} ${m[3]}` : `+${digits}`;
 }
 
+/** A link that dials the number: international, digits only. */
+export function telLink(digits: string): string {
+  return `tel:+${digits.replace(/\D/g, "")}`;
+}
+
 /** A link that opens a WhatsApp chat with the number. */
 export function waLink(digits: string): string {
   return `https://wa.me/${digits}`;

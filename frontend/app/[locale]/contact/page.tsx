@@ -10,6 +10,7 @@ import { routing } from "@/i18n/routing";
 import type { Locale, Service } from "@/lib/api/client";
 import { api } from "@/lib/api/client";
 import { pageAlternates, pageOpenGraph } from "@/lib/seo";
+import { placeLabel } from "@/lib/location";
 import { numbers, text } from "@/lib/settings";
 import { degrade } from "@/lib/api/degrade";
 
@@ -55,6 +56,7 @@ export default async function ContactPage({
   setRequestLocale(locale);
 
   const t = await getTranslations("contact");
+  const country = (await getTranslations("footer"))("country");
   const active = locale as Locale;
 
   const [services, settings] = await Promise.all([
@@ -166,7 +168,9 @@ export default async function ContactPage({
                       className="text-[var(--fg-dim)] hover:text-[var(--fg)]"
                     />
                     {location && (
-                      <span className="text-[var(--fg-faint)]">{location}</span>
+                      <span className="text-[var(--fg-faint)]">
+                        {placeLabel(location, country)}
+                      </span>
                     )}
                   </address>
                 </div>
