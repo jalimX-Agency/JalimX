@@ -68,9 +68,37 @@ export default async function PostPage({ params }: Params) {
     timeZone: "UTC",
   }).format(new Date(post.published));
 
-  // The rail is the note's own headings: the sheet is read by section, the way
-  // a drawing is read by detail number.
-  const sections = v.blocks
+  /*
+   * The note is split in two: the argument, and the apparatus that lets a
+   * reader check it.
+   *
+   * The apparatus - how it was tested, where it could be wrong, where the
+   * figures come from - used to run down the same column as the prose, with the
+   * limits arriving at the bottom, after the persuasion. Here it is lifted into
+   * a rail beside the reading column, so the caveat is on screen at the moment
+   * the claim is, and the sources are a glance away rather than a scroll away.
+   * The content is the note's own; only the place it is read from changes.
+   */
+  const apparatus: Record<string, { heading: string; items: string[] }> = {};
+  const flow: typeof v.blocks = [];
+  v.blocks.forEach((block, i) => {
+    if (block.type === "h2" && block.role) {
+      const next = v.blocks[i + 1];
+      apparatus[block.role] = {
+        heading: block.text,
+        items: next && next.type === "ul" ? next.items : [],
+      };
+      return;
+    }
+    // The list under an apparatus heading has already been taken with it.
+    const prev = v.blocks[i - 1];
+    if (prev && prev.type === "h2" && prev.role) return;
+    flow.push(block);
+  });
+
+  // The rail is the note's own remaining headings: the sheet is read by
+  // section, the way a drawing is read by detail number.
+  const sections = flow
     .map((b, i) => (b.type === "h2" ? { id: `section-${i}`, text: b.text } : null))
     .filter((s): s is { id: string; text: string } => Boolean(s));
 
@@ -148,7 +176,7 @@ export default async function PostPage({ params }: Params) {
             </dl>
           </div>
 
-          <div className="grid gap-10 pt-8 md:grid-cols-[104px_minmax(0,68ch)] md:gap-10 lg:grid-cols-[104px_minmax(0,68ch)_1fr]">
+          <div className="grid gap-10 pt-8 md:grid-cols-[104px_minmax(0,68ch)] md:gap-10">
             <nav aria-label={t("sections")} className="hidden md:block">
               <ul className="sticky top-6 grid gap-3">
                 {sections.map((s, i) => (
@@ -157,7 +185,9 @@ export default async function PostPage({ params }: Params) {
                       href={`#${s.id}`}
                       className="block border-l border-[var(--hairline)] pl-2.5 font-mono text-[0.64rem] uppercase leading-tight tracking-[0.1em] text-[var(--fg-faint)] hover:border-[var(--signal)] hover:text-[var(--signal-ink)]"
                     >
-                      {String(i + 1).padStart(2, "0")} {s.text}
+                      {/* No numbers: the sheet is this page's one numbered
+                          series, and a second 01 beside it reads as a mistake. */}
+                      {s.text}
                     </a>
                   </li>
                 ))}
@@ -165,10 +195,49 @@ export default async function PostPage({ params }: Params) {
             </nav>
 
             <article className="min-w-0">
-              {v.blocks.map((b, i) => {
+              {flow.map((b, i) => {
                 switch (b.type) {
                   case "chart":
-                    return <ScoreChart key={i} {...v.chart} />;
+                    /*
+                     * The evidence band. The figure and the two things that
+                     * let a reader check it - how it was measured, and where it
+                     * could be wrong - arrive together, in the middle of the
+                     * note where the numbers do. On a phone they stack in that
+                     * order, so the caveat still comes before the analysis.
+                     */
+                    return (
+                      <div
+                        key={i}
+                        className="mt-9 grid gap-6 border-y border-[var(--hairline)] py-6 lg:grid-cols-[minmax(0,1fr)_19rem] lg:gap-10"
+                      >
+                        <ScoreChart {...v.chart} flush />
+                        <div className="flex flex-col gap-6">
+                          {(["method", "limits"] as const).map((role) => {
+                            const part = apparatus[role];
+                            if (!part) return null;
+                            return (
+                              <section key={role}>
+                                <h3 className={CAP}>{part.heading}</h3>
+                                <ul className="mt-3 flex flex-col gap-2.5">
+                                  {part.items.map((item) => (
+                                    <li
+                                      key={item}
+                                      className={`text-[0.82rem] leading-relaxed ${
+                                        role === "limits"
+                                          ? "text-[var(--fg)]"
+                                          : "text-[var(--fg-dim)]"
+                                      }`}
+                                    >
+                                      {item}
+                                    </li>
+                                  ))}
+                                </ul>
+                              </section>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
                   case "plate":
                     return v.inline ? (
                       <div key={i} className="mt-9">
@@ -240,11 +309,46 @@ export default async function PostPage({ params }: Params) {
                 }
               })}
 
-              <div className="mt-10 grid gap-2.5 rounded-[3px] border border-[var(--hairline)] bg-[var(--panel)] px-4 py-4 sm:grid-cols-[120px_1fr] sm:gap-5">
-                <span className={CAP}>{t("method")}</span>
-                <p className="m-0 text-sm leading-relaxed text-[var(--fg-dim)]">{v.method}</p>
-              </div>
+              {apparatus.sources && (
+                <section className="mt-10 border-t border-[var(--hairline)] pt-4">
+                  <h3 className={CAP}>{apparatus.sources.heading}</h3>
+                  <ul className="mt-2 flex flex-col gap-1.5">
+                    {apparatus.sources.items.map((item) => (
+                      <li key={item} className="text-xs leading-relaxed text-[var(--fg-faint)]">
+                        {item}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+
+              {/* ---- the end ----
+                  A note about a test ends on the instrument, not on a pitch.
+                  The reader is handed the settings to repeat it, and the way
+                  back is to the log the note belongs to, because the next thing
+                  to read is the next test. */}
+              <section className="mt-14 border-t border-[var(--fg-faint)] pt-8">
+                <h2 className="font-display text-2xl font-semibold tracking-tight">
+                  {t("repeatHeading")}
+                </h2>
+                <p className="mt-3 max-w-[58ch] leading-relaxed text-[var(--fg-dim)]">
+                  {t("repeatBody")}
+                </p>
+                <div className="mt-6 flex flex-wrap items-center gap-x-8 gap-y-3">
+                  <Link
+                    href="/blog"
+                    className="group inline-flex items-center gap-2 border-b border-[var(--signal)] pb-1 font-mono text-[0.72rem] uppercase tracking-[0.14em] text-[var(--signal-ink)]"
+                  >
+                    {t("back")}
+                    <span aria-hidden="true">→</span>
+                  </Link>
+                  <span className="font-mono text-[0.66rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+                    {t("sheet", { n: sheet.split(" / ")[0], total: sheet.split(" / ")[1] })}
+                  </span>
+                </div>
+              </section>
             </article>
+
           </div>
         </main>
       </div>

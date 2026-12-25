@@ -8,7 +8,17 @@
 
 export type Block =
   | { type: "p"; text: string }
-  | { type: "h2"; text: string }
+  | {
+      type: "h2";
+      text: string;
+      /**
+       * Apparatus rather than argument. The template lifts these sections out
+       * of the reading column and into the evidence rail, where they sit beside
+       * the claim instead of after it. Content is unchanged; only the place it
+       * is read from changes.
+       */
+      role?: "method" | "limits" | "sources";
+    }
   | { type: "lead"; text: string }
   | { type: "ul"; items: string[] }
   | { type: "chart" }
@@ -120,7 +130,7 @@ export const POSTS: Post[] = [
           text: "That is a real gap, but it is not a clean sweep. The best template site scored the same as our third-best. The honest claim is this: building from scratch gives you a better chance of a fast site, and a fast site is a choice you still have to keep making.",
         },
         { type: "chart" },
-        { type: "h2", text: "How we tested" },
+        { type: "h2", text: "How we tested", role: "method" },
         {
           type: "ul",
           items: [
@@ -170,7 +180,7 @@ export const POSTS: Post[] = [
             "Ask who owns speed after launch. Photos added later by the client are the usual cause of slow-downs.",
           ],
         },
-        { type: "h2", text: "Limits, stated plainly" },
+        { type: "h2", text: "Limits, stated plainly", role: "limits" },
         {
           type: "ul",
           items: [
@@ -180,7 +190,7 @@ export const POSTS: Post[] = [
             "We build the sites in the first table, so we are not a neutral judge. Anyone can repeat the test with the same tool.",
           ],
         },
-        { type: "h2", text: "Sources" },
+        { type: "h2", text: "Sources", role: "sources" },
         {
           type: "ul",
           items: [
@@ -251,7 +261,7 @@ export const POSTS: Post[] = [
           text: "L'écart est réel, mais ce n'est pas un sans-faute. Le meilleur site sur modèle a fait le même score que notre troisième. L'affirmation honnête est la suivante : construire à partir de zéro donne plus de chances d'obtenir un site rapide, et un site rapide reste un choix qu'il faut continuer à faire.",
         },
         { type: "chart" },
-        { type: "h2", text: "Comment nous avons testé" },
+        { type: "h2", text: "Comment nous avons testé", role: "method" },
         {
           type: "ul",
           items: [
@@ -301,7 +311,7 @@ export const POSTS: Post[] = [
             "Demandez qui garde la main sur la vitesse après la mise en ligne. Les photos ajoutées plus tard par le client sont la cause habituelle des ralentissements.",
           ],
         },
-        { type: "h2", text: "Les limites, dites clairement" },
+        { type: "h2", text: "Les limites, dites clairement", role: "limits" },
         {
           type: "ul",
           items: [
@@ -311,7 +321,7 @@ export const POSTS: Post[] = [
             "Nous construisons les sites du premier tableau, nous ne sommes donc pas un juge neutre. Chacun peut refaire le test avec le même outil.",
           ],
         },
-        { type: "h2", text: "Sources" },
+        { type: "h2", text: "Sources", role: "sources" },
         {
           type: "ul",
           items: [
