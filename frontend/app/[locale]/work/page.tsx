@@ -6,6 +6,7 @@ import { Header } from "@/components/site/header";
 import { JsonLd } from "@/components/site/json-ld";
 import { ProjectImage } from "@/components/site/project-media";
 import { SiteFrame } from "@/components/site/site-frame";
+import { WorkRegister } from "@/components/site/work-register";
 import { Link } from "@/i18n/navigation";
 import { routing } from "@/i18n/routing";
 import type { Locale, Project } from "@/lib/api/client";
@@ -133,10 +134,23 @@ export default async function WorkPage({
             </Link>
           </header>
 
+          {projects.length > 0 && (
+            <WorkRegister
+              heading={t("registerHeading")}
+              rows={projects.map((project) => ({
+                slug: project.slug,
+                client: project.client_name,
+                title: pickLocale(project.title, active),
+                year: project.year,
+                line: pickLocale(project.summary, active),
+              }))}
+            />
+          )}
+
           {projects.length === 0 ? (
             <p className="mt-16 text-[var(--fg-dim)]">{t("empty")}</p>
           ) : (
-            <ul className="mt-16 flex flex-col gap-20 md:mt-20 md:gap-28">
+            <ul className="mt-20 flex flex-col gap-20 md:mt-24 md:gap-28">
               {projects.map((project, i) => {
                 // The whole page if we have it; the single fold is the
                 // fallback for a site captured before full-page shots existed.
