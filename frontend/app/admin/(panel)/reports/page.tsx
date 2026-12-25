@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 
+import { DateInput } from "@/components/admin/date-input";
 import { ClientMark } from "@/components/admin/client-mark";
 import { useAdminUser } from "@/app/admin/(panel)/layout";
 import { MoneyTabs } from "@/components/admin/money-tabs";
@@ -215,11 +216,11 @@ export default function ReportsPage() {
         <div className="mt-3 flex flex-wrap gap-3">
           <label className="block">
             <span className="mb-1 block text-xs font-medium text-[var(--fg-faint)]">From</span>
-            <input type="date" className="admin-input min-h-11 tabular-nums" value={from} onChange={(e) => setDate(0, e.target.value)} />
+            <DateInput className="admin-input min-h-11 tabular-nums" value={from} onChange={(e) => setDate(0, e.target.value)} />
           </label>
           <label className="block">
             <span className="mb-1 block text-xs font-medium text-[var(--fg-faint)]">To</span>
-            <input type="date" className="admin-input min-h-11 tabular-nums" value={to} onChange={(e) => setDate(1, e.target.value)} />
+            <DateInput className="admin-input min-h-11 tabular-nums" value={to} onChange={(e) => setDate(1, e.target.value)} />
           </label>
         </div>
       )}
@@ -287,7 +288,7 @@ export default function ReportsPage() {
             </p>
           )}
 
-          <div className="mt-3 grid gap-3 lg:grid-cols-[1.6fr_1fr]">
+          <div className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-3 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
             <Card title="Monthly trend" hint="Are you spending more than you collect?">
               <TrendChart months={trend} />
             </Card>
@@ -339,7 +340,7 @@ export default function ReportsPage() {
                       type="button"
                       disabled={!mayManage}
                       onClick={() => setEditing({ expense: e })}
-                      className="grid min-h-14 w-full grid-cols-[3.75rem_1fr_auto] items-center gap-3 py-2 text-left enabled:hover:bg-[var(--color-ink-wash)]"
+                      className="grid min-h-14 w-full grid-cols-[3.75rem_minmax(0,1fr)_auto] items-center gap-3 py-2 text-left enabled:hover:bg-[var(--color-ink-wash)]"
                     >
                       <span className="font-mono text-xs text-[var(--fg-faint)]">{dayName(e.spent_on)}</span>
                       <span className="min-w-0">
@@ -364,7 +365,7 @@ export default function ReportsPage() {
             )}
           </Card>
 
-          <div className="mt-3 grid gap-3 lg:grid-cols-2">
+          <div className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-3 lg:grid-cols-2">
             <Card title="By month" hint="Tap a month to see its invoices.">
               {report.by_month.length === 0 ? (
                 <p className="py-4 text-sm text-[var(--fg-dim)]">Nothing billed in this stretch.</p>
@@ -475,7 +476,7 @@ function Categories({ report }: { report: RevenueReport }) {
 
 function CatRow({ label, amount, share, width, grey }: { label: string; amount: number; share: number; width: number; grey?: boolean }) {
   return (
-    <div className="grid min-h-9 grid-cols-[6.5rem_1fr_4rem] items-center gap-2.5 py-0.5 sm:grid-cols-[8.5rem_1fr_5.5rem]">
+    <div className="grid min-h-9 grid-cols-[6.5rem_minmax(0,1fr)_4rem] items-center gap-2.5 py-0.5 sm:grid-cols-[8.5rem_1fr_5.5rem]">
       <span className="text-sm leading-tight">{label}</span>
       <span className="h-2.5 overflow-hidden rounded-[3px] bg-[var(--hairline)]">
         <i

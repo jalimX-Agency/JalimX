@@ -51,7 +51,8 @@ export function LeadReply({ lead, onSent }: { lead: Lead; onSent: (lead: Lead) =
   const [whatsapp, setWhatsapp] = useState(Boolean(lead.reply_whatsapp));
   const [drafting, setDrafting] = useState(false);
   const [sending, setSending] = useState(false);
-  const [open, setOpen] = useState(false);
+  // Coming here is asking to write. Once something was sent, what was said shows first.
+  const [open, setOpen] = useState((lead.replies?.length ?? 0) === 0);
 
   const [saved, setSaved] = useState<ReplyTemplate[]>([]);
   const [templateId, setTemplateId] = useState("");
@@ -146,16 +147,20 @@ export function LeadReply({ lead, onSent }: { lead: Lead; onSent: (lead: Lead) =
     }
   }
 
+  /** The name being typed for "Save as template"; null when that box is closed. */
+  const [naming, setNaming] = useState<string | null>(null);
+
   async function saveAsTemplate() {
     if (!ready) return;
-    const name = window.prompt("Name this template", subject.trim().slice(0, 60));
-    if (!name?.trim()) return;
+    const name = naming?.trim();
+    if (!name) return;
     try {
       const next = await admin.saveLeadReplyTemplates([
         ...saved.map(({ id, name: n, subject: s, body: b }) => ({ id, name: n, subject: s, body: b })),
-        { name: name.trim(), subject: subject.trim(), body: body.trim() },
+        { name, subject: subject.trim(), body: body.trim() },
       ]);
       setSaved(next);
+      setNaming(null);
       toast.success("Template saved.", "It is in the list above for the next enquiry.");
     } catch (e) {
       toast.error(e, "Could not save the template.");
@@ -193,9 +198,12 @@ export function LeadReply({ lead, onSent }: { lead: Lead; onSent: (lead: Lead) =
   }
 
   return (
-    <section className="border border-[var(--hairline)] bg-[var(--panel)]">
+    <section
+      data-guard={open && body.trim() !== "" ? "dirty" : undefined}
+      className="border border-[var(--hairline)] bg-[var(--panel)]"
+    >
       <header className="flex items-baseline justify-between gap-3 border-b border-[var(--hairline)] px-5 py-3.5">
-        <h2 className="font-mono text-[0.75rem] uppercase tracking-[0.14em]">Reply by email</h2>
+        <h2 className="panel-title">Reply by email</h2>
         <p className="text-xs text-[var(--fg-faint)]">
           {replies.length > 0 ? `${replies.length} sent` : "Not answered yet"}
         </p>
@@ -337,14 +345,39 @@ export function LeadReply({ lead, onSent }: { lead: Lead; onSent: (lead: Lead) =
                 {tweaking ? "Working…" : "Apply"}
               </button>
             </div>
-            <button
-              type="button"
-              onClick={saveAsTemplate}
-              disabled={!ready}
-              className="self-start text-xs text-[var(--fg-dim)] underline-offset-4 hover:text-[var(--fg)] hover:underline disabled:opacity-40"
-            >
-              Save this text as a template
-            </button>
+            {naming === null ? (
+              <button
+                type="button"
+                onClick={() => setNaming(subject.trim().slice(0, 60))}
+                disabled={!ready}
+                className="link-action self-start"
+              >
+                Save this text as a template
+              </button>
+            ) : (
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  autoFocus
+                  className="admin-input w-auto min-w-0 flex-1 basis-48"
+                  aria-label="Name of the template"
+                  placeholder="Name of the template"
+                  maxLength={80}
+                  value={naming}
+                  onChange={(e) => setNaming(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+                    e.preventDefault();
+                    void saveAsTemplate();
+                  }}
+                />
+                <button type="button" onClick={saveAsTemplate} disabled={!naming.trim() || !ready} className="btn-secondary">
+                  Save template
+                </button>
+                <button type="button" onClick={() => setNaming(null)} className="link-action">
+                  Cancel
+                </button>
+              </div>
+            )}
           </div>
 
           <label className="flex items-start gap-2.5 text-sm">

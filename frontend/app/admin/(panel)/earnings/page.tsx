@@ -35,7 +35,7 @@ export default function EarningsPage() {
     : [];
 
   return (
-    <div className="w-full max-w-4xl">
+    <div className="w-full">
       <p className="eyebrow text-[var(--fg-faint)]">Your money</p>
       <h1 className="page-title mt-1.5">My earnings</h1>
       <p className="mt-1 text-sm text-[var(--fg-dim)]">Your share of each work you take part in. Only you see this page.</p>
@@ -71,7 +71,7 @@ export default function EarningsPage() {
           </div>
 
           <section className="mt-6 rounded-[6px] border border-[var(--hairline)] bg-[var(--panel)]" aria-label="By work">
-            <h2 className="border-b border-[var(--hairline)] px-5 py-3.5 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-[var(--fg-faint)]">By work</h2>
+            <h2 className="border-b border-[var(--hairline)] panel-title px-5 py-3.5">By work</h2>
             <ul>
               {data.rows.map((r) => (
                 <li key={r.work_id} className="flex min-h-14 flex-wrap items-center gap-x-4 gap-y-2 border-t border-[var(--hairline)] px-5 py-4 first:border-t-0">

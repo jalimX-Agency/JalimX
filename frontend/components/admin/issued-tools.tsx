@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 
+import { DateInput } from "@/components/admin/date-input";
 import { Field } from "@/components/admin/fields";
 import { useToast } from "@/components/admin/toast";
 import {
@@ -165,10 +166,10 @@ export function AmendForm({
 
       <div className="mt-5 grid gap-4 sm:grid-cols-4">
         <Field label="Issue date" error={errors.issue_date?.[0]}>
-          <input type="date" className="admin-input" value={issue} onChange={(e) => setIssue(e.target.value)} />
+          <DateInput className="admin-input" value={issue} onChange={(e) => setIssue(e.target.value)} />
         </Field>
         <Field label="Due date" error={errors.due_date?.[0]}>
-          <input type="date" className="admin-input" value={due} onChange={(e) => setDue(e.target.value)} />
+          <DateInput className="admin-input" value={due} onChange={(e) => setDue(e.target.value)} />
         </Field>
         <Field label="Discount">
           <select

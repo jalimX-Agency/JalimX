@@ -476,7 +476,7 @@ export default function TeamPage() {
         })()}
       </Modal>
 
-      <Modal open={inviteOpen} onClose={() => setInviteOpen(false)} label="Invite a person">
+      <Modal open={inviteOpen} onClose={() => setInviteOpen(false)} label="Invite a person" guard>
         <div className="w-full p-5 sm:min-w-[30rem]">
           <h2 className="text-lg font-semibold">Invite a person</h2>
           <p className="mb-1 mt-1 text-sm text-[var(--fg-dim)]">They get a one-time link and choose their own password.</p>

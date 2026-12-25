@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { ClientLogoEdit } from "@/components/admin/client-logo-edit";
 import { useAdminUser } from "@/app/admin/(panel)/layout";
@@ -15,7 +15,7 @@ import { Logins } from "@/components/admin/logins";
 import { usePageName } from "@/components/admin/page-name";
 import { PageSkeleton, PanelsSkeleton } from "@/components/admin/skeleton";
 import { useToast } from "@/components/admin/toast";
-import { admin, can, isSignedOut, type Client, type DocumentType } from "@/lib/admin/client";
+import { admin, can, isSignedOut, type BillingDocument, type Client, type DocumentType, type Engagement } from "@/lib/admin/client";
 
 const money = (amount: number, currency: string) =>
   `${amount.toLocaleString("en-GB", { minimumFractionDigits: amount % 1 ? 2 : 0 })} ${currency}`;
@@ -73,6 +73,13 @@ export default function ClientPage() {
       }, 0);
       return () => clearTimeout(t);
     }
+    // The inbox sends people here for what a template can carry.
+    const asked = TABS.find((t) => t.toLowerCase() === new URLSearchParams(window.location.search).get("tab"));
+    if (asked) {
+      window.history.replaceState(null, "", window.location.pathname);
+      const t = setTimeout(() => setTab(asked), 0);
+      return () => clearTimeout(t);
+    }
     if (new URLSearchParams(window.location.search).get("new") === "invoice") {
       window.history.replaceState(null, "", window.location.pathname);
       const t = setTimeout(() => {
@@ -84,6 +91,18 @@ export default function ClientPage() {
   }, [client]);
   const ask = useConfirm();
   const toast = useToast();
+
+  /* The tabs keep their own lists; the page above them reads the same ones,
+     so new work or a new invoice shows everywhere without a refresh. */
+  const workChanged = useCallback(
+    (engagements: Engagement[]) => setClient((c) => (c && c.engagements !== engagements ? { ...c, engagements } : c)),
+    [],
+  );
+  const papersChanged = useCallback(
+    (documents: BillingDocument[]) => setClient((c) => (c && c.documents !== documents ? { ...c, documents } : c)),
+    [],
+  );
+  const [invoiced, setInvoiced] = useState<BillingDocument | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -182,24 +201,50 @@ export default function ClientPage() {
     month: "short",
     year: "numeric",
   });
-  /* The invoice a reminder would chase: the most overdue, else the biggest debt. */
-  const chase = [...owed].sort((a, b) => {
-    const ao = a.due_date && a.due_date < today ? 1 : 0;
-    const bo = b.due_date && b.due_date < today ? 1 : 0;
-    if (ao !== bo) return bo - ao;
-    return Number(b.totals.due) - Number(a.totals.due);
-  })[0];
+  /* What a reminder chases: every late invoice, or all that is owed when none is late yet. */
+  const lateOnes = owed.filter((d) => d.due_date && d.due_date < today);
+  const chase = [...(lateOnes.length ? lateOnes : owed)].sort((a, b) =>
+    (a.due_date ?? "9999").localeCompare(b.due_date ?? "9999"),
+  );
+  const chased = chase.reduce((sum, d) => sum + Number(d.totals.due), 0);
+  const spared = owed.filter((d) => !chase.includes(d));
 
   async function remind() {
-    if (!client || !chase) return;
+    if (!client || chase.length === 0) return;
+    const many = chase.length > 1;
+    const lineOf = (d: BillingDocument) => `${d.number}: ${money(Number(d.totals.due), d.currency)}`;
+    const ok = await ask({
+      title: many
+        ? `Send ${client.name} ${chase.length} reminders on WhatsApp?`
+        : `Remind ${client.name} on WhatsApp?`,
+      body: [
+        many
+          ? `One message for each ${lateOnes.length ? "late" : "unpaid"} invoice, sent now:`
+          : `A payment reminder goes out now${client.phone ? ` to ${client.phone}` : ""}:`,
+        ...chase.map((d) => {
+          const last = d.last_reminded_at
+            ? ` (last reminded ${new Date(d.last_reminded_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })})`
+            : "";
+          return `${lineOf(d)}${last}`;
+        }),
+        ...(spared.length ? [`Not due yet, so left out: ${spared.map(lineOf).join(", ")}.`] : []),
+      ],
+      confirmLabel: many ? `Send ${chase.length} reminders` : "Send reminder",
+    });
+    if (!ok) return;
     setReminding(true);
+    const sent: string[] = [];
     try {
-      await admin.remindDocument(chase.id);
-      toast.success(
-        `Reminder sent${client.contact_name ? ` to ${client.contact_name.split(" ")[0]}` : ""} on WhatsApp.`,
-      );
+      for (const d of chase) {
+        await admin.remindDocument(d.id);
+        sent.push(d.number ?? "");
+      }
+      toast.success(sent.length > 1 ? `${sent.length} reminders sent on WhatsApp.` : "Reminder sent on WhatsApp.");
     } catch (e) {
-      toast.error(e, "Could not send the reminder.");
+      toast.error(
+        e,
+        sent.length ? `Sent for ${sent.join(", ")}, then it stopped.` : "Could not send the reminder.",
+      );
     } finally {
       setReminding(false);
     }
@@ -219,7 +264,7 @@ export default function ClientPage() {
         ← Clients
       </Link>
 
-      <div className="mt-6 flex max-w-5xl flex-wrap items-end justify-between gap-6">
+      <div className="mt-2 flex flex-wrap items-end justify-between gap-x-6 gap-y-1 sm:mt-6">
         <div className="flex min-w-0 items-start gap-4">
           <ClientLogoEdit client={client} canEdit={can(user, "clients.manage")} />
           <div className="min-w-0 pt-1.5">
@@ -242,7 +287,7 @@ export default function ClientPage() {
 
       {/* The line you read before picking up the phone. Email and number are
           live links, so the page is also the way you get in touch. */}
-      <div className="mt-5 flex max-w-5xl flex-wrap items-center gap-x-4 gap-y-2 text-sm text-[var(--fg-dim)]">
+      <div className="mt-2 flex flex-wrap items-center gap-x-4 text-sm sm:mt-5 sm:gap-y-2 text-[var(--fg-dim)]">
         {client.contact_name && <span>{client.contact_name}</span>}
         {client.email && (
           <a
@@ -281,7 +326,7 @@ export default function ClientPage() {
 
       {/* What needs you here, before any tab: the debt in orange, the rest quiet. */}
       {(outstanding > 0 || running > 0 || loginCount > 0) && (
-        <p className="mt-5 max-w-3xl text-[0.95rem] leading-relaxed">
+        <p className="mt-2 max-w-3xl text-[0.95rem] leading-relaxed sm:mt-5">
           {outstanding > 0 && (
             <span className="font-medium text-[var(--signal-ink)]">
               They owe you {money(outstanding, client.currency)}
@@ -301,10 +346,11 @@ export default function ClientPage() {
       )}
 
       {/* The things you actually do from a client's page, one click each. */}
-      <div className="mt-4 flex flex-wrap gap-2">
-        {chase && (
+      <div className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] *:shrink-0 sm:mx-0 sm:mt-4 sm:flex-wrap sm:px-0">
+        {canManageMoney && chase.length > 0 && (
           <button type="button" onClick={remind} disabled={reminding} className={ACT_HOT}>
-            Remind · {money(Number(chase.totals.due), client.currency)}
+            Remind · {money(chased, client.currency)}
+            {chase.length > 1 ? ` on ${chase.length} invoices` : ""}
           </button>
         )}
         {seesMoney && (
@@ -358,7 +404,7 @@ export default function ClientPage() {
       <div
         role="tablist"
         aria-label="This client"
-        className="mt-8 flex flex-wrap gap-6 border-b border-[var(--hairline)]"
+        className="-mx-4 mt-3 flex gap-5 overflow-x-auto border-b px-4 [scrollbar-width:none] *:shrink-0 sm:mx-0 sm:mt-8 sm:flex-wrap sm:gap-6 sm:px-0 border-[var(--hairline)]"
       >
         {TABS.filter((t) => (t !== "Logins" || needsLogins) && (t !== "Money" || seesMoney)).map((t) => (
           <button
@@ -367,7 +413,7 @@ export default function ClientPage() {
             role="tab"
             aria-selected={tab === t}
             onClick={() => setTab(t)}
-            className={`-mb-px flex items-center gap-2 border-b px-1 pb-3 font-mono text-[0.75rem] uppercase tracking-[0.14em] transition-colors ${
+            className={`flex sm:-mb-px items-center gap-2 border-b px-1 pb-3 font-mono text-[0.75rem] uppercase tracking-[0.14em] transition-colors ${
               tab === t
                 ? "border-[var(--fg)] text-[var(--fg)]"
                 : "border-transparent text-[var(--fg-faint)] hover:text-[var(--fg)]"
@@ -392,29 +438,35 @@ export default function ClientPage() {
 
       {/* Both panels stay mounted: switching tabs must not throw away a half
           typed note or a half filled form. */}
-      <div className="mt-8" hidden={tab !== "Work"}>
-        <Engagements client={client} signalNew={workSignal} />
+      <div className="mt-5 sm:mt-8" hidden={tab !== "Work"}>
+        <Engagements client={client} signalNew={workSignal} onRows={workChanged} onInvoiced={setInvoiced} />
       </div>
 
       {seesMoney && (
-        <div className="mt-8 max-w-5xl" hidden={tab !== "Money"}>
-          <Documents client={client} signalStart={docSignal} openDoc={docOpen} />
+        <div className="mt-5 sm:mt-8" hidden={tab !== "Money"}>
+          <Documents
+            client={client}
+            signalStart={docSignal}
+            openDoc={docOpen}
+            incoming={invoiced}
+            onRows={papersChanged}
+          />
           <WorkExpenses client={client} canManage={canManageMoney} />
         </div>
       )}
 
       {needsLogins && (
-        <div className="mt-8 max-w-5xl" hidden={tab !== "Logins"}>
+        <div className="mt-5 sm:mt-8" hidden={tab !== "Logins"}>
           <Logins client={client} signalNew={loginSignal} />
         </div>
       )}
 
-      <div className="max-w-5xl" hidden={tab !== "Details"}>
+      <div hidden={tab !== "Details"}>
         <div className="mt-8">
           <ClientForm
             key={client.id}
             client={client}
-            onSaved={setClient}
+            onSaved={(next) => setClient((c) => ({ ...c, ...next }))}
             onDirtyChange={setDetailsDirty}
           />
         </div>

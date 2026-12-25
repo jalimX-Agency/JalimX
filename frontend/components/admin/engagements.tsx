@@ -3,9 +3,11 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
+import { DateInput } from "@/components/admin/date-input";
 import { Attachments } from "@/components/admin/attachments";
-import { Modal } from "@/components/admin/modal";
+import { Modal, ModalClose } from "@/components/admin/modal";
 import { useConfirm } from "@/components/admin/confirm";
+import { billedOn } from "@/components/admin/billed";
 import { createDocumentGuarded } from "@/components/admin/guarded-create";
 import { Field } from "@/components/admin/fields";
 import { Tasks, sortTasks } from "@/components/admin/tasks";
@@ -20,6 +22,7 @@ import {
   ENGAGEMENT_STATUSES,
   type Billing,
   type PaymentTiming,
+  type BillingDocument,
   type Client,
   type Engagement,
   type EngagementInput,
@@ -147,8 +150,20 @@ function workSentence(e: Engagement): { head: string; tail: string | null } {
   };
 }
 
-export function Engagements({ client, signalNew }: { client: Client; signalNew?: number }) {
+export function Engagements({
+  client,
+  signalNew,
+  onRows,
+  onInvoiced,
+}: {
+  client: Client;
+  signalNew?: number;
+  /** Tells the page the work changed: "+ Invoice" and Logins read from it. */
+  onRows?: (rows: Engagement[]) => void;
+  onInvoiced?: (doc: BillingDocument) => void;
+}) {
   const [rows, setRows] = useState<Engagement[]>(client.engagements ?? []);
+  useEffect(() => onRows?.(rows), [rows, onRows]);
   const [open, setOpen] = useState<number | "new" | null>(null);
   const [types, setTypes] = useState<WorkType[]>([]);
 
@@ -206,13 +221,13 @@ export function Engagements({ client, signalNew }: { client: Client; signalNew?:
       {summary && <p className="mb-4 text-sm text-[var(--fg-dim)]">{summary}</p>}
       <section className="border border-[var(--hairline)] bg-[var(--panel)]">
         <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[var(--hairline)] px-5 py-3.5">
-          <h2 className="font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-dim)]">
+          <h2 className="panel-title">
             Work
           </h2>
           <button
             type="button"
             onClick={() => setOpen(open === "new" ? null : "new")}
-            className="font-mono text-[0.75rem] uppercase tracking-[0.12em] text-[var(--link)]"
+            className="link-action"
           >
             {open === "new" ? "Cancel" : "+ Add work"}
           </button>
@@ -287,6 +302,7 @@ export function Engagements({ client, signalNew }: { client: Client; signalNew?:
         label={open === "new" ? "New work" : (opened?.title ?? "Work")}
         wide
         huge={open !== "new"}
+        guard
       >
         {open === "new" ? (
           <div>
@@ -318,7 +334,7 @@ export function Engagements({ client, signalNew }: { client: Client; signalNew?:
               client={client}
               engagement={opened}
               types={types}
-              onClose={() => setOpen(null)}
+              onInvoiced={onInvoiced}
               onChanged={(next) => setRows((r) => r.map((x) => (x.id === next.id ? next : x)))}
               onDeleted={async () => {
                 await admin.removeEngagement(opened.id);
@@ -388,15 +404,15 @@ function WorkModal({
   client,
   engagement,
   types,
-  onClose,
   onChanged,
+  onInvoiced,
   onDeleted,
 }: {
   client: Client;
   engagement: Engagement;
   types: WorkType[];
-  onClose: () => void;
   onChanged: (next: Engagement) => void;
+  onInvoiced?: (doc: BillingDocument) => void;
   onDeleted: () => Promise<void>;
 }) {
   const [busy, setBusy] = useState(false);
@@ -436,15 +452,32 @@ function WorkModal({
   }
 
   async function newInvoice() {
+    // What is already billed on it decides the next invoice: the rest, never the whole again.
+    const { billed, left, full, invoices } = billedOn(engagement, client.documents ?? []);
+    const oneOff = engagement.billing === "one_off";
+    if (oneOff && full) {
+      const sure = await ask({
+        title: "Everything on this work is already billed",
+        body: `${money(String(billed), client.currency)} is on ${invoices.map((d) => d.number ?? "a draft").join(", ")}. A new invoice starts empty, for something extra.`,
+        confirmLabel: "Start an empty one",
+      });
+      if (!sure) return;
+    }
     setBusy(true);
     try {
       const made = await createDocumentGuarded(ask, client.id, {
         type: "invoice",
         engagement_id: engagement.id,
-        preset: engagement.billing === "monthly" ? "month" : "full",
+        preset: !oneOff ? "month" : full ? undefined : billed > 0 ? "balance" : "full",
       });
       if (!made) return;
-      toast.success("Draft invoice made - finish and issue it from the Money tab.");
+      onInvoiced?.(made);
+      toast.success(
+        oneOff && billed > 0 && !full
+          ? `Draft invoice made for the ${money(String(left), client.currency)} left.`
+          : "Draft invoice made.",
+        "Finish and issue it from the Money tab.",
+      );
     } catch (e) {
       toast.error(e, "Could not start the invoice.");
     } finally {
@@ -638,14 +671,7 @@ function WorkModal({
         >
           {STATUS_LABEL[engagement.status]}
         </span>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close"
-          className="grid size-11 shrink-0 place-items-center rounded-md border border-[var(--hairline)] text-sm leading-none text-[var(--fg-dim)] hover:text-[var(--fg)]"
-        >
-          ✕
-        </button>
+        <ModalClose className="grid size-11 shrink-0 place-items-center rounded-md border border-[var(--hairline)] text-sm leading-none text-[var(--fg-dim)] hover:text-[var(--fg)]" />
       </div>
 
       {/* The phone's fact line: the navbar's facts, one quiet row. */}
@@ -725,7 +751,7 @@ function WorkModal({
                 <button
                   type="button"
                   onClick={() => setNavOpen(false)}
-                  className="font-mono text-[0.75rem] uppercase tracking-[0.12em] text-[var(--link)]"
+                  className="link-action"
                 >
                   ← Back
                 </button>
@@ -913,8 +939,7 @@ function DetailsForm({
         </Field>
 
         <Field label={monthly ? "Running since" : "Starts"} error={err("starts_on")}>
-          <input
-            type="date"
+          <DateInput
             className="admin-input"
             value={input.starts_on ?? ""}
             onChange={(e) => set("starts_on", e.target.value)}
@@ -925,8 +950,7 @@ function DetailsForm({
           hint={monthly ? "Leave empty while it runs" : undefined}
           error={err("ends_on")}
         >
-          <input
-            type="date"
+          <DateInput
             className="admin-input"
             value={input.ends_on ?? ""}
             aria-invalid={!!err("ends_on")}

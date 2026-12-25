@@ -1,7 +1,9 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
+import { billedOn } from "@/components/admin/billed";
+import { DateInput } from "@/components/admin/date-input";
 import { useConfirm } from "@/components/admin/confirm";
 import { createDocumentGuarded } from "@/components/admin/guarded-create";
 import { Field } from "@/components/admin/fields";
@@ -125,14 +127,26 @@ export function Documents({
   client,
   signalStart,
   openDoc,
+  incoming,
+  onRows,
 }: {
   client: Client;
+  /** A draft made elsewhere on the page (from a piece of work). */
+  incoming?: BillingDocument | null;
+  /** Tells the page the papers changed, so what it says is owed stays true. */
+  onRows?: (rows: BillingDocument[]) => void;
   /** A document to open at once: the search box links to it. */
   openDoc?: number | null;
   /** The page's "+ Invoice" / "+ Quote" quick actions bump this after switching tabs. */
   signalStart?: { type: DocumentType; n: number };
 }) {
   const [rows, setRows] = useState<BillingDocument[]>(client.documents ?? []);
+  useEffect(() => onRows?.(rows), [rows, onRows]);
+  const [seenIncoming, setSeenIncoming] = useState<BillingDocument | null>(null);
+  if (incoming && incoming !== seenIncoming) {
+    setSeenIncoming(incoming);
+    setRows((r) => (r.some((d) => d.id === incoming.id) ? r : [incoming, ...r]));
+  }
   const [open, setOpen] = useState<number | null>(null);
   const [starting, setStarting] = useState<DocumentType | null>(null);
   const [busy, setBusy] = useState(false);
@@ -234,7 +248,7 @@ export function Documents({
   return (
     <section className="border border-[var(--hairline)] bg-[var(--panel)]">
       <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[var(--hairline)] px-5 py-3.5">
-        <h2 className="font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-dim)]">
+        <h2 className="panel-title">
           Quotes & invoices
         </h2>
         <div className="flex items-center gap-4">
@@ -242,7 +256,7 @@ export function Documents({
             type="button"
             disabled={busy}
             onClick={() => setStarting(starting === "quote" ? null : "quote")}
-            className="font-mono text-[0.75rem] uppercase tracking-[0.12em] text-[var(--link)] disabled:opacity-40"
+            className="link-action"
           >
             + Quote
           </button>
@@ -250,7 +264,7 @@ export function Documents({
             type="button"
             disabled={busy}
             onClick={() => setStarting(starting === "invoice" ? null : "invoice")}
-            className="font-mono text-[0.75rem] uppercase tracking-[0.12em] text-[var(--link)] disabled:opacity-40"
+            className="link-action"
           >
             + Invoice
           </button>
@@ -408,7 +422,9 @@ function Starter({
   ) => void;
   onCancel: () => void;
 }) {
-  const [engagementId, setEngagementId] = useState<number | null>(engagements[0]?.id ?? null);
+  const [engagementId, setEngagementId] = useState<number | null>(
+    (engagements.find((e) => e.status !== "done" && e.status !== "cancelled") ?? engagements[0])?.id ?? null,
+  );
   const chosen = engagements.find((e) => e.id === engagementId) ?? null;
   const monthly = chosen?.billing === "monthly";
   const months = monthly ? billableMonths(chosen?.starts_on ?? null) : [];
@@ -425,6 +441,8 @@ function Starter({
    * and then writes 16,000.00 is a button nobody trusts twice.
    */
   const half = Math.floor(Math.round(budget * 100) / 2) / 100;
+  /* A quote bills nothing; on an invoice, what is already out decides what is offered. */
+  const already = billedOn(type === "invoice" && !monthly ? chosen : null, documents);
 
   return (
     <div className="border-b border-[var(--hairline)] bg-[color-mix(in_oklab,var(--fg)_3%,transparent)] px-5 py-5">
@@ -487,8 +505,32 @@ function Starter({
         </div>
       )}
 
+      {already.invoices.length > 0 && (
+        <p className="mt-4 max-w-[60ch] text-sm" role="status">
+          <span className="font-medium">
+            {money(String(already.billed), currency)}
+            {budget > 0 ? ` of ${money(String(budget), currency)}` : ""} already billed
+          </span>
+          <span className="text-[var(--fg-dim)]">
+            {" "}
+            on {already.invoices.map((d) => d.number ?? "a draft").join(", ")}.
+            {already.full ? " Nothing is left on this work." : ""}
+          </span>
+        </p>
+      )}
+
       <div className="mt-5 flex flex-wrap items-center gap-3">
-        {!monthly && budget > 0 && (
+        {!monthly && budget > 0 && already.billed > 0 && !already.full && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => onStart(type, engagementId, "balance")}
+            className="btn-primary"
+          >
+            The rest — {money(String(already.left), currency)}
+          </button>
+        )}
+        {!monthly && budget > 0 && already.billed <= 0 && (
           <>
             <button
               type="button"
@@ -520,13 +562,9 @@ function Starter({
           type="button"
           disabled={busy}
           onClick={() => onStart(type, engagementId)}
-          className={`px-4 py-2 font-mono text-[0.75rem] uppercase tracking-[0.12em] disabled:opacity-35 ${
-            budget > 0
-              ? "text-[var(--fg-dim)] hover:text-[var(--fg)]"
-              : "bg-[var(--fg)] text-[var(--ground)]"
-          }`}
+          className={budget > 0 ? "btn-secondary" : "btn-primary"}
         >
-          {busy ? "Starting…" : "Empty, I will write the lines"}
+          {busy ? "Starting…" : "Write the lines myself"}
         </button>
         <button
           type="button"
@@ -753,10 +791,9 @@ function DraftEditor({
           </Field>
         )}
 
-        <div className="grid grid-cols-2 gap-5">
+        <div className="grid grid-cols-2 gap-3">
           <Field label="Date" error={err("issue_date")}>
-            <input
-              type="date"
+            <DateInput
               className="admin-input"
               value={input.issue_date ?? ""}
               onChange={(e) => set("issue_date", e.target.value || null)}
@@ -764,8 +801,7 @@ function DraftEditor({
           </Field>
           {doc.type === "invoice" && (
             <Field label="Due" error={err("due_date")}>
-              <input
-                type="date"
+              <DateInput
                 className="admin-input"
                 value={input.due_date ?? ""}
                 aria-invalid={!!err("due_date")}
@@ -867,7 +903,7 @@ function DraftEditor({
                 setGrown(input.items.length);
                 addLine({ description: "", quantity: "1", unit_price: "" });
               }}
-              className="font-mono text-[0.75rem] uppercase tracking-[0.12em] text-[var(--link)]"
+              className="link-action"
             >
               + Add line
             </button>
@@ -1442,8 +1478,7 @@ function IssuedPanel({
               />
             </Field>
             <Field label="Date">
-              <input
-                type="date"
+              <DateInput
                 className="admin-input"
                 value={paidOn}
                 onChange={(e) => setPaidOn(e.target.value)}

@@ -58,7 +58,7 @@ export default function ProjectsPage() {
       {!projects && !error && <RowsSkeleton rows={5} thumb />}
 
       {projects && (
-        <ul className="mt-10 grid gap-px border border-[var(--hairline)] bg-[var(--hairline)]">
+        <ul className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-px border border-[var(--hairline)] bg-[var(--hairline)]">
           {projects.map((p, i) => (
             <li key={p.slug} className="flex items-stretch bg-[var(--panel)]">
               <div className="flex shrink-0 flex-col justify-center border-r border-[var(--hairline)] px-1.5 text-[var(--fg-faint)]">
@@ -84,9 +84,9 @@ export default function ProjectsPage() {
 
               <Link
                 href={`/admin/settings/case-studies/${p.slug}`}
-                className="group flex min-w-0 flex-1 items-center gap-5 px-5 py-4 transition-colors hover:bg-[color-mix(in_oklab,var(--link)_4%,var(--panel))]"
+                className="group flex min-w-0 flex-1 items-center gap-3 px-3 py-4 sm:gap-5 sm:px-5 transition-colors hover:bg-[color-mix(in_oklab,var(--link)_4%,var(--panel))]"
               >
-                <div className="flex h-14 w-20 shrink-0 items-center justify-center overflow-hidden bg-[var(--ground)]">
+                <div className="flex h-12 w-14 shrink-0 sm:h-14 sm:w-20 items-center justify-center overflow-hidden bg-[var(--ground)]">
                   {p.thumb ? (
                     <img src={p.thumb.url} alt="" className="h-full w-full object-cover object-top" />
                   ) : (
@@ -101,7 +101,7 @@ export default function ProjectsPage() {
                     {p.client_name}
                     {p.year ? ` · ${p.year}` : ""}
                   </p>
-                  <p className="mt-1 truncate font-medium">{p.title.en}</p>
+                  <p className="mt-1 line-clamp-2 font-medium sm:line-clamp-1">{p.title.en}</p>
                 </div>
 
                 <dl className="hidden gap-6 text-xs font-medium text-[var(--fg-faint)] md:flex">
@@ -119,16 +119,16 @@ export default function ProjectsPage() {
                   </div>
                 </dl>
 
-                <span className="flex w-28 shrink-0 flex-col items-center gap-1 text-center text-xs font-medium">
+                <span className="flex shrink-0 flex-col sm:w-28 items-center gap-1 text-center text-xs font-medium">
                   <span className={p.is_published ? "text-[var(--link)]" : "text-[var(--fg-faint)]"}>
                     {p.is_published ? "Published" : "Hidden"}
                   </span>
-                  {p.is_featured && <span className="text-[var(--fg-dim)]">On homepage</span>}
+                  {p.is_featured && <span className="text-[var(--fg-dim)] max-sm:hidden">On homepage</span>}
                 </span>
 
                 <span
                   aria-hidden="true"
-                  className="text-[var(--fg-faint)] transition-transform group-hover:translate-x-0.5"
+                  className="text-[var(--fg-faint)] transition-transform group-hover:translate-x-0.5 max-sm:hidden"
                 >
                   →
                 </span>

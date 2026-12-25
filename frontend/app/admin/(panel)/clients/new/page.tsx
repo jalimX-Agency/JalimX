@@ -6,7 +6,7 @@ import { ClientForm } from "@/components/admin/client-form";
 
 export default function NewClientPage() {
   return (
-    <div className="max-w-5xl">
+    <div className="w-full">
       <Link
         href="/admin/clients"
         className="tap-link font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-faint)] hover:text-[var(--fg)]"

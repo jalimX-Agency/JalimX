@@ -94,7 +94,7 @@ export function Logins({ client, signalNew }: { client: Client; signalNew?: numb
     // Passwords and usernames: the writing assistant stays out of here.
     <section data-ai="off" className="border border-[var(--hairline)] bg-[var(--panel)]">
       <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[var(--hairline)] px-5 py-3.5">
-        <h2 className="font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-dim)]">
+        <h2 className="panel-title">
           {rows.length === 0 ? "Logins" : `${rows.length} ${rows.length === 1 ? "login" : "logins"}`}
         </h2>
         <div className="flex items-center gap-4">
@@ -107,7 +107,7 @@ export function Logins({ client, signalNew }: { client: Client; signalNew?: numb
                 setSearching(!searching);
                 if (!searching) setTimeout(() => searchRef.current?.focus(), 0);
               }}
-              className="font-mono text-[0.75rem] uppercase tracking-[0.12em] text-[var(--link)]"
+              className="link-action"
             >
               {searching ? "Close search" : "Search ⌕"}
             </button>
@@ -116,7 +116,7 @@ export function Logins({ client, signalNew }: { client: Client; signalNew?: numb
             <button
               type="button"
               onClick={() => setOpen("new")}
-              className="font-mono text-[0.75rem] uppercase tracking-[0.12em] text-[var(--link)]"
+              className="link-action"
             >
               + Add login
             </button>
@@ -221,6 +221,7 @@ export function Logins({ client, signalNew }: { client: Client; signalNew?: numb
         open={openedRow !== null}
         onClose={() => setOpen(null)}
         label={openedRow?.label ?? "Login"}
+        guard
       >
         {openedRow && (
           <LoginDialog
@@ -243,7 +244,7 @@ export function Logins({ client, signalNew }: { client: Client; signalNew?: numb
       </Modal>
 
       {/* Adding one: the form alone, the row and the rest come after saving. */}
-      <Modal open={open === "new"} onClose={() => setOpen(null)} label="New login">
+      <Modal open={open === "new"} onClose={() => setOpen(null)} label="New login" guard>
         <div>
           <div className="max-h-[calc(100dvh-10rem)] overflow-y-auto px-6 pt-6 pb-4">
             <p className="mb-4 font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">

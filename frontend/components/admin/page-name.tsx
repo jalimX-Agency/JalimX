@@ -16,7 +16,6 @@ const NAMES: [prefix: string, name: string][] = [
   ["/admin/invoices", "Invoices"],
   ["/admin/reports", "Reports"],
   ["/admin/earnings", "My earnings"],
-  ["/admin/tasks", "Tasks"],
   ["/admin/more", "More"],
   ["/admin/security", "Security"],
   ["/admin/settings/site", "Homepage & contact"],

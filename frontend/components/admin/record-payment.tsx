@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { DateInput } from "@/components/admin/date-input";
 import { ClientMark } from "@/components/admin/client-mark";
 import { useConfirm, type Ask } from "@/components/admin/confirm";
 import { Field } from "@/components/admin/fields";
@@ -41,7 +42,7 @@ export function RecordPaymentModal({
   onDone: () => void;
 }) {
   return (
-    <Modal open={!!target} onClose={onClose} label="Record a payment">
+    <Modal open={!!target} onClose={onClose} label="Record a payment" guard>
       {target && <PaymentForm key={target.id} target={target} onClose={onClose} onDone={onDone} />}
     </Modal>
   );
@@ -101,7 +102,7 @@ function PaymentForm({ target, onClose, onDone }: { target: PayTarget; onClose: 
             />
           </Field>
           <Field label="Received on">
-            <input type="date" className="admin-input" value={paidOn} onChange={(e) => setPaidOn(e.target.value)} />
+            <DateInput className="admin-input" value={paidOn} onChange={(e) => setPaidOn(e.target.value)} />
           </Field>
           <Field label="How">
             <select className="admin-input" value={method} onChange={(e) => setMethod(e.target.value as PaymentMethod)}>

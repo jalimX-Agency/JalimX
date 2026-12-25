@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useState } from "react";
 
 import { JxMark } from "@/components/brand/logo";
 import { admin, ApiError } from "@/lib/admin/client";
@@ -11,6 +11,21 @@ const FIELDS = [
   { name: "email", label: "Email", type: "email", auto: "username" },
   { name: "password", label: "Password", type: "password", auto: "current-password" },
 ] as const;
+
+/** Only a page of this dashboard: a link cannot send someone elsewhere after signing in. */
+function backTo(next: string | null) {
+  return next && /^\/admin(?:[/?]|$)/.test(next) && !/^\/admin\/login/.test(next) && !/[\\]|\/\//.test(next)
+    ? next
+    : "/admin";
+}
+
+function SignedOutNote() {
+  return useSearchParams().get("expired") ? (
+    <p role="status" className="mt-8 border-l-2 border-[var(--link)] bg-[var(--panel)] px-4 py-3 text-sm text-[var(--fg-dim)]">
+      You were signed out because it had been a while. Sign in and you go back to the page you were on.
+    </p>
+  ) : null;
+}
 
 export default function LoginPage() {
   const router = useRouter();
@@ -30,7 +45,7 @@ export default function LoginPage() {
         String(form.get("password")),
         form.get("remember") === "on",
       );
-      router.replace("/admin");
+      router.replace(backTo(new URLSearchParams(window.location.search).get("next")));
     } catch (e) {
       // Laravel answers a wrong password and an unknown email with the same
       // message on purpose; show it as it comes rather than guessing which.
@@ -55,6 +70,11 @@ export default function LoginPage() {
             Dashboard
           </span>
         </div>
+
+        {/* useSearchParams needs a boundary for the static build. */}
+        <Suspense>
+          <SignedOutNote />
+        </Suspense>
 
         <form onSubmit={onSubmit} className="mt-8">
           <div className="grid gap-px border border-[var(--hairline)] bg-[var(--hairline)]">

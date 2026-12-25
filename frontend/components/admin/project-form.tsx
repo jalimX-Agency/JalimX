@@ -270,7 +270,7 @@ export function ProjectForm({ project, onSaved }: Props) {
       {/* Words */}
       <section className="border border-[var(--hairline)] bg-[var(--panel)]">
         <div className="grid grid-cols-[1fr] border-b border-[var(--hairline)] md:grid-cols-[12rem_1fr_1fr]">
-          <h2 className="px-5 py-3.5 font-mono text-[0.75rem] uppercase tracking-[0.14em]">
+          <h2 className="px-5 py-3.5 panel-title">
             Case study
           </h2>
           <p className="hidden border-l border-[var(--hairline)] px-5 py-3.5 font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-faint)] md:block">

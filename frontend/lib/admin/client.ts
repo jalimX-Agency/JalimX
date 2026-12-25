@@ -344,6 +344,8 @@ export type Client = {
   documents?: BillingDocument[];
   credentials?: Credential[];
   engagements_count?: number;
+  /** In the list, for whoever may see money: still owed on issued invoices, per currency. */
+  owed?: { currency: string; due: string; late: string }[];
   created_at: string;
 };
 
@@ -1176,6 +1178,8 @@ export class ApiError extends Error {
  * page keeps its skeleton rather than flashing "Unauthenticated." on the way
  * to the login screen.
  */
+export const SIGNED_OUT = "jx:signed-out";
+
 export const isSignedOut = (e: unknown) => e instanceof ApiError && e.status === 401;
 
 function xsrf(): string {
@@ -1192,9 +1196,13 @@ async function parse<T>(res: Response): Promise<T> {
   const body = res.status === 204 ? null : await res.json().catch(() => null);
 
   if (!res.ok) {
+    // Any answer of "who are you?" is the shell's to deal with, whichever page asked.
+    if (res.status === 401 && typeof window !== "undefined") window.dispatchEvent(new Event(SIGNED_OUT));
     throw new ApiError(
       res.status,
-      body?.message ?? `Request failed (${res.status})`,
+      res.status === 401
+        ? "You were signed out. Copy what you were writing, then sign in again."
+        : (body?.message ?? `Request failed (${res.status})`),
       body?.errors ?? {},
       body,
     );
@@ -1249,7 +1257,6 @@ const asked = new Map<string, number>();
 export function prefetch(href: string): void {
   const run: Record<string, () => Promise<unknown>> = {
     "/admin": () => admin.overview(),
-    "/admin/tasks": () => admin.tasks(),
     "/admin/calendar": () => admin.tasks(),
     "/admin/inbox": () => admin.inbox(),
     "/admin/clients": () => admin.clients(),

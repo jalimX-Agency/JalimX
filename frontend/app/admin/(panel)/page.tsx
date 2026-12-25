@@ -20,9 +20,11 @@ import { PageSkeleton, RowsSkeleton } from "@/components/admin/skeleton";
 import { useConfirm } from "@/components/admin/confirm";
 import { createDocumentGuarded } from "@/components/admin/guarded-create";
 import { useToast } from "@/components/admin/toast";
+import { useInboxPulse } from "@/components/admin/inbox-pulse";
 import { useAdminUser } from "@/app/admin/(panel)/layout";
 import {
   admin,
+  can,
   isSignedOut,
   peek,
   type InvoicingSettings,
@@ -48,6 +50,7 @@ const TODAY = new Date().toISOString().slice(0, 10);
 
 export default function OverviewPage() {
   const user = useAdminUser();
+  const pulse = useInboxPulse();
   const toast = useToast();
   const ask = useConfirm();
   const [data, setData] = useState<Overview | null>(() => peek<Overview>("overview"));
@@ -189,22 +192,30 @@ export default function OverviewPage() {
     year: "numeric",
   });
 
+  const nMessages = can(user, "inbox.view") ? (pulse.conversations ?? pulse.unread) : 0;
+
   const quiet =
     data.tasks.length === 0 &&
     data.overdue.length === 0 &&
     data.unbilled.length === 0 &&
     data.drafts.length === 0 &&
-    data.leads.unread === 0;
+    data.leads.unread === 0 &&
+    nMessages === 0;
 
   const nLate = data.overdue.length;
   const nUnbilled = data.unbilled.length;
   const nDrafts = data.drafts.length;
-  const summaryTotal = nLate + nUnbilled + nDrafts;
+  const moneyTotal = nLate + nUnbilled + nDrafts;
+  const lateTasks = data.tasks.filter((t) => t.days < 0);
+  const aheadTasks = data.tasks.filter((t) => t.days >= 0);
+  const nToday = aheadTasks.filter((t) => t.days === 0).length;
+  const nLeads = data.leads.unread;
+  const summaryTotal = moneyTotal + lateTasks.length + nToday + nLeads + nMessages;
 
   const automationOn = !!automation && (automation.auto_drafts || automation.reminders_enabled);
   const schedulerDown = automationOn && !!scheduler && !scheduler.running;
 
-  const moneyWaiting = nLate + nUnbilled + nDrafts > 0;
+  const moneyWaiting = moneyTotal > 0;
 
   /*
    * One entry per client, the latest money first: what each owes, is not
@@ -231,7 +242,7 @@ export default function OverviewPage() {
     g.rows.push(
       <ActionRow
         key={`od-${row.id}`}
-        href={`/admin/clients/${row.client_id}`}
+        href={`/admin/clients/${row.client_id}?doc=${row.id}`}
         title={row.number ?? "Invoice"}
         note={`due ${row.due_date ? day(row.due_date) : "-"}, ${row.days_late} ${row.days_late === 1 ? "day" : "days"} late`}
         right={money(row.due, row.currency)}
@@ -330,6 +341,26 @@ export default function OverviewPage() {
               ),
               nUnbilled > 0 && `${nUnbilled} unbilled ${nUnbilled === 1 ? "month" : "months"}`,
               nDrafts > 0 && `${nDrafts} ${nDrafts === 1 ? "draft" : "drafts"} to send`,
+              lateTasks.length > 0 && (
+                <Link key="tasks" href="/admin/calendar?view=list" className="font-medium text-[var(--signal-ink)] hover:underline">
+                  {lateTasks.length} late {lateTasks.length === 1 ? "task" : "tasks"}
+                </Link>
+              ),
+              nToday > 0 && (
+                <Link key="today" href="/admin/calendar?view=list" className="hover:underline">
+                  {nToday} {nToday === 1 ? "task" : "tasks"} due today
+                </Link>
+              ),
+              nLeads > 0 && (
+                <Link key="leads" href="/admin/leads" className="text-[var(--link)] hover:underline">
+                  {nLeads} new {nLeads === 1 ? "lead" : "leads"}
+                </Link>
+              ),
+              nMessages > 0 && (
+                <Link key="inbox" href="/admin/inbox" className="text-[var(--link)] hover:underline">
+                  {nMessages} {nMessages === 1 ? "conversation" : "conversations"} to answer
+                </Link>
+              ),
             ]
               .filter(Boolean)
               .map((part, i) => (
@@ -348,10 +379,15 @@ export default function OverviewPage() {
           role="alert"
           className="mt-4 max-w-[70ch] rounded-[6px] border border-[var(--hairline)] bg-[var(--panel)] px-5 py-3.5 text-sm text-[var(--signal-ink)]"
         >
-          Automatic drafts and reminders are switched on, but the scheduler is
-          not running on the server - nothing will be written or sent until it
-          is. It is one line in the server&rsquo;s cron, and the Settings page
-          shows the same warning.
+          Automatic drafts and reminders are switched on, but they have stopped
+          {scheduler?.last_heartbeat
+            ? ` since ${new Date(scheduler.last_heartbeat).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`
+            : ""}
+          . Until they start again, write your invoices and send your reminders
+          by hand.{" "}
+          <Link href="/admin/settings/invoicing" className="font-medium underline underline-offset-4">
+            See the details in Settings
+          </Link>
         </p>
       )}
 
@@ -405,6 +441,7 @@ export default function OverviewPage() {
                   : `${data.counts.active_work} jobs running`
               }
               alarm={data.counts.clients_without_ice > 0}
+              href="/admin/clients"
             />
           )}
         </div>
@@ -424,7 +461,7 @@ export default function OverviewPage() {
 
       <div className={`mt-8 grid items-start gap-4 ${moneyWaiting && hasSide ? "xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]" : ""}`}>
         {!quiet && moneyWaiting && (
-          <Card title="Money waiting" hint={`${groups.length} ${groups.length === 1 ? "client" : "clients"}, ${summaryTotal} open`}>
+          <Card title="Money waiting" hint={`${groups.length} ${groups.length === 1 ? "client" : "clients"}, ${moneyTotal} open`}>
             {(showAll ? groups : groups.slice(0, FIRST)).map((g) => (
               <ClientGroup key={g.id} group={g} />
             ))}
@@ -445,7 +482,12 @@ export default function OverviewPage() {
 
         {hasSide && (
         <div className={`grid items-start gap-4 ${moneyWaiting ? "lg:max-xl:grid-cols-2" : "lg:grid-cols-2"}`}>
-        {data.tasks.length > 0 && <Due tasks={data.tasks} />}
+        {data.tasks.length > 0 && (
+          <div className="grid gap-4">
+            {lateTasks.length > 0 && <Due title="Late tasks" tasks={lateTasks} first={FIRST_LATE} />}
+            {aheadTasks.length > 0 && <Due title="Due this week" tasks={aheadTasks} first={FIRST_TASKS} />}
+          </div>
+        )}
 
         {data.leads.recent.length > 0 && (
           <Card
@@ -493,6 +535,7 @@ export default function OverviewPage() {
 const FIRST = 6;
 /** Tasks shown before "Show more". */
 const FIRST_TASKS = 7;
+const FIRST_LATE = 4;
 
 type Group = {
   id: number;
@@ -580,11 +623,14 @@ function Figure({
   note,
   alarm,
   onOpen,
+  href,
 }: {
   label: string;
   value: string;
   note?: string;
   alarm?: boolean;
+  /** Or the page that lists it. */
+  href?: string;
   /** Opens where the figure comes from, row by row. */
   onOpen?: () => void;
 }) {
@@ -596,12 +642,20 @@ function Figure({
       </p>
       <p className="mt-1 text-xs text-[var(--fg-faint)]">
         {note}
+        {href && <span className="text-[var(--link)]"> &middot; See them &rarr;</span>}
         {onOpen && <span className="text-[var(--link)]"> &middot; Where from &rarr;</span>}
       </p>
     </>
   );
   const cls =
     "rounded-[6px] border border-[var(--hairline)] bg-[var(--panel)] px-4 py-4 text-left transition-colors";
+  if (href) {
+    return (
+      <Link href={href} className={`${cls} block hover:border-[var(--fg-faint)]`}>
+        {body}
+      </Link>
+    );
+  }
   return onOpen ? (
     <button type="button" onClick={onOpen} className={`${cls} hover:border-[var(--fg-faint)]`}>
       {body}
@@ -612,18 +666,18 @@ function Figure({
 }
 
 /**
- * Tasks due this week or late, across every client, ticked off in place.
+ * Late tasks, or the ones due this week, across every client, ticked off in place.
  *
  * A ticked row stays where it is, struck through, until the page is next
  * opened: a list that reshuffles under the cursor makes you tick the
  * wrong line.
  */
-function Due({ tasks }: { tasks: Overview["tasks"] }) {
+function Due({ title, tasks, first }: { title: string; tasks: Overview["tasks"]; first: number }) {
   const [done, setDone] = useState<Set<number>>(new Set());
   const [all, setAll] = useState(false);
   const toast = useToast();
 
-  const late = tasks.filter((t) => t.days < 0 && !done.has(t.id)).length;
+  const left = tasks.filter((t) => !done.has(t.id)).length;
 
   async function toggle(id: number) {
     const now = !done.has(id);
@@ -658,11 +712,11 @@ function Due({ tasks }: { tasks: Overview["tasks"] }) {
 
   return (
     <Card
-      title="Due this week"
-      hint={late > 0 ? `${late} late` : undefined}
+      title={title}
+      hint={left > 0 ? `${left} to do` : "All done"}
       action={{ href: "/admin/calendar", label: "Calendar" }}
     >
-      {(all ? tasks : tasks.slice(0, FIRST_TASKS)).map((task) => {
+      {(all ? tasks : tasks.slice(0, first)).map((task) => {
         const isDone = done.has(task.id);
         return (
           <li
@@ -717,7 +771,7 @@ function Due({ tasks }: { tasks: Overview["tasks"] }) {
           </li>
         );
       })}
-      {tasks.length > FIRST_TASKS && (
+      {tasks.length > first && (
         <li>
           <button
             type="button"
@@ -725,7 +779,7 @@ function Due({ tasks }: { tasks: Overview["tasks"] }) {
             onClick={() => setAll((v) => !v)}
             className="min-h-11 w-full px-5 text-left text-sm text-[var(--link)] hover:underline"
           >
-            {all ? "Show fewer" : `Show ${tasks.length - FIRST_TASKS} more`}
+            {all ? "Show fewer" : `Show ${tasks.length - first} more`}
           </button>
         </li>
       )}
