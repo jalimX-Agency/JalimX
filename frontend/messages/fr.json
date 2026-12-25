@@ -306,7 +306,8 @@
       },
       "seo-growth": {
         "title": "Référencement naturel et fiche Google au Maroc",
-        "description": "SEO technique intégré au site, recherche locale, Google Business Profile et pages multilingues, mesurés dans Search Console."
+        "description": "SEO technique intégré au site, recherche locale, Google Business Profile et pages multilingues, mesurés dans Search Console.",
+        "h1": "Référencement et fiche Google"
       }
     },
     "blogTitle": "Blog : tests et notes du studio",
@@ -849,6 +850,61 @@
             "q": "Combien ça coûte ?",
             "a": "Cela dépend de l'activité et du marché. Après un court appel, vous recevez un cadrage écrit à prix ferme."
           }
+        ],
+        "places": [
+          {
+            "name": "Les résultats de recherche",
+            "note": "La page qui répond à la question tapée par un client, avec ses mots."
+          },
+          {
+            "name": "La carte",
+            "note": "La fiche qui montre les horaires, les photos et les avis, à côté de la concurrence."
+          },
+          {
+            "name": "La bonne langue",
+            "note": "La version de la page montrée à un client qui cherche en français, en anglais, en espagnol ou en arabe."
+          },
+          {
+            "name": "La réponse de l'IA",
+            "note": "La page qu'un assistant cite quand on lui pose la question au lieu de chercher."
+          }
+        ],
+        "itemPlaces": [
+          [
+            1,
+            4
+          ],
+          [
+            1
+          ],
+          [
+            3
+          ],
+          [
+            2
+          ],
+          [
+            4
+          ],
+          [
+            1,
+            2,
+            3,
+            4
+          ]
+        ],
+        "measuredHeading": "Comment savoir que ça a marché",
+        "measured": [
+          "Search Console : ce qui est indexé, ce qui est cliqué, et à quelle position.",
+          "Analytics : les pages qui amènent des demandes, pas seulement des visites.",
+          "Une lecture écrite des chiffres, dans la langue du travail."
+        ],
+        "setCount": "{count, plural, one {# partie} other {# parties}}",
+        "nextHeading": "Comment ça commence",
+        "nextSteps": [
+          "Un appel sur ce que l'entreprise vend et qui la cherche.",
+          "Un périmètre écrit et un prix fixe.",
+          "Le travail, puis les chiffres qui montrent ce qui a changé."
         ]
       }
     },

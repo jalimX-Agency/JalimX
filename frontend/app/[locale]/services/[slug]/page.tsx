@@ -7,6 +7,7 @@ import { Header } from "@/components/site/header";
 import { JsonLd } from "@/components/site/json-ld";
 import { ServiceBrandKit } from "@/components/site/service-brand-kit";
 import { ServiceContentMonth } from "@/components/site/service-content-month";
+import { ServiceSearchPlaces } from "@/components/site/service-search-places";
 import { ServiceFigure } from "@/components/site/service-figure";
 import { WorkSection } from "@/components/site/work-section";
 import { Link } from "@/i18n/navigation";
@@ -157,7 +158,27 @@ export default async function ServicePage({ params }: Params) {
       <div className="surface-light">
         <Header />
 
-        {slug === "content-social" ? (
+        {slug === "seo-growth" ? (
+          <ServiceSearchPlaces
+            label={t("label")}
+            h1={h1}
+            tagline={tagline}
+            body={body}
+            items={includes}
+            places={t.raw(`pages.${slug}.places`) as { name: string; note: string }[]}
+            itemPlaces={t.raw(`pages.${slug}.itemPlaces`) as number[][]}
+            setHeading={t(`pages.${slug}.includesHeading`)}
+            setNote={t(`pages.${slug}.setCount`, { count: includes.length })}
+            measuredHeading={t(`pages.${slug}.measuredHeading`)}
+            measured={t.raw(`pages.${slug}.measured`) as string[]}
+            forHeading={t(`pages.${slug}.forHeading`)}
+            forText={t(`pages.${slug}.for`)}
+            cta={t("cta")}
+            nextHeading={t(`pages.${slug}.nextHeading`)}
+            nextSteps={t.raw(`pages.${slug}.nextSteps`) as string[]}
+            allServices={t("allServices")}
+          />
+        ) : slug === "content-social" ? (
           <ServiceContentMonth
             label={t("label")}
             h1={h1}
