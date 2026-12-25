@@ -1322,22 +1322,5 @@
       "clientAlt": "A website made by JalimX",
       "chainHeading": "Each one makes the next one easier to do well."
     }
-  },
-  "homeDoors": {
-    "heading": "Websites for businesses that sell a place, a stay or a day out.",
-    "foot": "Built from an empty file: no templates, no page builders. Fast, in as many languages as your guests speak, and written the way you sound.",
-    "doorOneKicker": "For tourism",
-    "doorOneTitle": "Tour operators, camps and villas",
-    "doorOneNote": "Six stops between a search and a booked night. Most of our work is here.",
-    "doorOneCta": "The tourism page",
-    "doorTwoKicker": "For everything else",
-    "doorTwoTitle": "Shops, clinics, restaurants, studios",
-    "doorTwoCta": "The four services",
-    "items": {
-      "web": "Web development",
-      "brand": "Brand & identity",
-      "content": "Content & social",
-      "seo": "SEO & growth"
-    }
   }
 }
