@@ -73,31 +73,49 @@ export function directLines({
   const lines: DirectLine[] = [];
 
   const digitsOf = (value: string) => value.replace(/\D/g, "");
-  const callDigits = phone ? digitsOf(phone) : "";
-  const alsoChats = Boolean(callDigits) && whatsapp.includes(callDigits);
 
-  if (phone) {
+  /*
+   * The calling line always exists.
+   *
+   * Production stores no separate phone field: both numbers arrive in the
+   * WhatsApp list. An earlier version only rendered the call when a phone
+   * setting was present, which meant the live page offered WhatsApp twice and
+   * no way to ring at all — the one thing this block exists to prevent. So the
+   * configured phone is used when there is one, and otherwise the first number
+   * in the list becomes the calling number: a WhatsApp number is a phone
+   * number, and it rings.
+   */
+  const callSource = phone?.trim() ? phone.trim() : whatsapp[0] ?? "";
+  const callDigits = digitsOf(callSource);
+  const alsoChats =
+    Boolean(callDigits) && whatsapp.some((digits) => digitsOf(digits) === callDigits);
+
+  if (callSource) {
     lines.push({
       key: "call",
       label: labels.call,
-      value: phone,
-      href: `tel:${phone.replace(/[^\d+]/g, "")}`,
-      // The dashboard lists the calling number among the WhatsApp numbers
-      // too. Saying so beats printing the same number twice under two labels.
+      value: phone?.trim() ? phone.trim() : formatPhone(callDigits),
+      href: `tel:+${callDigits}`,
+      // The same number takes WhatsApp as well. Saying so beats printing it
+      // twice under two labels.
       note: alsoChats ? `${labels.callNote} ${labels.callAlsoWhatsapp}` : labels.callNote,
     });
   }
 
-  whatsapp.filter((digits) => digits !== callDigits).forEach((digits, i) => {
-    lines.push({
-      key: `whatsapp-${i}`,
-      label: labels.whatsapp,
-      value: formatPhone(digits),
-      href: waLink(digits),
-      note: labels.whatsappNote,
-      external: true,
+  // Every other number, once, as WhatsApp. Compared on digits, because the
+  // settings can hold the same number formatted two ways.
+  whatsapp
+    .filter((digits) => digitsOf(digits) !== callDigits)
+    .forEach((digits, i) => {
+      lines.push({
+        key: `whatsapp-${i}`,
+        label: labels.whatsapp,
+        value: formatPhone(digits),
+        href: waLink(digits),
+        note: labels.whatsappNote,
+        external: true,
+      });
     });
-  });
 
   if (email) {
     lines.push({
