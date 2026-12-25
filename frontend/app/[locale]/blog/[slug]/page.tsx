@@ -86,7 +86,13 @@ export default async function PostPage({ params }: Params) {
       const next = v.blocks[i + 1];
       apparatus[block.role] = {
         heading: block.text,
-        items: next && next.type === "ul" ? next.items : [],
+        // A list where the note lists its method, a paragraph where it tells it.
+        items:
+          next && next.type === "ul"
+            ? next.items
+            : next && (next.type === "p" || next.type === "lead")
+              ? [next.text]
+              : [],
       };
       return;
     }
@@ -210,7 +216,7 @@ export default async function PostPage({ params }: Params) {
                         key={i}
                         className="mt-9 grid gap-6 border-y border-[var(--hairline)] py-6 lg:grid-cols-[minmax(0,1fr)_19rem] lg:gap-10"
                       >
-                        <ScoreChart {...v.chart} flush />
+                        <ScoreChart {...v.chart} locale={locale} flush />
                         <div className="flex flex-col gap-6">
                           {(["method", "limits"] as const).map((role) => {
                             const part = apparatus[role];

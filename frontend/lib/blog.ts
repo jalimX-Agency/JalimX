@@ -49,7 +49,24 @@ type Version = {
   inline?: Plate;
   /** How the figures were measured, printed in the title block. */
   method: string;
-  chart: { title: string; alt: string; caption: string; legendOurs: string; legendTheirs: string; bars: Bar[] };
+  /**
+   * The two figures the index prints beside the note. Needed when the chart is
+   * not a score out of 100 — an average of seconds is not a result, so a note
+   * measured in seconds states its own two numbers.
+   */
+  figures?: { label: string; value: string }[];
+  chart: {
+    title: string;
+    alt: string;
+    caption: string;
+    legendOurs: string;
+    legendTheirs: string;
+    /** What a full-width bar stands for. 100 when absent, a score out of 100. */
+    max?: number;
+    /** Printed after each value: "s" for seconds, nothing for a score. */
+    unit?: string;
+    bars: Bar[];
+  };
   title: string;
   description: string;
   blocks: Block[];
@@ -66,6 +83,243 @@ export type Post = {
 };
 
 export const POSTS: Post[] = [
+  {
+    slug: "one-photo-five-exports",
+    published: "2026-12-13",
+    minutes: 4,
+    en: {
+      chart: {
+        title: "Seconds before the photo is on screen",
+        max: 16.7,
+        unit: "s",
+        alt: "Bar chart of seconds until the photograph appears. Straight from the camera, 3.1 MB: 16.7 seconds. Resized to 2400 pixels: 4.7 seconds. WebP at 1600 pixels: 2.3 seconds. AVIF at 1600 pixels: 1.7 seconds. AVIF sized for the screen: 1.7 seconds.",
+        caption: "Lab Largest Contentful Paint in seconds, one page, Lighthouse mobile, simulated slow 4G, median of three runs, 13 December 2026.",
+        legendOurs: "Prepared for the web",
+        legendTheirs: "Straight from the camera",
+        bars: [
+          { label: "3.1 MB photo", score: 16.7, ours: false },
+          { label: "781 KB photo", score: 4.7, ours: false },
+          { label: "312 KB WebP", score: 2.3, ours: true },
+          { label: "168 KB AVIF", score: 1.7, ours: true },
+          { label: "AVIF, sized for the screen", score: 1.7, ours: true },
+        ],
+      },
+      cover: {
+        src: "/blog/plate-photo-exports.webp",
+        width: 1672,
+        height: 941,
+        alt: "Five copies of the same photograph, each one smaller than the last, lying on a sheet of paper with a steel ruler across them, one frame marked in orange.",
+        caption: "One photo, five exports",
+        note: "13 December 2026",
+      },
+      inline: {
+        src: "/blog/plate-photo-weight.webp",
+        width: 1013,
+        height: 1024,
+        alt: "Five cards of the same picture standing in a rack, each card thinner than the one before it.",
+        caption: "The same picture, five weights",
+        note: "Lighthouse mobile · median of three runs",
+      },
+      method: "Lab LCP: Lighthouse 13.8.0, mobile, simulated slow 4G, one page, median of three runs",
+      figures: [
+        { label: "Straight from the camera", value: "16.7 s" },
+        { label: "Prepared for the web", value: "1.7 s" },
+      ],
+      title: "Your best photo is 3 MB. Here is what that costs on a phone.",
+      description:
+        "One courtyard photo, exported five ways, measured on a simulated mid-range phone. Straight from the camera it takes 16.7 seconds to appear; prepared for the web, the same photo takes 1.7. The score moves from 75 to 100 while the wait falls by fifteen seconds, which is how a mid-range score hides a long wait.",
+      blocks: [
+        {
+          type: "lead",
+          text: "Most sites that are meant to bring enquiries open on one photograph: a courtyard, a room, a view, a vehicle, a table. We took one such photo, at the size a phone camera produces, exported it five ways, and measured the same page five times on a simulated mid-range phone. Nothing else on the page changed.",
+        },
+        { type: "h2", text: "The short version" },
+        {
+          type: "lead",
+          text: "Straight from the camera, the photo takes 16.7 seconds to appear. The same photo, exported for the web, appears in 1.7 seconds. Same picture, same page, same connection, fifteen seconds between them.",
+        },
+        {
+          type: "p",
+          text: "The performance score hides most of it. With the 3 MB file the page scores 75 out of 100, which the tool's own bands call “needs improvement”. What the number does not say is how long the wait really is: nobody waits seventeen seconds to see a picture of a pool.",
+        },
+        { type: "chart" },
+        { type: "h2", text: "What we did", role: "method" },
+        {
+          type: "p",
+          text: "One page: a heading, two short paragraphs, one photograph. Five copies of that page, identical except for the image. The first uses the file exactly as a phone produces it, 4032 pixels wide. The other four are exports of that same photo at smaller widths and in newer formats. Lighthouse 13.8.0 in mobile mode, simulated slow 4G, three runs per page, the median reported here. The photo is ours, the page is ours, and the raw results are kept.",
+        },
+        { type: "plate" },
+        {
+          type: "scores",
+          caption: "Each export, measured",
+          rows: [
+            { name: "Straight from the camera", detail: "4032 px wide, JPEG quality 92, 3,181 KB", score: "16.7 s" },
+            { name: "Resized to 2400 px", detail: "JPEG quality 80, 781 KB", score: "4.7 s" },
+            { name: "1600 px, WebP", detail: "quality 78, 312 KB", score: "2.3 s" },
+            { name: "1600 px, AVIF", detail: "quality 50, 168 KB", score: "1.7 s" },
+            { name: "1600 px, WebP, sized for the screen", detail: "640, 1080 and 1600 px files; the phone picked the 1080 one, 181 KB", score: "1.7 s" },
+          ],
+        },
+        { type: "h2", text: "Why the numbers move like that" },
+        {
+          type: "p",
+          text: "A 3 MB photo has to travel down a phone connection before anything appears on the screen, and on a slow connection that travel is most of the wait. Cutting the width to 1600 pixels removes detail a phone screen cannot show anyway. WebP and AVIF then store the same picture in fewer bytes, and the last export adds nothing visual at all: it simply lets the browser pick a smaller file for a smaller screen.",
+        },
+        { type: "h2", text: "What to ask for on your own site" },
+        {
+          type: "ul",
+          items: [
+            "1600 pixels on the long side, for every photo that goes on a page. A phone screen is 390 to 430 pixels wide, so 1600 still covers a high-density screen.",
+            "WebP, or AVIF where the host supports it. The same picture, roughly a fifth of the bytes.",
+            "Sized for the screen, so a phone downloads the small file instead of the big one.",
+            "The photo at the top of the page loads immediately; photos further down wait until the visitor scrolls to them.",
+            "Width and height written on every image, so the page does not jump while it loads.",
+            "The original file kept somewhere else, for print and for social. The website does not need it.",
+          ],
+        },
+        { type: "h2", text: "Where we are careful", role: "limits" },
+        {
+          type: "ul",
+          items: [
+            "These are laboratory numbers on a simulated connection, from one machine, on one day. A real visitor on a good connection will wait less, but the distance between the first row and the last one holds.",
+            "Our test page carried almost nothing else, so the photo dominates it. On a busy page the same photo still costs the same seconds; it is simply a smaller share of a longer wait.",
+            "The score compresses the difference. 75 and 100 are two numbers on the same scale, but they stand for 16.7 seconds and 1.7 seconds of waiting. A mid-range score can hide a long wait.",
+            "We build websites, so we are not a neutral judge. Anyone can repeat this test: same page, same photo, same tool.",
+          ],
+        },
+        { type: "h2", text: "Sources", role: "sources" },
+        {
+          type: "ul",
+          items: [
+            "How the Lighthouse performance score is calculated: developer.chrome.com/docs/lighthouse/performance/performance-scoring",
+            "Largest Contentful Paint thresholds: web.dev/articles/lcp",
+            "Performance score bands (0-49 poor, 50-89 needs improvement, 90-100 good): developer.chrome.com/docs/lighthouse/performance/performance-scoring",
+            "Our own measurements of 13 December 2026, raw results kept.",
+          ],
+        },
+        {
+          type: "p",
+          text: "If you want the five exports and the test page to run yourself, write to us and we will send them.",
+        },
+      ],
+    },
+    fr: {
+      chart: {
+        title: "Secondes avant que la photo apparaisse",
+        max: 16.7,
+        unit: "s",
+        alt: "Graphique du temps avant l'apparition de la photographie. Sortie d'appareil, 3,1 Mo : 16,7 secondes. Redimensionnée à 2400 pixels : 4,7 secondes. WebP à 1600 pixels : 2,3 secondes. AVIF à 1600 pixels : 1,7 seconde. AVIF dimensionné pour l’écran : 1,7 seconde.",
+        caption: "Largest Contentful Paint en laboratoire, en secondes, une page, Lighthouse mobile, 4G lente simulée, médiane de trois mesures, 13 décembre 2026.",
+        legendOurs: "Préparée pour le web",
+        legendTheirs: "Sortie d'appareil",
+        bars: [
+          { label: "photo 3,1 Mo", score: 16.7, ours: false },
+          { label: "photo 781 Ko", score: 4.7, ours: false },
+          { label: "312 Ko WebP", score: 2.3, ours: true },
+          { label: "168 Ko AVIF", score: 1.7, ours: true },
+          { label: "AVIF, dimensionné pour l’écran", score: 1.7, ours: true },
+        ],
+      },
+      cover: {
+        src: "/blog/plate-photo-exports.webp",
+        width: 1672,
+        height: 941,
+        alt: "Cinq copies de la même photographie, chacune plus petite que la précédente, posées sur une feuille avec un mètre métallique en travers, un cadre marqué en orange.",
+        caption: "Une photo, cinq exports",
+        note: "13 décembre 2026",
+      },
+      inline: {
+        src: "/blog/plate-photo-weight.webp",
+        width: 1013,
+        height: 1024,
+        alt: "Cinq fiches de la même image debout dans un râtelier, chacune plus fine que la précédente.",
+        caption: "La même image, cinq poids",
+        note: "Lighthouse mobile · médiane de trois mesures",
+      },
+      method: "LCP en laboratoire : Lighthouse 13.8.0, mobile, 4G lente simulée, une page, médiane de trois mesures",
+      figures: [
+        { label: "Sortie d'appareil", value: "16,7 s" },
+        { label: "Préparée pour le web", value: "1,7 s" },
+      ],
+      title: "Votre plus belle photo pèse 3 Mo. Voici ce que cela coûte sur un téléphone.",
+      description:
+        "Une photo de cour, exportée de cinq façons, mesurée sur un téléphone milieu de gamme simulé. Sortie d'appareil, elle met 16,7 secondes à apparaître ; préparée pour le web, la même photo met 1,7 seconde. Le score passe de 75 à 100 pendant que l'attente tombe de quinze secondes : voilà comment un score moyen cache une longue attente.",
+      blocks: [
+        {
+          type: "lead",
+          text: "La plupart des sites faits pour amener des demandes s'ouvrent sur une photographie : une cour, une chambre, une vue, un véhicule, une table. Nous avons pris une de ces photos, à la taille que produit un téléphone, nous l'avons exportée de cinq façons, et nous avons mesuré cinq fois la même page sur un téléphone milieu de gamme simulé. Rien d'autre sur la page n'a changé.",
+        },
+        { type: "h2", text: "La version courte" },
+        {
+          type: "lead",
+          text: "Sortie d'appareil, la photo met 16,7 secondes à apparaître. La même photo, exportée pour le web, apparaît en 1,7 seconde. Même image, même page, même connexion : quinze secondes d'écart.",
+        },
+        {
+          type: "p",
+          text: "Le score de performance cache l'essentiel. Avec le fichier de 3 Mo, la page marque 75 sur 100, ce que les bandes de l'outil appellent « à améliorer ». Ce que le chiffre ne dit pas, c'est la durée réelle de l'attente : personne n'attend dix-sept secondes pour voir une photo de piscine.",
+        },
+        { type: "chart" },
+        { type: "h2", text: "Ce que nous avons fait", role: "method" },
+        {
+          type: "p",
+          text: "Une page : un titre, deux courts paragraphes, une photographie. Cinq copies de cette page, identiques sauf l'image. La première utilise le fichier tel qu'un téléphone le produit, 4032 pixels de large. Les quatre autres sont des exports de la même photo, à des largeurs plus petites et dans des formats plus récents. Lighthouse 13.8.0 en mode mobile, 4G lente simulée, trois mesures par page, la médiane est celle publiée ici. La photo est la nôtre, la page est la nôtre, et les résultats bruts sont conservés.",
+        },
+        { type: "plate" },
+        {
+          type: "scores",
+          caption: "Chaque export, mesuré",
+          rows: [
+            { name: "Sortie d'appareil", detail: "4032 px de large, JPEG qualité 92, 3 181 Ko", score: "16,7 s" },
+            { name: "Redimensionnée à 2400 px", detail: "JPEG qualité 80, 781 Ko", score: "4,7 s" },
+            { name: "1600 px, WebP", detail: "qualité 78, 312 Ko", score: "2,3 s" },
+            { name: "1600 px, AVIF", detail: "qualité 50, 168 Ko", score: "1,7 s" },
+            { name: "1600 px, WebP, dimensionné pour l’écran", detail: "fichiers de 640, 1080 et 1600 px ; le téléphone a pris celui de 1080, 181 Ko", score: "1,7 s" },
+          ],
+        },
+        { type: "h2", text: "Pourquoi les chiffres bougent ainsi" },
+        {
+          type: "p",
+          text: "Une photo de 3 Mo doit descendre une connexion mobile avant que quoi que ce soit apparaisse à l'écran, et sur une connexion lente ce trajet fait l'essentiel de l'attente. Réduire la largeur à 1600 pixels enlève des détails qu'un écran de téléphone ne peut pas montrer de toute façon. WebP et AVIF stockent ensuite la même image en moins d'octets, et le dernier export n'ajoute rien de visuel : il laisse simplement le navigateur choisir un fichier plus petit pour un écran plus petit.",
+        },
+        { type: "h2", text: "Ce qu'il faut demander pour votre site" },
+        {
+          type: "ul",
+          items: [
+            "1600 pixels sur le grand côté, pour chaque photo mise en ligne. Un écran de téléphone fait 390 à 430 pixels de large, donc 1600 couvre encore un écran à haute densité.",
+            "Du WebP, ou de l'AVIF quand l'hébergeur le permet. La même image, environ un cinquième des octets.",
+            "Un dimensionnement pour l'écran, pour qu'un téléphone télécharge le petit fichier et non le gros.",
+            "La photo en haut de page se charge tout de suite ; celles du bas attendent que le visiteur descende.",
+            "La largeur et la hauteur écrites sur chaque image, pour que la page ne saute pas pendant le chargement.",
+            "Le fichier d'origine gardé ailleurs, pour l'impression et les réseaux. Le site n'en a pas besoin.",
+          ],
+        },
+        { type: "h2", text: "Là où nous restons prudents", role: "limits" },
+        {
+          type: "ul",
+          items: [
+            "Ce sont des chiffres de laboratoire, sur une connexion simulée, depuis une seule machine, un seul jour. Un vrai visiteur sur une bonne connexion attendra moins, mais l'écart entre la première ligne et la dernière tient.",
+            "Notre page de test ne portait presque rien d'autre, donc la photo la domine. Sur une page chargée, la même photo coûte toujours les mêmes secondes ; elle représente simplement une part plus petite d'une attente plus longue.",
+            "Le score écrase la différence. 75 et 100 sont deux nombres de la même échelle, mais ils valent 16,7 secondes et 1,7 seconde d'attente. Un score moyen peut cacher une longue attente.",
+            "Nous construisons des sites, nous ne sommes donc pas un juge neutre. Chacun peut refaire ce test : même page, même photo, même outil.",
+          ],
+        },
+        { type: "h2", text: "Sources", role: "sources" },
+        {
+          type: "ul",
+          items: [
+            "Calcul du score de performance Lighthouse : developer.chrome.com/docs/lighthouse/performance/performance-scoring",
+            "Seuils du Largest Contentful Paint : web.dev/articles/lcp",
+            "Bandes du score de performance (0-49 faible, 50-89 à améliorer, 90-100 bon) : developer.chrome.com/docs/lighthouse/performance/performance-scoring",
+            "Nos propres mesures du 13 décembre 2026, résultats bruts conservés.",
+          ],
+        },
+        {
+          type: "p",
+          text: "Si vous voulez les cinq exports et la page de test pour refaire la mesure, écrivez-nous et nous vous les envoyons.",
+        },
+      ],
+    },
+  },
   {
     slug: "we-tested-our-sites-against-template-sites",
     published: "2026-12-08",
