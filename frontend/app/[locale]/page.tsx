@@ -3,13 +3,12 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 
 import { ClosingBlock } from "@/components/site/footer";
 import { Header } from "@/components/site/header";
-import { CinematicHero } from "@/components/site/cinematic-hero";
+import { HomeDoors } from "@/components/site/home-doors";
 import { HomeMotion } from "@/components/site/home-motion";
 import { ClientStrip } from "@/components/site/client-strip";
 import { ProcessSection } from "@/components/site/process-section";
 import {
   BomSection,
-  HeroSheet,
   LayersSheet,
   RegisterSection,
   StampSection,
@@ -113,7 +112,7 @@ export default async function Home({
   const { locale } = await params;
   setRequestLocale(locale);
 
-  const hero = await getTranslations("hero");
+  const doors = await getTranslations("homeDoors");
   const nav = await getTranslations("nav");
 
   const [settings, services, published, testimonials, shots] = await Promise.all([
@@ -134,15 +133,27 @@ export default async function Home({
       <div className="surface-light">
         <Header />
         <main>
-          <CinematicHero
-            headline={tr(pick(settings, "hero_headline", FALLBACK.headline), active)}
-            body={tr(pick(settings, "hero_body", FALLBACK.body), active)}
-            sheet={<HeroSheet />}
-            labels={{
-              eyebrow: hero("eyebrow"),
-              cta: nav("cta"),
-              seeWork: hero("seeWork"),
+          <HomeDoors
+            heading={doors("heading")}
+            foot={doors("foot")}
+            cta={nav("cta")}
+            doorOne={{
+              kicker: doors("doorOneKicker"),
+              title: doors("doorOneTitle"),
+              note: doors("doorOneNote"),
+              cta: doors("doorOneCta"),
             }}
+            doorTwo={{
+              kicker: doors("doorTwoKicker"),
+              title: doors("doorTwoTitle"),
+              cta: doors("doorTwoCta"),
+            }}
+            items={[
+              { ref: "JX-W01", name: doors("items.web") },
+              { ref: "JX-B02", name: doors("items.brand") },
+              { ref: "JX-C03", name: doors("items.content") },
+              { ref: "JX-S04", name: doors("items.seo") },
+            ]}
           />
           <div className="mx-auto max-w-6xl px-6 pb-24 pt-20 sm:px-10 md:pb-28">
             <ClientStrip projects={published} />

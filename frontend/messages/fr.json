@@ -1166,5 +1166,22 @@
       "clientAlt": "Un site réalisé par JalimX",
       "chainHeading": "Chacune facilite la suivante."
     }
+  },
+  "homeDoors": {
+    "heading": "Des sites pour les entreprises qui vendent un lieu, un séjour ou une journée.",
+    "foot": "Construit à partir d'un fichier vide : sans gabarit, sans page builder. Rapide, dans toutes les langues que parlent vos clients, et écrit comme vous parlez.",
+    "doorOneKicker": "Pour le tourisme",
+    "doorOneTitle": "Tour-opérateurs, camps et villas",
+    "doorOneNote": "Six étapes entre une recherche et une nuit réservée. L'essentiel de notre travail est là.",
+    "doorOneCta": "La page tourisme",
+    "doorTwoKicker": "Pour tout le reste",
+    "doorTwoTitle": "Commerces, cabinets, restaurants, studios",
+    "doorTwoCta": "Les quatre services",
+    "items": {
+      "web": "Développement web",
+      "brand": "Marque & identité",
+      "content": "Contenu & réseaux",
+      "seo": "Référencement & croissance"
+    }
   }
 }
