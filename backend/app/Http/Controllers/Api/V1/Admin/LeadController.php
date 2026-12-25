@@ -80,6 +80,9 @@ class LeadController extends Controller
         if (array_key_exists('is_read', $validated)) {
             $lead->read_at = $validated['is_read'] ? ($lead->read_at ?? now()) : null;
             unset($validated['is_read']);
+        } elseif (array_key_exists('status', $validated) && $validated['status'] !== 'new') {
+            // Moving a lead along means it was seen: it stops counting as unread.
+            $lead->read_at ??= now();
         }
 
         $lead->fill($validated)->save();

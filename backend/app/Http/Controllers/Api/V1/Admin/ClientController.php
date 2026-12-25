@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Api\V1\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\ClientResource;
+use App\Http\Resources\DocumentResource;
 use App\Models\Client;
+use App\Models\Document;
 use App\Models\Lead;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -59,7 +61,63 @@ class ClientController extends Controller
             ->paginate(1000)
             ->withQueryString();
 
+        if ($request->user()->can('money.view')) {
+            $owed = $this->owed($request);
+            $clients->getCollection()->each(fn (Client $c) => $c->setAttribute('owed_summary', $owed[$c->id] ?? []));
+        }
+
         return ClientResource::collection($clients);
+    }
+
+    /**
+     * What each client still owes on issued invoices, per currency, and how
+     * much of it is past due. Same arithmetic as the invoice itself; the
+     * credit notes are read in one go rather than once per invoice.
+     *
+     * @return array<int, list<array{currency: string, due: string, late: string}>>
+     */
+    private function owed(Request $request): array
+    {
+        $invoices = \App\Support\ClientScope::apply(Document::query(), $request->user(), 'client_id', null, 'money')
+            ->whereNotNull('client_id')
+            ->where('type', 'invoice')
+            ->where('status', 'sent')
+            ->with('items', 'payments')
+            ->get();
+
+        $credited = Document::query()
+            ->where('type', 'credit_note')
+            ->where('status', 'sent')
+            ->whereIn('credit_for_id', $invoices->pluck('id'))
+            ->with('items')
+            ->get()
+            ->groupBy('credit_for_id')
+            ->map(fn ($notes) => $notes->sum(fn (Document $n) => $n->totalCentimes()));
+
+        $today = now()->startOfDay();
+        $sums = [];
+
+        foreach ($invoices as $invoice) {
+            $due = $invoice->totalCentimes() - $invoice->paidCentimes() - (int) ($credited[$invoice->id] ?? 0);
+            if ($due <= 0) {
+                continue;
+            }
+            $sums[$invoice->client_id][$invoice->currency] ??= ['due' => 0, 'late' => 0];
+            $sums[$invoice->client_id][$invoice->currency]['due'] += $due;
+            if ($invoice->due_date?->isBefore($today)) {
+                $sums[$invoice->client_id][$invoice->currency]['late'] += $due;
+            }
+        }
+
+        return array_map(fn (array $byCurrency) => array_map(
+            fn (string $currency, array $s) => [
+                'currency' => $currency,
+                'due' => DocumentResource::amount($s['due']),
+                'late' => DocumentResource::amount($s['late']),
+            ],
+            array_keys($byCurrency),
+            $byCurrency,
+        ), $sums);
     }
 
     public function store(Request $request): JsonResponse

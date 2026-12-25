@@ -705,12 +705,7 @@ class DocumentController extends Controller
                 // vanishing between the two invoices.
                 'unit_price' => intdiv($budget, 2) / 100,
             ],
-            'balance' => [
-                'position' => 0,
-                'description' => "Balance — 50% of {$engagement->title}",
-                'quantity' => 1,
-                'unit_price' => ($budget - intdiv($budget, 2)) / 100,
-            ],
+            'balance' => $this->balanceLine($engagement, $budget),
             'full' => [
                 'position' => 0,
                 'description' => $engagement->title,
@@ -731,6 +726,43 @@ class DocumentController extends Controller
                 ],
             default => null,
         };
+    }
+
+    /**
+     * The rest of the budget. Usually the other half; when something else was
+     * billed on this work already, what is really left of it.
+     *
+     * @return array<string, mixed>
+     */
+    private function balanceLine(Engagement $engagement, int $budget): array
+    {
+        $half = $budget - intdiv($budget, 2);
+
+        // Drafts count: they are about to be sent. Before any discount, because
+        // a discount given is not budget still to bill.
+        $invoices = Document::query()
+            ->where('engagement_id', $engagement->id)
+            ->where('type', 'invoice')
+            ->where('status', '!=', 'cancelled')
+            ->with('items')
+            ->get();
+        $credits = Document::query()
+            ->whereIn('credit_for_id', $invoices->pluck('id'))
+            ->where('type', 'credit_note')
+            ->where('status', 'sent')
+            ->with('items')
+            ->get();
+        $billed = $invoices->sum(fn (Document $d) => $d->grossCentimes()) - $credits->sum(fn (Document $d) => $d->grossCentimes());
+        $left = $billed > 0 && $billed < $budget ? $budget - $billed : $half;
+
+        return [
+            'position' => 0,
+            'description' => $left === $half
+                ? "Balance — 50% of {$engagement->title}"
+                : "Balance of {$engagement->title}",
+            'quantity' => 1,
+            'unit_price' => $left / 100,
+        ];
     }
 
     private function refuseUnlessDraft(Document $document): void

@@ -40,6 +40,8 @@ class ClientResource extends JsonResource
                 $this->whenLoaded('engagements')
             ),
             'engagements_count' => $this->whenCounted('engagements'),
+            // Only in the list, and only for someone allowed to see money.
+            'owed' => $this->whenHas('owed_summary'),
             'documents' => DocumentResource::collection($this->whenLoaded('documents')),
             /*
              * Logins, listed without their secrets: the list only needs to
