@@ -699,7 +699,14 @@
             "q": "What does it cost?",
             "a": "It depends on the project. After a short call you receive a written scope with a fixed price."
           }
-        ]
+        ],
+        "nextHeading": "How it starts",
+        "nextSteps": [
+          "One call: what the business sells, and to whom.",
+          "A written scope and a fixed price.",
+          "The set, delivered with its guide."
+        ],
+        "setCount": "Five parts"
       },
       "content-social": {
         "includesHeading": "What the work includes",

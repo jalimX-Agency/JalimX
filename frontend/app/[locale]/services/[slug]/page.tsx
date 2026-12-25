@@ -5,6 +5,7 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { ClosingBlock } from "@/components/site/footer";
 import { Header } from "@/components/site/header";
 import { JsonLd } from "@/components/site/json-ld";
+import { ServiceBrandKit } from "@/components/site/service-brand-kit";
 import { ServiceFigure } from "@/components/site/service-figure";
 import { WorkSection } from "@/components/site/work-section";
 import { Link } from "@/i18n/navigation";
@@ -155,6 +156,24 @@ export default async function ServicePage({ params }: Params) {
       <div className="surface-light">
         <Header />
 
+        {slug === "brand-identity" ? (
+          <ServiceBrandKit
+            title={title}
+            label={t("label")}
+            h1={h1}
+            tagline={tagline}
+            body={body}
+            items={includes}
+            forHeading={t(`pages.${slug}.forHeading`)}
+            forText={t(`pages.${slug}.for`)}
+            cta={t("cta")}
+            setHeading={t(`pages.${slug}.includesHeading`)}
+            setNote={t(`pages.${slug}.setCount`)}
+            nextHeading={t(`pages.${slug}.nextHeading`)}
+            nextSteps={t.raw(`pages.${slug}.nextSteps`) as string[]}
+            allServices={t("allServices")}
+          />
+        ) : (
         <main className="mx-auto max-w-6xl px-6 py-16 sm:px-10 md:py-24">
           <header>
             <Link
@@ -230,6 +249,7 @@ export default async function ServicePage({ params }: Params) {
             )}
           </section>
         </main>
+        )}
 
         {proof.length > 0 && (
           <>

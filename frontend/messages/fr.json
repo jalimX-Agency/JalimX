@@ -699,7 +699,14 @@
             "q": "Combien ça coûte ?",
             "a": "Cela dépend du projet. Après un court appel, vous recevez un cadrage écrit à prix ferme."
           }
-        ]
+        ],
+        "nextHeading": "Comment ça commence",
+        "nextSteps": [
+          "Un appel : ce que l'entreprise vend, et à qui.",
+          "Un périmètre écrit et un prix fixe.",
+          "L'ensemble, livré avec son guide."
+        ],
+        "setCount": "Cinq parties"
       },
       "content-social": {
         "includesHeading": "Ce que comprend le travail",
