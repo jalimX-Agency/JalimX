@@ -128,7 +128,20 @@
       "phoneInvalid": "Saisissez un numéro de téléphone valide, avec l'indicatif du pays."
     },
     "costHeading": "Ce que ça coûte de se renseigner",
-    "costBody": "Rien. L'appel et le document de cadrage sont gratuits, et vous ne payez rien tant que vous n'avez pas accepté un prix fixe."
+    "costBody": "Rien. L'appel et le document de cadrage précèdent tout paiement, et vous ne payez rien tant que vous n'avez pas accepté un prix fixe.",
+    "channelCall": "Appeler",
+    "channelCallNote": "Un appel téléphonique, pas une visio.",
+    "channelWhatsapp": "WhatsApp",
+    "channelWhatsappNote": "Écrivez, ou envoyez une photo du site que vous avez aujourd'hui.",
+    "channelEmail": "E-mail",
+    "channelEmailNote": "Pour tout ce qui a des pièces jointes.",
+    "specimenTitle": "Le document de cadrage",
+    "specimen1": "Chaque page, nommée",
+    "specimen2": "Chaque fonctionnalité, décrite",
+    "specimen3": "Ce qui n'est explicitement pas inclus",
+    "specimen4": "Un prix ferme",
+    "specimenNote": "Écrit, pas esquissé. À vous, et à montrer à un autre studio pour comparer.",
+    "channelCallAlsoWhatsapp": "Il reçoit aussi WhatsApp."
   },
   "about": {
     "title": "À propos",

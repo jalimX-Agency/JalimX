@@ -3,14 +3,14 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 
 import { PlottedHeadline } from "@/components/motion/plotted-headline";
 import { ContactForm } from "@/components/site/contact-form";
-import { WhatsAppLinks } from "@/components/site/whatsapp-links";
+import { DirectLines, directLines } from "@/components/site/direct-lines";
+import { ScopeSpecimen } from "@/components/site/scope-specimen";
 import { ClosingBlock } from "@/components/site/footer";
 import { Header } from "@/components/site/header";
 import { routing } from "@/i18n/routing";
 import type { Locale, Service } from "@/lib/api/client";
 import { api } from "@/lib/api/client";
 import { pageAlternates, pageOpenGraph } from "@/lib/seo";
-import { placeLabel } from "@/lib/location";
 import { numbers, text } from "@/lib/settings";
 import { degrade } from "@/lib/api/degrade";
 
@@ -56,7 +56,6 @@ export default async function ContactPage({
   setRequestLocale(locale);
 
   const t = await getTranslations("contact");
-  const country = (await getTranslations("footer"))("country");
   const active = locale as Locale;
 
   const [services, settings] = await Promise.all([
@@ -69,7 +68,33 @@ export default async function ContactPage({
   const whatsapp = numbers(settings, "contact_whatsapp");
   const location = text(settings, "contact_location");
 
-  const steps = [t("next1"), t("next2"), t("next3")];
+  /*
+   * The reply is the promise above the form, so the list below it starts after
+   * the reply: a call, then a scope. Numbering it from the promise would print
+   * the same sentence twice on one screen and put a hole in the count.
+   */
+  const steps = [t("next2"), t("next3")];
+
+  const lines = directLines({
+    email,
+    phone,
+    whatsapp,
+    labels: {
+      call: t("channelCall"),
+      callNote: t("channelCallNote"),
+      whatsapp: t("channelWhatsapp"),
+      whatsappNote: t("channelWhatsappNote"),
+      email: t("channelEmail"),
+      emailNote: t("channelEmailNote"),
+      callAlsoWhatsapp: t("channelCallAlsoWhatsapp"),
+    },
+  });
+
+  const specimen = {
+    title: t("specimenTitle"),
+    rows: [t("specimen1"), t("specimen2"), t("specimen3"), t("specimen4")],
+    note: t("specimenNote"),
+  };
 
   /*
    * Broken at the width the headline actually wants rather than left to wrap,
@@ -92,20 +117,40 @@ export default async function ContactPage({
         <Header />
 
         <main className="mx-auto max-w-6xl px-6 py-16 sm:px-10 md:py-24">
-          <div className="grid gap-14 lg:grid-cols-[1fr_minmax(0,38%)] lg:gap-20">
-            <div>
-              {/* The pen writes it, the same as the sheet on /approach. The
-                  form's own rules were too quiet to carry the page on their
-                  own, and this line is the one worth arriving on. */}
-              <PlottedHeadline
-                className="font-display text-[clamp(2.4rem,5.5vw,3.8rem)] font-semibold leading-[1.02] tracking-[-0.02em]"
-                lines={headingLines}
-                delay={0.25}
-              />
+          <header className="max-w-[54ch]">
+            {/* The pen writes it, the same as the sheet on /approach. The
+                form's own rules were too quiet to carry the page on their
+                own, and this line is the one worth arriving on. */}
+            <PlottedHeadline
+              className="font-display text-[clamp(2.4rem,5.5vw,3.8rem)] font-semibold leading-[1.02] tracking-[-0.02em]"
+              lines={headingLines}
+              delay={0.25}
+            />
 
-              <p className="mt-7 max-w-[52ch] text-lg leading-relaxed text-[var(--fg-dim)]">
-                {t("intro")}
-              </p>
+            <p className="mt-7 text-lg leading-relaxed text-[var(--fg-dim)]">
+              {t("intro")}
+            </p>
+
+            {/* The promise sits above the form rather than in the margin
+                beside it: it is the answer to the question that decides
+                whether anyone fills the form at all. */}
+            <p className="mt-8 flex items-baseline gap-3 font-display text-lg font-semibold tracking-tight">
+              <span
+                aria-hidden="true"
+                className="inline-block h-2 w-2 shrink-0 rounded-full bg-[var(--link)]"
+              />
+              {t("next1")}
+            </p>
+          </header>
+
+          <div className="mt-14 grid gap-14 lg:grid-cols-[1fr_minmax(0,36%)] lg:gap-20">
+            <div>
+              {/* The numbers before the fields: someone who would rather call
+                  should not have to scroll past a form to find out that they
+                  can. */}
+              {lines.length > 0 && (
+                <DirectLines lines={lines} />
+              )}
 
               <div className="mt-12">
                 <ContactForm services={services} locale={active} />
@@ -132,6 +177,9 @@ export default async function ContactPage({
                 </ol>
               </div>
 
+              {/* The third step, shown: the document the call ends in. */}
+              <ScopeSpecimen {...specimen} />
+
               <div>
                 <h2 className="font-mono text-[0.68rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
                   {t("costHeading")}
@@ -141,40 +189,6 @@ export default async function ContactPage({
                 </p>
               </div>
 
-              {(email || phone || whatsapp.length > 0 || location) && (
-                <div>
-                  <h2 className="font-mono text-[0.68rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
-                    {t("directHeading")}
-                  </h2>
-                  <address className="mt-5 flex flex-col gap-2 not-italic text-sm">
-                    {email && (
-                      <a
-                        href={`mailto:${email}`}
-                        className="text-[var(--link)] underline-offset-4 hover:underline"
-                      >
-                        {email}
-                      </a>
-                    )}
-                    {phone && (
-                      <a
-                        href={`tel:${phone.replace(/\s/g, "")}`}
-                        className="text-[var(--fg-dim)] hover:text-[var(--fg)]"
-                      >
-                        {phone}
-                      </a>
-                    )}
-                    <WhatsAppLinks
-                      numbers={whatsapp}
-                      className="text-[var(--fg-dim)] hover:text-[var(--fg)]"
-                    />
-                    {location && (
-                      <span className="text-[var(--fg-faint)]">
-                        {placeLabel(location, country)}
-                      </span>
-                    )}
-                  </address>
-                </div>
-              )}
             </aside>
           </div>
         </main>
