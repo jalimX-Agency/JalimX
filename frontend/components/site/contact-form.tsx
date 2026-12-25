@@ -211,6 +211,9 @@ export function ContactForm({ services, locale, email }: Props) {
       ? (Object.fromEntries(new FormData(formEl.current).entries()) as Record<string, string>)
       : values;
 
+  // Rebuilt from the live form at the moment the link is used, so the two
+  // Radix selects cannot leave the mail behind: they write to a hidden
+  // native select, which fires change rather than input.
   const mailto = mailtoFor(values);
 
   return (
@@ -218,6 +221,10 @@ export function ContactForm({ services, locale, email }: Props) {
       ref={formEl}
       onSubmit={onSubmit}
       onInput={(event) => {
+        const data = new FormData(event.currentTarget);
+        setValues(Object.fromEntries(data.entries()) as Record<string, string>);
+      }}
+      onChange={(event) => {
         const data = new FormData(event.currentTarget);
         setValues(Object.fromEntries(data.entries()) as Record<string, string>);
       }}
@@ -352,7 +359,13 @@ export function ContactForm({ services, locale, email }: Props) {
 
       <div className="flex flex-wrap items-center gap-5">
         {checkBlocked ? (
-          <a href={mailto} className="cta">
+          <a
+            href={mailto}
+            onClick={(event) => {
+              event.currentTarget.setAttribute("href", mailtoFor(readFields()));
+            }}
+            className="cta"
+          >
             {t("fallbackAction")}
           </a>
         ) : (
