@@ -128,7 +128,20 @@
       "phoneInvalid": "Enter a valid phone number, with its country code."
     },
     "costHeading": "What it costs to find out",
-    "costBody": "Nothing. The call and the written scope are free, and you pay nothing until you have accepted a fixed price."
+    "costBody": "Nothing. The call and the written scope come before any payment, and you pay nothing until you have accepted a fixed price.",
+    "channelCall": "Call",
+    "channelCallNote": "A phone call, not a video meeting.",
+    "channelWhatsapp": "WhatsApp",
+    "channelWhatsappNote": "Write, or send a photo of the site you have now.",
+    "channelEmail": "Email",
+    "channelEmailNote": "For anything with attachments.",
+    "specimenTitle": "The scope document",
+    "specimen1": "Every page, named",
+    "specimen2": "Every feature, described",
+    "specimen3": "What is explicitly not included",
+    "specimen4": "One fixed price",
+    "specimenNote": "Written, not sketched. Yours to keep, and yours to hand to another studio for a comparable quote.",
+    "channelCallAlsoWhatsapp": "It takes WhatsApp too."
   },
   "about": {
     "title": "About",
