@@ -136,7 +136,7 @@ export function BlogLog({ posts, lang, labels }: Props) {
                     belongs to. It is the note's evidence and the reason the
                     row is open. */}
                 <div className="mt-8 grid gap-6 md:grid-cols-[1fr_minmax(0,20rem)] md:gap-12">
-                  <ScoreChart {...v.chart} flush />
+                  <ScoreChart {...v.chart} locale={lang} flush />
                   <dl className="self-start rounded-[3px] border border-[var(--hairline)] bg-[var(--panel)]">
                     {result.stated?.map((figure) => (
                       <div
