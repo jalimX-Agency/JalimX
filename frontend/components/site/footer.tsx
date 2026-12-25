@@ -3,6 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { JxMark } from "@/components/brand/logo";
 import { WhatsAppLinks } from "@/components/site/whatsapp-links";
 import { Link } from "@/i18n/navigation";
+import { placeLabel } from "@/lib/location";
 
 /**
  * The closing block: call to action and footer share one dark surface.
@@ -132,7 +133,9 @@ export async function ClosingBlock({
                 className="text-sm text-[var(--fg-dim)] hover:text-[var(--fg)]"
               />
               {location && (
-                <span className="text-sm text-[var(--fg-faint)]">{location}</span>
+                <span className="text-sm text-[var(--fg-faint)]">
+                  {placeLabel(location, f("country"))}
+                </span>
               )}
             </address>
           </div>

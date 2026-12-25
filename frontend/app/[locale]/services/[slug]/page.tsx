@@ -6,6 +6,7 @@ import { ClosingBlock } from "@/components/site/footer";
 import { Header } from "@/components/site/header";
 import { JsonLd } from "@/components/site/json-ld";
 import { ServiceBrandKit } from "@/components/site/service-brand-kit";
+import { ServiceContentMonth } from "@/components/site/service-content-month";
 import { ServiceFigure } from "@/components/site/service-figure";
 import { WorkSection } from "@/components/site/work-section";
 import { Link } from "@/i18n/navigation";
@@ -156,7 +157,27 @@ export default async function ServicePage({ params }: Params) {
       <div className="surface-light">
         <Header />
 
-        {slug === "brand-identity" ? (
+        {slug === "content-social" ? (
+          <ServiceContentMonth
+            label={t("label")}
+            h1={h1}
+            tagline={tagline}
+            body={body}
+            items={includes}
+            forHeading={t(`pages.${slug}.forHeading`)}
+            forText={t(`pages.${slug}.for`)}
+            cta={t("cta")}
+            setHeading={t(`pages.${slug}.includesHeading`)}
+            setNote={t(`pages.${slug}.setCount`)}
+            nextHeading={t(`pages.${slug}.nextHeading`)}
+            nextSteps={t.raw(`pages.${slug}.nextSteps`) as string[]}
+            allServices={t("allServices")}
+            monthHeading={t(`pages.${slug}.monthHeading`)}
+            monthNote={t(`pages.${slug}.monthNote`)}
+            monthDays={t.raw(`pages.${slug}.monthDays`) as string[]}
+            monthCells={t.raw(`pages.${slug}.monthCells`) as { day: number; part: number; label: string; format: string }[]}
+          />
+        ) : slug === "brand-identity" ? (
           <ServiceBrandKit
             title={title}
             label={t("label")}
