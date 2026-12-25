@@ -53,6 +53,22 @@ export async function generateMetadata({
   };
 }
 
+/**
+ * The work index prints what a project is, not what it costs.
+ *
+ * A nightly rate is the client's commercial figure. It belongs on the case
+ * study, next to the rest of the client's own record, not on an index card
+ * whose job is to get a buyer into that case study. Matched on the value
+ * rather than the label: the label is prose and translated, the amount is a
+ * number with a currency on it, and the other figures a project carries
+ * (rooms, languages, metres) have neither.
+ */
+function isMoney(value: string): boolean {
+  return /(?:[€$£¥]\s?\d)|(?:\d[\d.,]*\s?[€$£¥])|(?:\b(?:EUR|USD|GBP|MAD|AED)\s?\d)|(?:\d[\d.,]*\s?(?:EUR|USD|GBP|MAD|AED)\b)/i.test(
+    value
+  );
+}
+
 async function getProjects(): Promise<Project[]> {
   try {
     return await api.projects.list();
@@ -158,7 +174,10 @@ export default async function WorkPage({
                   shotFor(shots, project.slug, "full") ??
                   shotFor(shots, project.slug, "desktop");
 
-                const metrics = project.metrics ?? [];
+                // A rate is money, and money is not what this page is for.
+                const metrics = (project.metrics ?? []).filter(
+                  (metric) => !isMoney(metric.value)
+                );
 
                 return (
                   <li key={project.slug}>
