@@ -78,6 +78,7 @@ export function ContactForm({ services, locale, email }: Props) {
     return () => clearTimeout(id);
   }, [guarded, token, checkUnavailable]);
   const widget = useRef<TurnstileHandle | null>(null);
+  const formEl = useRef<HTMLFormElement | null>(null);
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -166,30 +167,64 @@ export function ContactForm({ services, locale, email }: Props) {
   const checkBlocked = guarded && !token && (checkUnavailable || checkStalled);
 
   /*
-   * What the fallback sends. Built from the fields as they are typed, so the
-   * visitor's own words arrive in the mail client rather than an empty message
-   * asking them to type it all again.
+   * What the fallback sends. Built from the form's own fields at the moment
+   * the link is used, not from state: the two selects are Radix controls that
+   * write to a hidden native select, and a programmatic change there fires no
+   * input event, so state can lag behind what the visitor picked. The payload
+   * is untouched and still carries the values.
    */
-  const mailBody = [
-    `${t("name")}: ${values.name ?? ""}`,
-    `${t("email")}: ${values.email ?? ""}`,
-    `${t("phone")}: ${values.phone ?? ""}`,
-    `${t("company")}: ${values.company ?? ""}`,
-    `${t("service")}: ${values.service_interest ?? ""}`,
-    `${t("budget")}: ${values.budget_range ?? ""}`,
-    "",
-    `${t("message")}:`,
-    values.message ?? "",
-  ].join("\n");
+  const chosenService = (slug?: string) => {
+    if (!slug) return "";
+    const match = services.find((service) => service.slug === slug);
+    return match ? pickLocale(match.title, locale) : slug;
+  };
 
-  const mailto = `mailto:${email ?? ""}?subject=${encodeURIComponent(
-    t("fallbackSubject")
-  )}&body=${encodeURIComponent(mailBody)}`;
+  const chosenBudget = (value?: string) => {
+    if (!value) return "";
+    // The budget options carry their own label as the value, so this is only a
+    // guard for the day one of them carries a key instead.
+    return (BUDGET_KEYS as readonly string[]).includes(value)
+      ? t(`budgets.${value}`)
+      : value;
+  };
+
+  const mailtoFor = (fields: Record<string, string>) => {
+    const body = [
+      `${t("name")}: ${fields.name ?? ""}`,
+      `${t("email")}: ${fields.email ?? ""}`,
+      `${t("phone")}: ${fields.phone ?? ""}`,
+      `${t("company")}: ${fields.company ?? ""}`,
+      `${t("service")}: ${chosenService(fields.service_interest)}`,
+      `${t("budget")}: ${chosenBudget(fields.budget_range)}`,
+      "",
+      `${t("message")}:`,
+      fields.message ?? "",
+    ].join("\n");
+
+    return `mailto:${email ?? ""}?subject=${encodeURIComponent(
+      t("fallbackSubject")
+    )}&body=${encodeURIComponent(body)}`;
+  };
+
+  const readFields = (): Record<string, string> =>
+    formEl.current
+      ? (Object.fromEntries(new FormData(formEl.current).entries()) as Record<string, string>)
+      : values;
+
+  // Rebuilt from the live form at the moment the link is used, so the two
+  // Radix selects cannot leave the mail behind: they write to a hidden
+  // native select, which fires change rather than input.
+  const mailto = mailtoFor(values);
 
   return (
     <form
+      ref={formEl}
       onSubmit={onSubmit}
       onInput={(event) => {
+        const data = new FormData(event.currentTarget);
+        setValues(Object.fromEntries(data.entries()) as Record<string, string>);
+      }}
+      onChange={(event) => {
         const data = new FormData(event.currentTarget);
         setValues(Object.fromEntries(data.entries()) as Record<string, string>);
       }}
@@ -324,7 +359,13 @@ export function ContactForm({ services, locale, email }: Props) {
 
       <div className="flex flex-wrap items-center gap-5">
         {checkBlocked ? (
-          <a href={mailto} className="cta">
+          <a
+            href={mailto}
+            onClick={(event) => {
+              event.currentTarget.setAttribute("href", mailtoFor(readFields()));
+            }}
+            className="cta"
+          >
             {t("fallbackAction")}
           </a>
         ) : (
