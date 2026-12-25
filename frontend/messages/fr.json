@@ -192,7 +192,13 @@
     },
     "deeperHeading": "Comment se déroule vraiment un projet",
     "deeperBody": "Chaque étape, ce dont nous avons besoin de vous à chacune, et combien de temps elle prend à peu près.",
-    "deeperLink": "Voir le processus"
+    "deeperLink": "Voir le processus",
+    "proofHeading": "Rien de tout cela n'est à prendre pour argent comptant.",
+    "proofBody": "Chaque règle ci-dessus est sur un site que vous pouvez ouvrir : sa vitesse sur un téléphone, qui possède le code, où il est hébergé, ce que coûte la modification d'une page. Commencez par un, et vérifiez.",
+    "studioLine": "Un studio à Marrakech. Des sites en français et en anglais, la plupart pour le tourisme.",
+    "proofCase": "Un site à vérifier",
+    "proofCaseLink": "Ouvrir l'étude de cas",
+    "proofAllLink": "Voir les sites"
   },
   "approach": {
     "title": "Notre façon de travailler",

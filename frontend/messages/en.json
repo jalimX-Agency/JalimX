@@ -192,7 +192,13 @@
     },
     "deeperHeading": "How a project actually runs",
     "deeperBody": "Every step, what we need from you at each one, and roughly how long it takes.",
-    "deeperLink": "See the process"
+    "deeperLink": "See the process",
+    "proofHeading": "None of this has to be taken on trust.",
+    "proofBody": "Every rule above is on a site you can open: how fast it is on a phone, who owns the code, where it is hosted, what it costs to change a page. Start with one and check it.",
+    "studioLine": "A studio in Marrakech. Sites in French and English, most of them for tourism.",
+    "proofCase": "A site to check",
+    "proofCaseLink": "Open the case",
+    "proofAllLink": "See the sites"
   },
   "approach": {
     "title": "How we work",
