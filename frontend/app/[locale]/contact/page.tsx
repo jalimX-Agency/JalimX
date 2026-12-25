@@ -153,7 +153,7 @@ export default async function ContactPage({
               )}
 
               <div className="mt-12">
-                <ContactForm services={services} locale={active} />
+                <ContactForm services={services} locale={active} email={email} />
               </div>
             </div>
 

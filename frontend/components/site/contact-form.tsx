@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import {
   Select,
@@ -34,6 +34,8 @@ import { ApiError, api, t as pickLocale, type Locale, type Service } from "@/lib
 type Props = {
   services: Service[];
   locale: Locale;
+  /** Where the no-check fallback sends the enquiry. */
+  email?: string;
 };
 
 const BUDGET_KEYS = ["b1", "b2", "b3", "b4", "b5"] as const;
@@ -49,7 +51,7 @@ function validPhone(value: string): boolean {
   return digits >= 7 && digits <= 15;
 }
 
-export function ContactForm({ services, locale }: Props) {
+export function ContactForm({ services, locale, email }: Props) {
   const t = useTranslations("contact.form");
 
   const [status, setStatus] = useState<Status>("idle");
@@ -61,6 +63,20 @@ export function ContactForm({ services, locale }: Props) {
   const guarded = TURNSTILE_SITE_KEY !== "";
   const [token, setToken] = useState<string | null>(null);
   const [checkUnavailable, setCheckUnavailable] = useState(false);
+  /*
+   * The check has eight seconds to produce a token. A blocked script reports
+   * itself and lands here immediately; a slow one gets time to arrive on a bad
+   * connection. After that the form stops offering a button it cannot enable
+   * and hands the visitor a way to send the enquiry that needs no check.
+   */
+  const [checkStalled, setCheckStalled] = useState(false);
+  const [values, setValues] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    if (!guarded || token || checkUnavailable) return;
+    const id = setTimeout(() => setCheckStalled(true), 8000);
+    return () => clearTimeout(id);
+  }, [guarded, token, checkUnavailable]);
   const widget = useRef<TurnstileHandle | null>(null);
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -77,7 +93,7 @@ export function ContactForm({ services, locale }: Props) {
     }
 
     if (guarded && !token) {
-      setFailure(t("verifying"));
+      setFailure(t("checkPending"));
       return;
     }
 
@@ -145,8 +161,41 @@ export function ContactForm({ services, locale }: Props) {
   const busy = status === "sending";
   const optional = t("optional");
 
+  // No token and no prospect of one: a script that failed, or one that has had
+  // its eight seconds. A token arriving later clears this by itself.
+  const checkBlocked = guarded && !token && (checkUnavailable || checkStalled);
+
+  /*
+   * What the fallback sends. Built from the fields as they are typed, so the
+   * visitor's own words arrive in the mail client rather than an empty message
+   * asking them to type it all again.
+   */
+  const mailBody = [
+    `${t("name")}: ${values.name ?? ""}`,
+    `${t("email")}: ${values.email ?? ""}`,
+    `${t("phone")}: ${values.phone ?? ""}`,
+    `${t("company")}: ${values.company ?? ""}`,
+    `${t("service")}: ${values.service_interest ?? ""}`,
+    `${t("budget")}: ${values.budget_range ?? ""}`,
+    "",
+    `${t("message")}:`,
+    values.message ?? "",
+  ].join("\n");
+
+  const mailto = `mailto:${email ?? ""}?subject=${encodeURIComponent(
+    t("fallbackSubject")
+  )}&body=${encodeURIComponent(mailBody)}`;
+
   return (
-    <form onSubmit={onSubmit} noValidate className="flex flex-col gap-9">
+    <form
+      onSubmit={onSubmit}
+      onInput={(event) => {
+        const data = new FormData(event.currentTarget);
+        setValues(Object.fromEntries(data.entries()) as Record<string, string>);
+      }}
+      noValidate
+      className="flex flex-col gap-9"
+    >
       <div className="grid gap-px border border-[var(--hairline)] bg-[var(--hairline)] sm:grid-cols-2">
         <Field label={t("name")} name="name" errors={errors.name} required>
           <input id="name" name="name" autoComplete="name" className="field" disabled={busy} />
@@ -267,16 +316,22 @@ export function ContactForm({ services, locale }: Props) {
         />
       )}
 
-      {guarded && checkUnavailable && !token && (
-        <p role="alert" className="text-sm text-[var(--color-signal)]">
-          {t("verifyUnavailable")}
+      {checkBlocked && (
+        <p role="status" className="text-sm text-[var(--fg-dim)]">
+          {t("fallbackWhy")}
         </p>
       )}
 
       <div className="flex flex-wrap items-center gap-5">
-        <button type="submit" className="cta" disabled={busy || (guarded && !token)}>
-          {busy ? t("sending") : guarded && !token && !checkUnavailable ? t("verifying") : t("submit")}
-        </button>
+        {checkBlocked ? (
+          <a href={mailto} className="cta">
+            {t("fallbackAction")}
+          </a>
+        ) : (
+          <button type="submit" className="cta" disabled={busy || (guarded && !token)}>
+            {busy ? t("sending") : guarded && !token ? t("verifying") : t("submit")}
+          </button>
+        )}
         <p className="text-xs text-[var(--fg-faint)]">{t("note")}</p>
       </div>
     </form>

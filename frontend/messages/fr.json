@@ -125,7 +125,11 @@
       "verifyFailed": "La vérification anti-spam n'a pas abouti. Réessayez.",
       "verifyUnavailable": "La vérification anti-spam n'a pas pu se charger. Désactivez votre bloqueur de contenu et rechargez la page, ou écrivez-nous directement.",
       "phoneHint": "Indiquez un numéro qui a WhatsApp : c'est là que nous continuerons la conversation.",
-      "phoneInvalid": "Saisissez un numéro de téléphone valide, avec l'indicatif du pays."
+      "phoneInvalid": "Saisissez un numéro de téléphone valide, avec l'indicatif du pays.",
+      "checkPending": "La vérification anti-spam charge encore. Patientez un instant, puis renvoyez.",
+      "fallbackSubject": "Nouvelle demande depuis le site",
+      "fallbackAction": "Envoyez-la par e-mail",
+      "fallbackWhy": "La vérification anti-spam n'a pas pu se lancer ici, le plus souvent à cause d'un bloqueur de contenu. Votre message n'est pas perdu : ce lien l'ouvre dans votre application de messagerie, déjà rédigé, et il nous parvient de la même façon."
     },
     "costHeading": "Ce que ça coûte de se renseigner",
     "costBody": "Rien. L'appel et le document de cadrage précèdent tout paiement, et vous ne payez rien tant que vous n'avez pas accepté un prix fixe.",

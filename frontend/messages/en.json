@@ -125,7 +125,11 @@
       "verifyFailed": "The spam check did not pass. Please try again.",
       "verifyUnavailable": "The spam check could not load. Turn off any content blocker and reload the page, or email us directly.",
       "phoneHint": "Please give a number that has WhatsApp — we will continue the conversation there.",
-      "phoneInvalid": "Enter a valid phone number, with its country code."
+      "phoneInvalid": "Enter a valid phone number, with its country code.",
+      "checkPending": "The spam check is still loading. Give it a moment, then send again.",
+      "fallbackSubject": "New enquiry from the website",
+      "fallbackAction": "Send it by email instead",
+      "fallbackWhy": "The spam check could not run here, most often because a content blocker stopped it. Your message is not lost: this opens it in your mail app, already written, and it reaches us the same way."
     },
     "costHeading": "What it costs to find out",
     "costBody": "Nothing. The call and the written scope come before any payment, and you pay nothing until you have accepted a fixed price.",
