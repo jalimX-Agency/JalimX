@@ -15,8 +15,8 @@ export function BlogPlate({
   sizes = "(min-width: 1024px) 1120px, 100vw",
 }: {
   plate: Plate;
-  /** "Plate 01", already translated. */
-  number: string;
+  /** "Plate 01", already translated. Omitted where the plate is a thumbnail. */
+  number?: string;
   priority?: boolean;
   imageClassName?: string;
   sizes?: string;
@@ -34,7 +34,8 @@ export function BlogPlate({
       />
       <figcaption className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 border-t border-[var(--hairline)] bg-[var(--panel)] px-3 py-2.5">
         <span className="font-mono text-[0.66rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
-          {number} · {plate.caption}
+          {number ? `${number} · ` : ""}
+          {plate.caption}
         </span>
         <span className="font-mono text-[0.66rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
           {plate.note}

@@ -966,7 +966,13 @@
     "avgTheirs": "Moyenne, modèles",
     "p1n": "Mesuré",
     "p2n": "De première main",
-    "p3n": "Limites dites"
+    "p3n": "Limites dites",
+    "colSheet": "Feuille",
+    "colDate": "Date",
+    "colNote": "Note",
+    "colResult": "Résultat",
+    "sheets": "Feuilles",
+    "readShort": "Lire"
   },
   "bp": {
     "eyebrow": "Plan JX-001 · Rév. A",

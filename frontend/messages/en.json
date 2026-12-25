@@ -966,7 +966,13 @@
     "avgTheirs": "Average, template",
     "p1n": "Measured",
     "p2n": "First-hand",
-    "p3n": "Limits stated"
+    "p3n": "Limits stated",
+    "colSheet": "Sheet",
+    "colDate": "Date",
+    "colNote": "Note",
+    "colResult": "Result",
+    "sheets": "Sheets",
+    "readShort": "Read"
   },
   "bp": {
     "eyebrow": "Drawing JX-001 · Rev A",
