@@ -41,15 +41,23 @@ type Props = {
   labels: Labels;
 };
 
-/** The averages a note's own chart supports, or null when it has no chart. */
+/**
+ * The two numbers a note offers the index: its own figures when it states them,
+ * otherwise the averages of its chart. A note measured in seconds cannot be
+ * averaged into a result, so it states its own pair.
+ */
 function resultOf(post: Post, lang: "en" | "fr") {
+  const stated = post[lang].figures;
+  if (stated && stated.length > 0) {
+    return { stated };
+  }
   const bars = post[lang].chart?.bars ?? [];
   const average = (ours: boolean) => {
     const group = bars.filter((b) => b.ours === ours);
     if (group.length === 0) return null;
     return Math.round(group.reduce((sum, b) => sum + b.score, 0) / group.length);
   };
-  return { ours: average(true), theirs: average(false) };
+  return { stated: null, ours: average(true), theirs: average(false) };
 }
 
 export function BlogLog({ posts, lang, labels }: Props) {
@@ -130,7 +138,20 @@ export function BlogLog({ posts, lang, labels }: Props) {
                 <div className="mt-8 grid gap-6 md:grid-cols-[1fr_minmax(0,20rem)] md:gap-12">
                   <ScoreChart {...v.chart} flush />
                   <dl className="self-start rounded-[3px] border border-[var(--hairline)] bg-[var(--panel)]">
-                    {result.ours !== null && (
+                    {result.stated?.map((figure) => (
+                      <div
+                        key={figure.label}
+                        className="flex items-baseline justify-between gap-4 border-t border-[var(--hairline)] px-4 py-3 first:border-t-0"
+                      >
+                        <dt className="font-mono text-[0.62rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+                          {figure.label}
+                        </dt>
+                        <dd className="font-display text-xl font-semibold tabular-nums">
+                          {figure.value}
+                        </dd>
+                      </div>
+                    ))}
+                    {!result.stated && result.ours !== null && (
                       <div className="flex items-baseline justify-between gap-4 px-4 py-3">
                         <dt className="font-mono text-[0.62rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
                           {labels.avgOurs}
@@ -140,7 +161,7 @@ export function BlogLog({ posts, lang, labels }: Props) {
                         </dd>
                       </div>
                     )}
-                    {result.theirs !== null && (
+                    {!result.stated && result.theirs !== null && (
                       <div className="flex items-baseline justify-between gap-4 border-t border-[var(--hairline)] px-4 py-3">
                         <dt className="font-mono text-[0.62rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
                           {labels.avgTheirs}
@@ -185,9 +206,11 @@ export function BlogLog({ posts, lang, labels }: Props) {
                   </span>
                 </span>
                 <span className="font-mono text-[0.66rem] tabular-nums text-[var(--fg-dim)]">
-                  {result.ours !== null && result.theirs !== null
-                    ? `${result.ours} · ${result.theirs}`
-                    : "—"}
+                  {result.stated
+                    ? result.stated.map((figure) => figure.value).join(" · ")
+                    : result.ours !== null && result.theirs !== null
+                      ? `${result.ours} · ${result.theirs}`
+                      : "—"}
                 </span>
                 <span className="font-mono text-[0.66rem] uppercase tracking-[0.12em] text-[var(--fg-faint)] sm:text-right">
                   {labels.read} →
