@@ -116,14 +116,18 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   };
 }
 
-function Chapter({ label, body }: { label: string; body: string }) {
+function Chapter({ label, body, id, step }: { label: string; body: string; id?: string; step?: string }) {
   // A chapter with nothing in it is worse than no chapter: an empty heading
   // reads as a claim the page failed to make.
   if (!body) return null;
 
   return (
-    <section className="grid gap-4 border-t border-[var(--hairline)] pt-8 md:grid-cols-[13rem_1fr] md:gap-12">
-      <h2 className="font-mono text-[0.68rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+    <section
+      id={id}
+      className="grid scroll-mt-24 gap-4 border-t border-[var(--hairline)] pt-8 md:grid-cols-[13rem_1fr] md:gap-12"
+    >
+      <h2 className="flex items-baseline gap-3 font-mono text-[0.68rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+        {step && <span className="tabular-nums">{step}</span>}
         {label}
       </h2>
       <p className="max-w-[62ch] text-lg leading-relaxed text-[var(--fg-dim)]">
@@ -155,6 +159,21 @@ export default async function CaseStudy({ params }: Params) {
   const metrics = project.metrics ?? [];
   const gallery = project.gallery ?? [];
   const dashboard = project.dashboard ?? [];
+
+  // The chapters print in a fixed order, but each one prints only when it has
+  // something in it. The number is the position in the series that actually
+  // renders, so a project without a phone capture, or without an outcome,
+  // never leaves a hole in the count.
+  const chapterStep = Object.fromEntries(
+    [
+      { key: "problem", filled: Boolean(pickLocale(project.challenge, active)) },
+      { key: "solution", filled: Boolean(pickLocale(project.solution, active)) },
+      { key: "phone", filled: Boolean(phone) },
+      { key: "result", filled: Boolean(pickLocale(project.outcome, active)) },
+    ]
+      .filter((chapter) => chapter.filled)
+      .map((chapter, index) => [chapter.key, String(index + 1).padStart(2, "0")]),
+  ) as Record<string, string>;
 
   const url = absoluteUrl(active, `/work/${project.slug}`);
   const picture = project.cover?.url ?? site?.src;
@@ -299,10 +318,14 @@ export default async function CaseStudy({ params }: Params) {
 
           <div className="mt-16 flex flex-col gap-12 md:mt-20">
             <Chapter
+              id="problem"
+              step={chapterStep.problem}
               label={t("problem")}
               body={pickLocale(project.challenge, active)}
             />
             <Chapter
+              id="solution"
+              step={chapterStep.solution}
               label={t("solution")}
               body={pickLocale(project.solution, active)}
             />
@@ -346,7 +369,8 @@ export default async function CaseStudy({ params }: Params) {
 
             {phone && (
               <section className="grid gap-8 border-t border-[var(--hairline)] pt-8 md:grid-cols-[13rem_1fr] md:gap-12">
-                <h2 className="font-mono text-[0.68rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+                <h2 className="flex items-baseline gap-3 font-mono text-[0.68rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+                  <span className="tabular-nums">{chapterStep.phone}</span>
                   {t("onPhone")}
                 </h2>
                 <div className="flex flex-wrap items-end gap-x-10 gap-y-6">
@@ -380,6 +404,8 @@ export default async function CaseStudy({ params }: Params) {
             )}
 
             <Chapter
+              id="result"
+              step={chapterStep.result}
               label={t("result")}
               body={pickLocale(project.outcome, active)}
             />
