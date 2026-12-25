@@ -141,9 +141,23 @@ export async function ClosingBlock({
           </div>
 
           <div className="mt-14 flex flex-col gap-3 border-t border-[var(--hairline)] pt-6 sm:flex-row sm:items-center sm:justify-between">
-            <p className="font-mono text-[0.68rem] text-[var(--fg-faint)]">
-              {f("copyright", { year })}
-            </p>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              <p className="font-mono text-[0.68rem] text-[var(--fg-faint)]">
+                {f("copyright", { year })}
+              </p>
+              {/* Their verification bot looks for this attribute on the anchor.
+                  Text only: no badge, no third-party logo, same small print as
+                  the copyright it sits beside. */}
+              <a
+                href="https://techbehemoths.com/company/jalimx"
+                target="_blank"
+                rel="noopener"
+                data-techbehemoths-verification="true"
+                className="font-mono text-[0.68rem] text-[var(--fg-faint)] hover:text-[var(--fg-dim)]"
+              >
+                {f("verifiedOn")}
+              </a>
+            </div>
             <Link
               href="/privacy"
               className="font-mono text-[0.68rem] text-[var(--fg-faint)] hover:text-[var(--fg-dim)]"
