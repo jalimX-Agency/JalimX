@@ -978,7 +978,9 @@
     "colNote": "Note",
     "colResult": "Result",
     "sheets": "Sheets",
-    "readShort": "Read"
+    "readShort": "Read",
+    "repeatHeading": "Run it yourself.",
+    "repeatBody": "The tool is free and the settings are in the method beside this note: mobile mode, the home page, three runs, the middle one reported. If your numbers come out different from ours, the note is out of date and we would rather know than not."
   },
   "bp": {
     "eyebrow": "Drawing JX-001 · Rev A",
