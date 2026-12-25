@@ -9,7 +9,8 @@ import { ClosingBlock } from "@/components/site/footer";
 import { Header } from "@/components/site/header";
 import { Link } from "@/i18n/navigation";
 import { routing } from "@/i18n/routing";
-import { api } from "@/lib/api/client";
+import type { Locale, Project } from "@/lib/api/client";
+import { api, t as pickLocale } from "@/lib/api/client";
 import { pageAlternates, pageOpenGraph } from "@/lib/seo";
 import { numbers, text } from "@/lib/settings";
 import { degrade } from "@/lib/api/degrade";
@@ -28,6 +29,26 @@ import { degrade } from "@/lib/api/degrade";
  */
 
 const REFUSE = ["templates", "builders", "retainers", "surprises"] as const;
+
+/**
+ * The newest site we can point at, for the closing route.
+ *
+ * The page argues a standard, and a standard is worth what a stranger can check
+ * against it. A link to the work index would send the reader to a list to do
+ * that work themselves; a link to one case sends them to a site they can open.
+ * No client name here: names live on the work pages, not on this one.
+ */
+async function newestProject(): Promise<Project | null> {
+  try {
+    const projects = await api.projects.list();
+    const ordered = [...projects].sort((a, b) =>
+      (b.published_at ?? "").localeCompare(a.published_at ?? "")
+    );
+    return ordered[0] ?? null;
+  } catch {
+    return null;
+  }
+}
 const PROMISE = ["scope", "price", "code", "accounts"] as const;
 
 export function generateStaticParams() {
@@ -64,9 +85,11 @@ export default async function AboutPage({
   setRequestLocale(locale);
 
   const t = await getTranslations("about");
-  const settings = await api.settings
-    .all()
-    .catch((error) => degrade(error, {} as Record<string, unknown>));
+  const [settings, project] = await Promise.all([
+    api.settings.all().catch((error) => degrade(error, {} as Record<string, unknown>)),
+    newestProject(),
+  ]);
+  const active = locale as Locale;
 
   /*
    * Split on the sentence boundary rather than left to wrap. The heading is two
@@ -133,26 +156,76 @@ export default async function AboutPage({
             </div>
           </section>
 
-          <section className="mt-24 border-t border-[var(--hairline)] pt-8">
-            <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
-              <div className="max-w-[46ch]">
+          {/* ---- the evidence route ----
+              The page makes a claim about how a site should be built. This is
+              where the reader gets to check it, on a site they can open,
+              rather than on our word. */}
+          <section className="mt-24 border-t border-[var(--hairline)] pt-10">
+            <div className="grid gap-10 md:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] md:gap-16">
+              <div className="max-w-[52ch]">
                 <h2 className="font-display text-2xl font-semibold tracking-tight">
-                  {t("deeperHeading")}
+                  {t("proofHeading")}
                 </h2>
-                <p className="mt-3 text-[var(--fg-dim)]">{t("deeperBody")}</p>
+                <p className="mt-4 leading-relaxed text-[var(--fg-dim)]">
+                  {t("proofBody")}
+                </p>
+
+                <p className="mt-6 text-sm leading-relaxed text-[var(--fg-faint)]">
+                  {t("studioLine")}
+                </p>
               </div>
-              <Link
-                href="/approach"
-                className="group inline-flex items-center gap-2 whitespace-nowrap text-sm text-[var(--link)] underline-offset-4 hover:underline"
-              >
-                {t("deeperLink")}
-                <span
-                  aria-hidden="true"
-                  className="transition-transform duration-200 group-hover:translate-x-1"
-                >
-                  →
-                </span>
-              </Link>
+
+              <div className="flex flex-col gap-6">
+                {project ? (
+                  <Link
+                    href={`/work/${project.slug}`}
+                    className="group block rounded-lg border border-[var(--hairline)] bg-[var(--panel)] p-6 transition-colors hover:border-[var(--fg-faint)]"
+                  >
+                    <span className="font-mono text-[0.62rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+                      {t("proofCase")}
+                      {project.year ? ` · ${project.year}` : ""}
+                    </span>
+                    <span className="mt-3 block font-display text-xl font-semibold leading-tight tracking-tight group-hover:text-[var(--link)]">
+                      {pickLocale(project.title, active)}
+                    </span>
+                    <span className="mt-2 block text-sm leading-relaxed text-[var(--fg-dim)]">
+                      {pickLocale(project.summary, active)}
+                    </span>
+                    <span className="mt-4 inline-flex items-center gap-2 text-sm text-[var(--link)] underline-offset-4 group-hover:underline">
+                      {t("proofCaseLink")}
+                      <span aria-hidden="true">→</span>
+                    </span>
+                  </Link>
+                ) : (
+                  <Link
+                    href="/work"
+                    className="text-sm text-[var(--link)] underline-offset-4 hover:underline"
+                  >
+                    {t("proofAllLink")} →
+                  </Link>
+                )}
+
+                <div className="border-t border-[var(--hairline)] pt-5">
+                  <h3 className="font-display text-base font-semibold tracking-tight">
+                    {t("deeperHeading")}
+                  </h3>
+                  <p className="mt-2 text-sm leading-relaxed text-[var(--fg-dim)]">
+                    {t("deeperBody")}
+                  </p>
+                  <Link
+                    href="/approach"
+                    className="group mt-3 inline-flex items-center gap-2 text-sm text-[var(--link)] underline-offset-4 hover:underline"
+                  >
+                    {t("deeperLink")}
+                    <span
+                      aria-hidden="true"
+                      className="transition-transform duration-200 group-hover:translate-x-1"
+                    >
+                      →
+                    </span>
+                  </Link>
+                </div>
+              </div>
             </div>
           </section>
         </main>
