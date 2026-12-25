@@ -1,8 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
+import { ClientMark } from "@/components/admin/client-mark";
 import { LeadModal, whatsappLink, type LeadSection } from "@/components/admin/lead-modal";
 import { LeadStatusChip, STATUS_LABEL, when } from "@/components/admin/lead-status";
 import { RowsSkeleton } from "@/components/admin/skeleton";
@@ -19,6 +21,14 @@ import { admin, isSignedOut, LEAD_STATUSES, type Lead, type LeadPage, type LeadS
  * one click instead of a round trip. The old /admin/leads/[id] URL still
  * opens the same modal, because the email notification links to it.
  */
+/** The date itself, under "Tue 19:24": a weekday alone does not say which week. */
+const dayOf = (iso: string) =>
+  Date.now() - Date.parse(iso) < 24 * 3600_000
+    ? null
+    : Date.now() - Date.parse(iso) < 6 * 24 * 3600_000
+      ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" })
+      : null;
+
 export function LeadsInbox({ initialLeadId }: { initialLeadId?: number }) {
   const router = useRouter();
   const params = useSearchParams();
@@ -109,11 +119,8 @@ export function LeadsInbox({ initialLeadId }: { initialLeadId?: number }) {
   const all = counts ? Object.values(counts).reduce((a, b) => a + b, 0) : null;
 
   return (
-    <div className="max-w-5xl">
-      <p className="font-mono text-[0.75rem] uppercase tracking-[0.16em] text-[var(--fg-faint)]">
-        Inbox
-      </p>
-      <div className="mt-3 flex flex-wrap items-end justify-between gap-4">
+    <div className="w-full">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <h1 className="page-title">Leads</h1>
         {result && result.meta.unread > 0 && (
           <p className="font-mono text-[0.75rem] uppercase tracking-[0.12em] text-[var(--signal-ink)]">
@@ -213,9 +220,23 @@ export function LeadsInbox({ initialLeadId }: { initialLeadId?: number }) {
                       className="font-mono text-[0.75rem] tabular-nums text-[var(--fg-faint)]"
                     >
                       {when(lead.created_at)}
+                      <span className="block text-right">{dayOf(lead.created_at)}</span>
                     </time>
                   </div>
                 </button>
+
+                {/* It became a client: one click to where the work is. */}
+                {lead.client && (
+                  <p className="px-5 pb-3 pl-[2.75rem] text-sm">
+                    <Link
+                      href={`/admin/clients/${lead.client.id}`}
+                      className="tap-link inline-flex items-center gap-2 text-[var(--link)] hover:underline"
+                    >
+                      <ClientMark id={lead.client.id} name={lead.client.name} size="xs" />
+                      {lead.client.name} is a client
+                    </Link>
+                  </p>
+                )}
 
                 {/* Row triage: the two-click spam sweep, and the first
                     answer, straight from the list. Desktop only - on the

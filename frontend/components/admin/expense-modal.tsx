@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { DateInput } from "@/components/admin/date-input";
 import { useConfirm } from "@/components/admin/confirm";
 import { FieldLabel, Modal } from "@/components/admin/modal";
 import { useToast } from "@/components/admin/toast";
@@ -131,7 +132,7 @@ export function ExpenseModal({
   }
 
   return (
-    <Modal open={open} onClose={onClose} label={expense ? "Change expense" : "New expense"}>
+    <Modal open={open} onClose={onClose} label={expense ? "Change expense" : "New expense"} guard>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -209,8 +210,7 @@ export function ExpenseModal({
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             <label className="block">
               <FieldLabel>Date</FieldLabel>
-              <input
-                type="date"
+              <DateInput
                 className="admin-input mt-1 min-h-11 tabular-nums"
                 value={spentOn}
                 onChange={(e) => setSpentOn(e.target.value)}

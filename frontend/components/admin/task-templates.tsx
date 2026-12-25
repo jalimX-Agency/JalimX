@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { DateInput } from "@/components/admin/date-input";
 import { FieldLabel as Label, Modal } from "@/components/admin/modal";
 import { LinkPicker, linkValue } from "@/components/admin/link-picker";
 import { today } from "@/components/admin/tasks";
@@ -182,8 +183,7 @@ export function UseTemplate({
                 </label>
                 <label className="block">
                   <Label>Starts on</Label>
-                  <input
-                    type="date"
+                  <DateInput
                     className="admin-input mt-2"
                     value={start}
                     onChange={(e) => setStart(e.target.value || today())}
@@ -342,7 +342,7 @@ export function SaveAsTemplate({ engagement }: { engagement: Engagement }) {
         Save as template
       </button>
 
-      <Modal open={open} onClose={() => setOpen(false)} label="Save these tasks as a template">
+      <Modal open={open} onClose={() => setOpen(false)} label="Save these tasks as a template" guard>
         <form
           onSubmit={(e) => {
             e.preventDefault();

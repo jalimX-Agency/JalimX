@@ -119,7 +119,7 @@ export function QuickInvoiceModal({
   }
 
   return (
-    <Modal open={open} onClose={onClose} label="Quick invoice">
+    <Modal open={open} onClose={onClose} label="Quick invoice" guard>
       <form
         onSubmit={(e) => {
           e.preventDefault();

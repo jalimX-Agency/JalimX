@@ -10,6 +10,9 @@ import { RowsSkeleton } from "@/components/admin/skeleton";
 import { Tag } from "@/components/admin/surface";
 import { admin, isSignedOut, peek, type Client } from "@/lib/admin/client";
 
+const money = (v: string) =>
+  Number(v).toLocaleString("en-GB", { minimumFractionDigits: Number(v) % 1 ? 2 : 0 });
+
 export default function ClientsPage() {
   // useSearchParams needs a boundary for the static build of /admin.
   return (
@@ -26,7 +29,7 @@ function Clients() {
   const [clients, setClients] = useState<Client[] | null>(() => peek<Client[]>(`clients:${q ?? ""}`));
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState(q);
-  const [missingIce, setMissingIce] = useState(false);
+  const [only, setOnly] = useState<"all" | "owing" | "no-ice">("all");
   const [newOpen, setNewOpen] = useState(false);
 
   useEffect(() => {
@@ -52,17 +55,36 @@ function Clients() {
   }, [search]);
 
   const withoutIce = useMemo(() => (clients ?? []).filter((c) => !c.ice), [clients]);
+  // Late money first, then the biggest debt.
+  const owing = useMemo(() => {
+    const sum = (c: Client, k: "due" | "late") => (c.owed ?? []).reduce((n, o) => n + Number(o[k]), 0);
+    return (clients ?? [])
+      .filter((c) => (c.owed ?? []).length > 0)
+      .sort((a, b) => sum(b, "late") - sum(a, "late") || sum(b, "due") - sum(a, "due"));
+  }, [clients]);
   const shown = useMemo(
-    () => (missingIce ? withoutIce : (clients ?? [])),
-    [clients, missingIce, withoutIce],
+    () => (only === "no-ice" ? withoutIce : only === "owing" ? owing : (clients ?? [])),
+    [clients, only, withoutIce, owing],
+  );
+
+  const chip = (key: typeof only, label: string) => (
+    <button
+      type="button"
+      aria-pressed={only === key}
+      onClick={() => setOnly(key)}
+      className={`min-h-11 rounded-[6px] border px-3.5 text-sm font-medium sm:min-h-10 ${
+        only === key
+          ? "border-[var(--link)] bg-[var(--color-jx-wash)] text-[var(--link)]"
+          : "border-[var(--hairline)] bg-[var(--panel)] text-[var(--fg-dim)] hover:text-[var(--fg)]"
+      }`}
+    >
+      {label}
+    </button>
   );
 
   return (
-    <div className="max-w-5xl">
-      <p className="font-mono text-[0.75rem] uppercase tracking-[0.16em] text-[var(--fg-faint)]">
-        Agency
-      </p>
-      <div className="mt-3 flex flex-wrap items-end justify-between gap-4">
+    <div className="w-full">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <h1 className="page-title">Clients</h1>
         <button
           type="button"
@@ -97,30 +119,9 @@ function Clients() {
         />
         {clients && clients.length > 0 && (
           <>
-            <button
-              type="button"
-              onClick={() => setMissingIce(false)}
-              className={`rounded-full border px-3 py-1.5 font-mono text-[0.75rem] uppercase tracking-[0.1em] ${
-                missingIce
-                  ? "border-[var(--hairline)] text-[var(--fg-dim)]"
-                  : "border-[var(--fg)] bg-[var(--fg)] text-[var(--ground)]"
-              }`}
-            >
-              All · {clients.length}
-            </button>
-            {withoutIce.length > 0 && (
-              <button
-                type="button"
-                onClick={() => setMissingIce(true)}
-                className={`rounded-full border px-3 py-1.5 font-mono text-[0.75rem] uppercase tracking-[0.1em] ${
-                  missingIce
-                    ? "border-[var(--color-signal)] bg-[var(--color-signal-wash)] text-[var(--signal-ink)]"
-                    : "border-[color-mix(in_oklab,var(--color-signal)_40%,transparent)] text-[var(--signal-ink)]"
-                }`}
-              >
-                Missing ICE · {withoutIce.length}
-              </button>
-            )}
+            {chip("all", `All · ${clients.length}`)}
+            {owing.length > 0 && chip("owing", `Owes money · ${owing.length}`)}
+            {withoutIce.length > 0 && chip("no-ice", `Missing ICE · ${withoutIce.length}`)}
           </>
         )}
       </div>
@@ -138,11 +139,13 @@ function Clients() {
           <p className="text-sm text-[var(--fg-faint)]">
             {q
               ? `Nothing matches “${q}”.`
-              : missingIce
+              : only === "no-ice"
                 ? "Every client has an ICE - nothing to fix."
-                : "No clients yet. What goes on an invoice lives here, so it is typed once and not again on every document."}
+                : only === "owing"
+                  ? "Nobody owes you anything."
+                  : "No clients yet. What goes on an invoice lives here, so it is typed once and not again on every document."}
           </p>
-          {!q && !missingIce && (
+          {!q && only === "all" && (
             <button
               type="button"
               onClick={() => setNewOpen(true)}
@@ -170,7 +173,24 @@ function Clients() {
                   </p>
                 </div>
 
-                <span className="flex items-center gap-1.5">
+                {(c.owed ?? []).length > 0 && (
+                  <span className="text-right text-sm tabular-nums max-sm:order-last max-sm:w-full max-sm:pl-[3.25rem] max-sm:text-left">
+                    {c.owed!.map((o) => (
+                      <span key={o.currency} className="block">
+                        <span className={Number(o.late) > 0 ? "font-semibold text-[var(--signal-ink)]" : "font-medium"}>
+                          owes {money(o.due)} {o.currency}
+                        </span>
+                        {Number(o.late) > 0 && (
+                          <span className="ml-1.5 text-xs text-[var(--signal-ink)]">
+                            {Number(o.late) < Number(o.due) ? `${money(o.late)} late` : "late"}
+                          </span>
+                        )}
+                      </span>
+                    ))}
+                  </span>
+                )}
+
+                <span className="flex items-center gap-1.5 max-sm:w-full max-sm:pl-[3.25rem]">
                   {/* How much work is on their page, so the list says who is
                       active without opening anyone. */}
                   {c.engagements_count ? (

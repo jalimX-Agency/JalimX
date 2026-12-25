@@ -139,7 +139,7 @@ export function MediaDrop({ slug, collection, title, hint, warning, items, singl
   return (
     <section className="border border-[var(--hairline)] bg-[var(--panel)]">
       <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[var(--hairline)] px-5 py-3.5">
-        <h2 className="font-mono text-[0.75rem] uppercase tracking-[0.14em]">{title}</h2>
+        <h2 className="panel-title">{title}</h2>
         <p className="text-xs text-[var(--fg-faint)]">{hint}</p>
       </header>
 

@@ -1,6 +1,14 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { createContext, useContext, useEffect, useRef } from "react";
+
+import { useConfirm } from "@/components/admin/confirm";
+
+const CloseContext = createContext<() => void>(() => {});
+
+/** A field worth remembering: where what was typed can be lost. */
+const FIELD =
+  "textarea, select, input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=search])";
 
 /**
  * The dashboard's plain centred dialog: the same frame as the confirm,
@@ -8,6 +16,12 @@ import { useEffect, useRef } from "react";
  *
  * Built on the native <dialog>, so focus stays inside while it is open
  * and the page behind is inert.
+ *
+ * With `guard`, leaving by Escape, by a click outside or by <ModalClose>
+ * asks first when something typed would be lost. A field counts when it no
+ * longer says what it said when it was first focused. A part of the form
+ * that knows better says so with data-guard="dirty" or "clean" (clean: it
+ * saves itself, or choosing in it is not writing).
  */
 export function Modal({
   open,
@@ -16,6 +30,7 @@ export function Modal({
   children,
   wide,
   huge,
+  guard,
 }: {
   open: boolean;
   onClose: () => void;
@@ -24,14 +39,53 @@ export function Modal({
   wide?: boolean;
   /** Full screen on a phone, a large 64rem stage on desktop. */
   huge?: boolean;
+  guard?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const ask = useConfirm();
+  const first = useRef(new Map<Element, string>());
+  const asking = useRef(false);
+
+  function remember(target: EventTarget, value?: string) {
+    if (!guard || !(target instanceof Element) || !target.matches(FIELD)) return;
+    if (first.current.has(target)) return;
+    first.current.set(target, value ?? (target as HTMLInputElement).value);
+  }
+
+  function unsaved() {
+    if (ref.current?.querySelector('[data-guard="dirty"]')) return true;
+    for (const [el, was] of first.current) {
+      if (!el.isConnected || el.closest('[data-guard="clean"], [hidden]')) continue;
+      if ((el as HTMLInputElement).value !== was) return true;
+    }
+    return false;
+  }
+
+  async function leave() {
+    if (asking.current) return;
+    // A field that saves itself does so when it is left: leave it.
+    const on = document.activeElement;
+    if (on instanceof HTMLElement && ref.current?.contains(on) && on.closest('[data-guard="clean"]')) on.blur();
+    if (guard && unsaved()) {
+      asking.current = true;
+      const sure = await ask({
+        title: "Close without saving?",
+        body: "What you typed is lost.",
+        confirmLabel: "Close it",
+        cancelLabel: "Keep editing",
+      });
+      asking.current = false;
+      if (!sure) return;
+    }
+    onClose();
+  }
 
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
     if (open && !el.open) el.showModal();
     if (!open && el.open) el.close();
+    if (!open) first.current.clear();
   }, [open]);
 
   return (
@@ -42,15 +96,20 @@ export function Modal({
       onKeyDown={(e) => {
         if (e.key === "Escape") {
           e.preventDefault();
-          onClose();
+          // A dialog inside this one answers for itself.
+          e.stopPropagation();
+          leave();
         }
       }}
+      onFocusCapture={(e) => remember(e.target)}
+      // Typed in without a focus we saw (autofill, a script): the value the page last drew.
+      onInputCapture={(e) => remember(e.target, (e.target as HTMLInputElement).defaultValue)}
       onCancel={(e) => {
         e.preventDefault();
-        onClose();
+        leave();
       }}
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget) leave();
       }}
       // No outline: the frame is the border; a focus ring doubled it
       // when a notification link opened the dialog directly.
@@ -66,10 +125,20 @@ export function Modal({
         <div
           className={`rounded-t-[5px] border-t-2 border-[var(--link)] ${huge ? "h-full" : ""}`}
         >
-          {children}
+          <CloseContext.Provider value={leave}>{children}</CloseContext.Provider>
         </div>
       )}
     </dialog>
+  );
+}
+
+/** The ✕ of a dialog: leaves the same careful way Escape does. */
+export function ModalClose({ className, children = "✕" }: { className?: string; children?: React.ReactNode }) {
+  const leave = useContext(CloseContext);
+  return (
+    <button type="button" onClick={leave} aria-label="Close" className={className}>
+      {children}
+    </button>
   );
 }
 

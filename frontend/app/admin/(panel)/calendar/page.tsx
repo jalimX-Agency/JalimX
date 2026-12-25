@@ -3,9 +3,11 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { useConfirm } from "@/components/admin/confirm";
 import { ClientMark } from "@/components/admin/client-mark";
 import { useAdminUser } from "@/app/admin/(panel)/layout";
 import { PageSkeleton, RowsSkeleton } from "@/components/admin/skeleton";
+import { TaskBoard } from "@/components/admin/task-board";
 import { UseTemplate } from "@/components/admin/task-templates";
 import { useToast } from "@/components/admin/toast";
 import {
@@ -26,6 +28,7 @@ import {
   type InvoiceRow,
   type Task,
   type TaskLinks,
+  type TaskStatus,
 } from "@/lib/admin/client";
 
 /**
@@ -41,18 +44,19 @@ import {
  * open the client they belong to.
  */
 
-type View = "day" | "3days" | "week" | "month" | "list";
+type View = "day" | "3days" | "week" | "month" | "list" | "board";
 const VIEWS: { key: View; label: string }[] = [
   { key: "day", label: "Day" },
   { key: "3days", label: "3 days" },
   { key: "week", label: "Week" },
   { key: "month", label: "Month" },
   { key: "list", label: "List" },
+  { key: "board", label: "Board" },
 ];
 const VIEW_KEY = "jx.calendar.view";
 
-/** Every block is half an hour long: the task has no length of its own. */
-const SLOT = 30;
+/** The views that show every task rather than some days. */
+const isAll = (v: View) => v === "list" || v === "board";
 
 /* ---------- dates, all in local time ---------- */
 
@@ -95,7 +99,7 @@ function daysOf(view: View, anchor: Date): Date[] {
 function titleOf(view: View, anchor: Date, days: Date[]) {
   if (view === "day") return `${wd(anchor)} ${anchor.getDate()} ${MONTHS[anchor.getMonth()]}`;
   if (view === "month") return `${MONTHS_LONG[anchor.getMonth()]} ${anchor.getFullYear()}`;
-  if (view === "list") return "All tasks";
+  if (isAll(view)) return "All tasks";
   const a = days[0];
   const b = days[days.length - 1];
   return `${a.getDate()} ${MONTHS[a.getMonth()]} to ${b.getDate()} ${MONTHS[b.getMonth()]}`;
@@ -152,29 +156,6 @@ function Sheet({
   );
 }
 
-/** One half hour of a column is where a block starts; blocks that collide share the width. */
-function lanes(items: { id: number; start: number }[]) {
-  const sorted = [...items].sort((a, b) => a.start - b.start || a.id - b.id);
-  const out = new Map<number, { lane: number; of: number }>();
-  let group: { id: number; start: number; lane: number }[] = [];
-  const flush = () => {
-    const of = Math.max(1, ...group.map((g) => g.lane + 1));
-    for (const g of group) out.set(g.id, { lane: g.lane, of });
-    group = [];
-  };
-  let groupEnd = -1;
-  for (const it of sorted) {
-    if (group.length && it.start >= groupEnd) flush();
-    const used = new Set(group.filter((g) => g.start + SLOT > it.start).map((g) => g.lane));
-    let lane = 0;
-    while (used.has(lane)) lane++;
-    group.push({ ...it, lane });
-    groupEnd = Math.max(groupEnd, it.start + SLOT);
-  }
-  if (group.length) flush();
-  return out;
-}
-
 /* ---------- the page ---------- */
 
 export default function CalendarPage() {
@@ -202,6 +183,14 @@ export default function CalendarPage() {
   const scrolledFor = useRef("");
   const [dragOver, setDragOver] = useState<string | null>(null);
 
+  /** Rows picked out in the list for one change to all of them; null when not selecting. */
+  const [picked, setPicked] = useState<Set<number> | null>(null);
+  /** Where the last pick was, so shift-click can take the run between. */
+  const [lastPicked, setLastPicked] = useState<number | null>(null);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [showDone, setShowDone] = useState(false);
+  const ask = useConfirm();
+
   const canInvoices = can(user, "money.view");
 
   useEffect(() => {
@@ -217,6 +206,9 @@ export default function CalendarPage() {
         } catch {
           // No storage: the default is fine.
         }
+        // A link can ask for one view, without changing the one remembered.
+        const asked = new URLSearchParams(window.location.search).get("view");
+        if (asked && VIEWS.some((v) => v.key === asked)) next = asked as View;
         setView(next);
         setTasks(r.data);
         setLinks(r.links);
@@ -244,6 +236,9 @@ export default function CalendarPage() {
 
   const choose = (v: View) => {
     setView(v);
+    setPicked(null);
+    // The view a link asked for no longer holds once another is chosen.
+    if (window.location.search) window.history.replaceState(null, "", window.location.pathname);
     try {
       localStorage.setItem(VIEW_KEY, v);
     } catch {
@@ -297,6 +292,7 @@ export default function CalendarPage() {
     const needle = q.trim().toLowerCase();
     return sortTasks(
       tasks.filter((t) => {
+        if (client === "high" && t.priority !== "high") return false;
         if (client === "none" && (t.client_id || t.engagement_id)) return false;
         if (client.startsWith("c:") && t.client_id !== Number(client.slice(2))) return false;
         if (!needle) return true;
@@ -324,6 +320,7 @@ export default function CalendarPage() {
   const open = shown.filter((t) => !t.done_at);
   const late = open.filter((t) => t.due_on && t.due_on < now);
   const unscheduled = open.filter((t) => !t.due_on);
+  const done = shown.filter((t) => t.done_at);
   const opened = tasks.find((t) => t.id === openId) ?? null;
 
   const days = daysOf(view, anchor);
@@ -338,11 +335,98 @@ export default function CalendarPage() {
   const invoicesOn = (day: string) => invoices.filter((i) => i.due_date === day);
 
   const summary =
-    view === "list"
-      ? `${open.length} open`
+    isAll(view)
+      ? [
+          `${open.length} open`,
+          ...(["doing", "waiting"] as const)
+            .map((s) => [open.filter((t) => t.status === s).length, s] as const)
+            .filter(([n]) => n > 0)
+            .map(([n, s]) => (s === "doing" ? `${n} in progress` : `${n} waiting on someone`)),
+        ].join(" · ")
       : view === "month"
         ? `${shown.filter((t) => t.due_on && t.due_on.startsWith(`${anchor.getFullYear()}-${pad(anchor.getMonth() + 1)}`)).length} tasks this month`
         : `${days.reduce((n, d) => n + byDay(ymd(d)).length, 0)} tasks in view`;
+
+  const move = (task: Task, status: TaskStatus) => {
+    if (task.status === status) return;
+    change(
+      task,
+      {
+        status,
+        done_at: status === "done" ? (task.done_at ?? new Date().toISOString()) : null,
+        progress: status === "done" && !task.checklist.length ? 100 : task.progress,
+      },
+      { status },
+    );
+  };
+
+  /** The list in reading order: what shift-click runs along, and only what is on screen. */
+  const groups = [
+    { key: "late", title: "Late", rows: open.filter((t) => t.due_on && daysUntil(t.due_on) < 0) },
+    { key: "today", title: "Today", rows: open.filter((t) => t.due_on && daysUntil(t.due_on) === 0) },
+    { key: "week", title: "This week", rows: open.filter((t) => t.due_on && daysUntil(t.due_on) > 0 && daysUntil(t.due_on) <= 7) },
+    { key: "later", title: "Later", rows: open.filter((t) => t.due_on && daysUntil(t.due_on) > 7) },
+    { key: "some", title: "Unscheduled", rows: open.filter((t) => !t.due_on) },
+  ].filter((g) => g.rows.length);
+  const inOrder = [...groups.flatMap((g) => g.rows), ...(showDone ? done : [])];
+  const chosen = inOrder.filter((t) => picked?.has(t.id)).map((t) => t.id);
+
+  function pick(task: Task, event: React.MouseEvent | React.ChangeEvent) {
+    const at = inOrder.findIndex((t) => t.id === task.id);
+    // By id: the list may have changed since the last click.
+    const from = inOrder.findIndex((t) => t.id === lastPicked);
+    const span =
+      "shiftKey" in event && event.shiftKey && from !== -1 && at !== -1
+        ? inOrder.slice(Math.min(from, at), Math.max(from, at) + 1)
+        : [task];
+    setPicked((s) => {
+      const next = new Set(s ?? []);
+      // The click decides the direction; the run follows it.
+      const on = !next.has(task.id);
+      for (const t of span) {
+        if (on) next.add(t.id);
+        else next.delete(t.id);
+      }
+      return next;
+    });
+    setLastPicked(task.id);
+  }
+
+  /** delete, done or undone, applied to everything picked, in one request. */
+  async function applyToPicked(action: "delete" | "done" | "undone") {
+    const n = `${chosen.length} ${chosen.length === 1 ? "task" : "tasks"}`;
+    if (!chosen.length) return;
+    if (
+      action === "delete" &&
+      !(await ask({
+        title: `Delete ${n}?`,
+        body: "Marking them done keeps a record; deleting does not.",
+        confirmLabel: `Delete ${chosen.length}`,
+        tone: "danger",
+      }))
+    )
+      return;
+    setBulkBusy(true);
+    try {
+      const r = await admin.bulkTasks(chosen, action);
+      setTasks((list) => {
+        const gone = new Set(r.deleted);
+        const changed = new Map([...r.data, ...r.next].map((t) => [t.id, t]));
+        const had = new Set((list ?? []).map((t) => t.id));
+        return [
+          ...(list ?? []).filter((t) => !gone.has(t.id)).map((t) => changed.get(t.id) ?? t),
+          // A repeating task that was ticked brings its next one along.
+          ...r.next.filter((t) => !had.has(t.id)),
+        ];
+      });
+      setPicked(new Set());
+      toast.success(action === "delete" ? `${n} deleted.` : action === "done" ? `${n} marked done.` : `${n} reopened.`);
+    } catch (e) {
+      toast.error(e, "Could not do that.");
+    } finally {
+      setBulkBusy(false);
+    }
+  }
 
   /** A tap on an empty hour: place the waiting task there, or start a new one. */
   function tapSlot(day: string, minutes: number | null) {
@@ -420,10 +504,12 @@ export default function CalendarPage() {
                       e.stopPropagation();
                       setOpenId(t.id);
                     }}
-                    className={`flex min-h-11 w-full items-center truncate rounded-[3px] border border-l-[3px] px-1.5 text-left text-[0.75rem] md:min-h-7 ${taskTone(t)}`}
+                    className={`flex min-h-11 w-full items-center rounded-[3px] border border-l-[3px] px-1.5 py-0.5 text-left text-[0.75rem] leading-[1.2] md:min-h-7 ${taskTone(t)}`}
                   >
-                    <ClientMark id={t.client_id} name={t.client} size="xs" className="mr-1.5 max-md:hidden" />
-                    <span className="truncate">{t.title}</span>
+                    <span className="line-clamp-2 [overflow-wrap:anywhere]">
+                      <ClientMark id={t.client_id} name={t.client} size="xs" className="mr-1.5 max-md:hidden" />
+                      {t.title}
+                    </span>
                   </button>
                 ))}
               {invoicesOn(k).map((i) => (
@@ -454,14 +540,38 @@ export default function CalendarPage() {
     const mins = timed.map((t) => minutesOf(t.due_time as string));
     const from = Math.min(7, ...mins.map((m) => Math.floor(m / 60)));
     const to = Math.max(20, ...mins.map((m) => Math.floor(m / 60) + 1));
-    const HH = view === "day" ? 88 : 64;
-    const height = (to - from) * HH;
+    /*
+     * Tasks at the same hour sit one under the other at full width, and that
+     * half hour grows to hold them: side by side in a week column, their
+     * titles were cut to a few letters.
+     */
+    const CARD = view === "day" ? 44 : 36;
+    const slotOf = (m: number) => Math.floor((m - from * 60) / 30);
+    const heights = Array.from({ length: (to - from) * 2 }, (_, i) => {
+      const most = Math.max(
+        1,
+        ...ds.map((d) => timed.filter((t) => t.due_on === ymd(d) && slotOf(minutesOf(t.due_time as string)) === i).length),
+      );
+      return most * CARD;
+    });
+    const tops = heights.reduce<number[]>((all, h) => [...all, all[all.length - 1] + h], [0]);
+    const height = tops[tops.length - 1];
     const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
-    const y = (m: number) => ((m - from * 60) / 60) * HH;
+    const y = (m: number) => {
+      const at = (m - from * 60) / 30;
+      const i = Math.max(0, Math.min(heights.length - 1, Math.floor(at)));
+      return tops[i] + (at - i) * heights[i];
+    };
+    /** The half hour under the pointer, as "minutes since midnight". */
+    const minutesAt = (e: { clientY: number; currentTarget: HTMLElement }) => {
+      const py = e.clientY - e.currentTarget.getBoundingClientRect().top;
+      const i = tops.findLastIndex((top) => top <= py);
+      return Math.max(0, Math.min(23 * 60 + 30, from * 60 + Math.max(0, Math.min(heights.length - 1, i)) * 30));
+    };
 
     // Open on the first task of the visible days, or on the current hour, not on 07:00.
     const focusMin = mins.length ? Math.min(...mins) : nowMin;
-    const focusY = Math.max(0, y(focusMin) - HH);
+    const focusY = Math.max(0, y(focusMin) - CARD * 2);
     const seen = `${view}|${ymd(ds[0])}`;
 
     return (
@@ -484,7 +594,7 @@ export default function CalendarPage() {
             <span
               key={i}
               className="absolute left-0 -translate-y-1/2 pl-1 font-mono text-[0.75rem] tracking-normal text-[var(--fg-faint)]"
-              style={{ top: i * HH + (i === 0 ? 8 : 0) }}
+              style={{ top: tops[i * 2] + (i === 0 ? 8 : 0) }}
             >
               {pad(from + i)}:00
             </span>
@@ -494,17 +604,15 @@ export default function CalendarPage() {
           const k = ymd(d);
           const items = byDay(k)
             .filter((t) => t.due_time)
-            .map((t) => ({ t, start: minutesOf(t.due_time as string) }));
-          const lane = lanes(items.map((x) => ({ id: x.t.id, start: x.start })));
+            .map((t) => ({ t, slot: slotOf(minutesOf(t.due_time as string)) }))
+            .sort((a, b) => (a.t.due_time as string).localeCompare(b.t.due_time as string));
           return (
             <div
               key={k}
               className="relative min-w-0 flex-1 border-l border-[var(--hairline)]"
               style={{ height }}
               onClick={(e) => {
-                const r = e.currentTarget.getBoundingClientRect();
-                const m = Math.floor(((e.clientY - r.top) / HH) * 2) * 30 + from * 60;
-                tapSlot(k, Math.max(0, Math.min(23 * 60 + 30, m)));
+                tapSlot(k, minutesAt(e));
               }}
               onDragOver={(e) => {
                 e.preventDefault();
@@ -516,16 +624,14 @@ export default function CalendarPage() {
                 setDragOver(null);
                 const t = dropTask(e);
                 if (!t) return;
-                const r = e.currentTarget.getBoundingClientRect();
-                const m = Math.floor(((e.clientY - r.top) / HH) * 2) * 30 + from * 60;
-                place(t, k, hhmm(Math.max(0, Math.min(23 * 60 + 30, m))));
+                place(t, k, hhmm(minutesAt(e)));
               }}
             >
               {Array.from({ length: to - from }, (_, i) => (
                 <div
                   key={i}
                   className={`absolute inset-x-0 border-t border-[var(--hairline)] ${placing ? "bg-[color-mix(in_oklab,var(--color-jx)_4%,transparent)]" : ""}`}
-                  style={{ top: i * HH, height: HH }}
+                  style={{ top: tops[i * 2], height: tops[i * 2 + 2] - tops[i * 2] }}
                 />
               ))}
               {dragOver === `col-${k}` && <div className="pointer-events-none absolute inset-0 bg-[var(--color-jx-wash)]/60" />}
@@ -535,9 +641,8 @@ export default function CalendarPage() {
                   <span className="h-px flex-1 bg-[var(--color-signal)]" />
                 </div>
               )}
-              {items.map(({ t, start }) => {
-                const l = lane.get(t.id) ?? { lane: 0, of: 1 };
-                const h = (SLOT / 60) * HH;
+              {items.map(({ t, slot }, n) => {
+                const above = items.slice(0, n).filter((x) => x.slot === slot).length;
                 return (
                   <button
                     key={t.id}
@@ -550,14 +655,14 @@ export default function CalendarPage() {
                     }}
                     className={`absolute z-[5] flex flex-col justify-center overflow-hidden rounded-[4px] border border-l-[3px] px-1.5 text-left ${taskTone(t)}`}
                     style={{
-                      top: y(start) + 1,
-                      height: Math.max(h - 2, 30),
-                      left: `calc(${(l.lane / l.of) * 100}% + 2px)`,
-                      width: `calc(${100 / l.of}% - 4px)`,
+                      top: tops[slot] + above * CARD + 1,
+                      height: CARD - 2,
+                      left: 2,
+                      right: 2,
                     }}
                   >
-                    <span className={`truncate font-medium ${view === "day" ? "text-[0.82rem]" : "text-[0.75rem]"}`}>
-                      {view !== "day" && l.of === 1 && (
+                    <span className={`font-medium ${view === "day" ? "truncate text-[0.82rem]" : "line-clamp-2 text-[0.75rem] leading-[1.2] [overflow-wrap:anywhere]"}`}>
+                      {view !== "day" && (
                         <ClientMark id={t.client_id} name={t.client} size="xs" className="mr-1.5 max-md:hidden" />
                       )}
                       {t.title}
@@ -708,14 +813,18 @@ export default function CalendarPage() {
   }
 
   function ListView() {
-    const groups = [
-      { key: "late", title: "Late", rows: open.filter((t) => t.due_on && daysUntil(t.due_on) < 0) },
-      { key: "today", title: "Today", rows: open.filter((t) => t.due_on && daysUntil(t.due_on) === 0) },
-      { key: "week", title: "This week", rows: open.filter((t) => t.due_on && daysUntil(t.due_on) > 0 && daysUntil(t.due_on) <= 7) },
-      { key: "later", title: "Later", rows: open.filter((t) => t.due_on && daysUntil(t.due_on) > 7) },
-      { key: "some", title: "Unscheduled", rows: open.filter((t) => !t.due_on) },
-    ].filter((g) => g.rows.length);
-    if (!groups.length) {
+    const row = (t: Task) => (
+      <TaskRow
+        key={t.id}
+        task={t}
+        showLink
+        selected={picked?.has(t.id)}
+        onSelect={picked ? (e) => pick(t, e) : undefined}
+        onToggle={() => toggle(t)}
+        onOpen={() => setOpenId(t.id)}
+      />
+    );
+    if (!groups.length && !done.length) {
       return (
         <p className="rounded-[4px] border border-dashed border-[var(--hairline)] px-5 py-10 text-center text-sm text-[var(--fg-faint)]">
           {q || client !== "all" ? "No task matches." : "Nothing to do. Tap + to add a task."}
@@ -727,17 +836,25 @@ export default function CalendarPage() {
         {groups.map((g) => (
           <section key={g.key}>
             <h2
-              className={`mb-2 font-mono text-[0.75rem] uppercase tracking-[0.14em] ${g.key === "late" ? "text-[var(--signal-ink)]" : "text-[var(--fg-faint)]"}`}
+              className={`panel-title mb-2 ${g.key === "late" ? "text-[var(--signal-ink)]" : ""}`}
             >
-              {g.title} <span className="ml-1">{g.rows.length}</span>
+              {g.title} <span className="ml-1 font-normal text-[var(--fg-faint)]">{g.rows.length}</span>
             </h2>
             <ul className="rounded-[4px] border border-[var(--hairline)] bg-[var(--panel)]">
-              {g.rows.map((t) => (
-                <TaskRow key={t.id} task={t} showLink onToggle={() => toggle(t)} onOpen={() => setOpenId(t.id)} />
-              ))}
+              {g.rows.map(row)}
             </ul>
           </section>
         ))}
+        {done.length > 0 && (
+          <section>
+            <button type="button" aria-expanded={showDone} onClick={() => setShowDone((v) => !v)} className="link-action min-h-11">
+              {showDone ? "Hide" : "Show"} done in the last 30 days ({done.length})
+            </button>
+            {showDone && (
+              <ul className="mt-1 rounded-[4px] border border-[var(--hairline)] bg-[var(--panel)]">{done.map(row)}</ul>
+            )}
+          </section>
+        )}
       </div>
     );
   }
@@ -776,13 +893,13 @@ export default function CalendarPage() {
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="eyebrow text-[var(--fg-faint)]">
-            {view === "list" ? "Every task, in order" : "Tasks and invoices, by day"}
+            {view === "board" ? "Every task, by status" : view === "list" ? "Every task, in order" : "Tasks and invoices, by day"}
           </p>
           <h1 className="page-title mt-1.5">{title}</h1>
           <p className="mt-2 text-sm text-[var(--fg-dim)]">{summary}</p>
         </div>
         <div className="flex items-center gap-2">
-          {view !== "list" && (
+          {!isAll(view) && (
             <>
               <button
                 type="button"
@@ -804,7 +921,7 @@ export default function CalendarPage() {
           )}
           <button
             type="button"
-            onClick={() => setAddStart({ due_on: view === "list" ? null : selected === now ? now : selected })}
+            onClick={() => setAddStart({ due_on: isAll(view) ? null : selected === now ? now : selected })}
             className="btn-primary hidden md:inline-flex"
           >
             + Task
@@ -812,7 +929,7 @@ export default function CalendarPage() {
         </div>
       </header>
 
-      <div className="mt-5 inline-flex rounded-[4px] border border-[var(--hairline)] bg-[var(--panel)] p-0.5" role="tablist" aria-label="View">
+      <div className="mt-5 flex w-fit max-w-full overflow-x-auto rounded-[4px] border border-[var(--hairline)] bg-[var(--panel)] p-0.5" role="tablist" aria-label="View">
         {VIEWS.map((v) => (
           <button
             key={v.key}
@@ -820,7 +937,7 @@ export default function CalendarPage() {
             role="tab"
             aria-selected={view === v.key}
             onClick={() => choose(v.key)}
-            className={`flex h-11 items-center px-3 font-mono text-[0.75rem] uppercase tracking-[0.12em] md:h-9 ${
+            className={`flex h-11 shrink-0 items-center px-2.5 font-mono max-md:tracking-normal md:px-3 text-[0.75rem] uppercase tracking-[0.12em] md:h-9 ${
               view === v.key ? "rounded-[3px] bg-[var(--fg)] text-white" : "text-[var(--fg-dim)]"
             }`}
           >
@@ -856,18 +973,54 @@ export default function CalendarPage() {
         <select
           value={client}
           onChange={(e) => setClient(e.target.value)}
-          aria-label="Client"
+          aria-label="Show"
           className={`${chip} border-[var(--hairline)] bg-[var(--panel)] pr-2 normal-case tracking-normal text-[var(--fg-dim)]`}
         >
           <option value="all">All clients</option>
-          <option value="none">Not linked</option>
+          <option value="high">High priority</option>
+          <option value="none">Not linked to a client</option>
           {links.map((c) => (
             <option key={c.id} value={`c:${c.id}`}>
               {c.name}
             </option>
           ))}
         </select>
+        {view === "list" && (
+          <button
+            type="button"
+            aria-pressed={!!picked}
+            onClick={() => {
+              setPicked(picked ? null : new Set());
+              setLastPicked(null);
+            }}
+            className={`${chip} ${picked ? "border-[var(--fg)] bg-[var(--fg)] text-white" : "border-[var(--hairline)] bg-[var(--panel)] text-[var(--fg-dim)]"}`}
+          >
+            {picked ? "Done selecting" : "Select"}
+          </button>
+        )}
       </div>
+      {picked && view === "list" && (
+        /* Sticky: a selection made at the bottom of a long list still needs its buttons. */
+        <div className="sticky top-16 z-10 mt-3 flex flex-wrap items-center gap-2 rounded-[6px] border border-[var(--hairline)] bg-[var(--panel)] px-4 py-2 text-sm md:top-2">
+          <strong className="mr-2 font-semibold tabular-nums">{chosen.length} selected</strong>
+          <button type="button" className="link-action min-h-11 md:min-h-9" onClick={() => setPicked(chosen.length === inOrder.length ? new Set() : new Set(inOrder.map((t) => t.id)))}>
+            {chosen.length && chosen.length === inOrder.length ? "Clear" : `Select all ${inOrder.length}`}
+          </button>
+          <span className="ml-auto flex flex-wrap gap-2">
+            <button type="button" disabled={bulkBusy || !chosen.length} onClick={() => applyToPicked("done")} className="btn-primary">
+              Mark done
+            </button>
+            {showDone && (
+              <button type="button" disabled={bulkBusy || !chosen.length} onClick={() => applyToPicked("undone")} className="btn-secondary">
+                Mark not done
+              </button>
+            )}
+            <button type="button" disabled={bulkBusy || !chosen.length} onClick={() => applyToPicked("delete")} className="btn-secondary">
+              Delete
+            </button>
+          </span>
+        </div>
+      )}
       {searching && (
         <input
           autoFocus
@@ -892,13 +1045,13 @@ export default function CalendarPage() {
 
       <div className="mt-4 flex items-start gap-4">
         <div className="min-w-0 flex-1">
-          {view === "month" ? MonthView() : view === "list" ? ListView() : GridView()}
+          {view === "month" ? MonthView() : view === "list" ? ListView() : view === "board" ? <TaskBoard tasks={shown} onMove={move} onOpen={(t) => setOpenId(t.id)} /> : GridView()}
         </div>
 
         {/* On a wide screen the tray is always there to drag from. */}
-        {view !== "list" && (
+        {!isAll(view) && (
           <aside
-            className="hidden w-72 shrink-0 rounded-[6px] border border-[var(--hairline)] bg-[var(--panel)] lg:block"
+            className={`hidden shrink-0 rounded-[6px] border border-[var(--hairline)] bg-[var(--panel)] lg:block ${unscheduled.length ? "w-72" : "w-48"}`}
             onDragOver={(e) => e.preventDefault()}
             onDrop={(e) => {
               e.preventDefault();
@@ -932,7 +1085,7 @@ export default function CalendarPage() {
       <button
         type="button"
         aria-label="Add a task"
-        onClick={() => setAddStart({ due_on: view === "list" ? null : selected === now ? now : selected })}
+        onClick={() => setAddStart({ due_on: isAll(view) ? null : selected === now ? now : selected })}
         className="fixed bottom-[4.75rem] right-4 z-30 flex h-14 w-14 items-center justify-center rounded-[6px] bg-[var(--fg)] text-2xl text-white md:hidden"
       >
         +

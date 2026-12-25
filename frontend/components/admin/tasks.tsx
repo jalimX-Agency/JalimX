@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
+import { DateInput } from "@/components/admin/date-input";
 import { ClientMark } from "@/components/admin/client-mark";
 import { useConfirm } from "@/components/admin/confirm";
 import { LinkPicker, linkValue, parseLink } from "@/components/admin/link-picker";
@@ -356,8 +357,7 @@ export function QuickAdd({
             className="w-full sm:w-64"
           />
         )}
-        <input
-          type="date"
+        <DateInput
           className="admin-input w-auto"
           aria-label="Due date (optional)"
           value={due}
@@ -513,7 +513,7 @@ export function NewTask({
   }
 
   return (
-    <Modal open={open} onClose={onClose} label="New task" wide>
+    <Modal open={open} onClose={onClose} label="New task" wide guard>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -571,15 +571,14 @@ export function NewTask({
             <label className="block">
               <FieldLabel>Due</FieldLabel>
               <div className="mt-2 flex gap-2">
-                <input
-                  type="date"
+                <DateInput
                   className="admin-input min-w-0 flex-1"
                   value={draft.due_on ?? ""}
                   onChange={(e) => set({ due_on: e.target.value || null })}
                 />
                 <input
                   type="time"
-                  className="admin-input w-28"
+                  className="admin-input w-[7.75rem] shrink-0"
                   aria-label="Due time (optional)"
                   value={draft.due_time ?? ""}
                   disabled={!draft.due_on}
@@ -824,7 +823,9 @@ export function TaskDrawer({
       onSaved(saved, next);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not save that.");
-      setDraft(task);
+      // The drawer may be closed by now: say it where it is seen.
+      if (!dialog.current?.open) toast.error(e, `“${task.title}” was not saved.`);
+      setDraft((d) => (d?.id === task.id ? task : d));
     } finally {
       setSaving(false);
     }
@@ -861,8 +862,25 @@ export function TaskDrawer({
     save({ checklist: next });
   };
 
+  /**
+   * A title or a note saves when its box is left, and Escape takes the box
+   * away without leaving it. So it is left first; a step typed without
+   * Enter is kept too.
+   */
+  const leave = () => {
+    const on = document.activeElement;
+    if (on instanceof HTMLElement && dialog.current?.contains(on)) on.blur();
+    const text = newItem.trim();
+    if (text) {
+      setList([...list, { text, done: false }]);
+      setNewItem("");
+    }
+    onClose();
+  };
+
   return (
     <dialog
+      data-guard="clean"
       ref={dialog}
       aria-labelledby="task-title"
       // Same reason as the confirm dialog: Chrome does not always fire
@@ -870,15 +888,15 @@ export function TaskDrawer({
       onKeyDown={(e) => {
         if (e.key === "Escape") {
           e.preventDefault();
-          onClose();
+          leave();
         }
       }}
       onCancel={(e) => {
         e.preventDefault();
-        onClose();
+        leave();
       }}
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget) leave();
       }}
       className="fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-dvh w-[min(34rem,100vw)] max-w-none border-l border-[var(--hairline)] bg-[var(--panel)] p-0 text-[var(--fg)] shadow-[0_0_60px_-20px_rgb(0_0_0/0.45)] backdrop:bg-[color-mix(in_oklab,var(--ground)_55%,black_45%)] backdrop:backdrop-blur-[2px]"
     >
@@ -898,7 +916,7 @@ export function TaskDrawer({
               </button>
               <button
                 type="button"
-                onClick={onClose}
+                onClick={leave}
                 aria-label="Close"
                 className="px-1 text-lg leading-none text-[var(--fg-dim)] hover:text-[var(--fg)]"
               >
@@ -1006,8 +1024,7 @@ export function TaskDrawer({
                   Due
                 </span>
                 <div className="mt-2 flex gap-2">
-                  <input
-                    type="date"
+                  <DateInput
                     className="admin-input min-w-0 flex-1"
                     value={draft.due_on ?? ""}
                     onChange={(e) => {
@@ -1018,7 +1035,7 @@ export function TaskDrawer({
                   />
                   <input
                     type="time"
-                    className="admin-input w-28"
+                    className="admin-input w-[7.75rem] shrink-0"
                     aria-label="Due time (optional)"
                     disabled={!draft.due_on}
                     value={draft.due_time ?? ""}

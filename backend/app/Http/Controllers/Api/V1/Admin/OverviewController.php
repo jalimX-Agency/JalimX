@@ -242,18 +242,31 @@ class OverviewController extends Controller
     private function tasksDue(Carbon $now): array
     {
         $today = $now->copy()->startOfDay();
-
-        return $this->scope(Task::query(), 'client_id', 'tasks')
+        $open = fn () => $this->scope(Task::query(), 'client_id', 'tasks')
             ->whereNull('done_at')
-            ->whereNotNull('due_on')
-            ->whereDate('due_on', '<=', $today->copy()->addDays(7)->toDateString())
+            ->whereNotNull('due_on');
+
+        // Asked apart, so a long pile of late tasks cannot push this week off the list.
+        $late = $open()->whereDate('due_on', '<', $today->toDateString());
+        $ahead = $open()
+            ->whereDate('due_on', '>=', $today->toDateString())
+            ->whereDate('due_on', '<=', $today->copy()->addDays(7)->toDateString());
+
+        return $this->taskRows($late, $today)->concat($this->taskRows($ahead, $today))->all();
+    }
+
+    /** @return \Illuminate\Support\Collection<int, array<string, mixed>> */
+    private function taskRows(Builder $query, Carbon $today): \Illuminate\Support\Collection
+    {
+        return $query
             ->with('engagement:id,title', 'client:id,name')
             ->orderBy('due_on')
             // Within a day, the urgent ones first.
             ->orderByRaw("case priority when 'high' then 0 when 'normal' then 1 else 2 end")
             ->orderBy('id')
-            ->limit(30)
+            ->limit(50)
             ->get()
+            ->toBase()
             ->map(fn (Task $task) => [
                 'id' => $task->id,
                 'title' => (string) $task->title,
@@ -268,8 +281,7 @@ class OverviewController extends Controller
                 'work' => $task->engagement?->title,
                 'client_id' => $task->client_id,
                 'client' => $task->client?->name,
-            ])
-            ->all();
+            ]);
     }
 
     /** Written but never sent — the pile that quietly costs money. */

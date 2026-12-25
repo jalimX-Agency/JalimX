@@ -271,6 +271,29 @@
     text-wrap: balance;
   }
 
+  /* The one look of a text button or "see more" link in the dashboard. */
+  .link-action {
+    display: inline-flex;
+    align-items: center;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--link);
+  }
+  .link-action:hover:not(:disabled) {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  .link-action:disabled {
+    opacity: 0.4;
+  }
+
+  /* The heading of a card or a list. Mono capitals are kept for labels. */
+  .panel-title {
+    font-size: 0.9375rem;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+
   .btn-primary,
   .btn-secondary {
     display: inline-flex;
@@ -330,7 +353,7 @@
     color: var(--fg-faint);
   }
 
-  .admin-input:focus {
+  .admin-input:is(:focus, :focus-within) {
     border-color: var(--link);
   }
 

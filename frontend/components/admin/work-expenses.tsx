@@ -25,7 +25,7 @@ export function WorkExpenses({ client, canManage }: { client: Client; canManage:
   return (
     <section className="mt-6 border border-[var(--hairline)] bg-[var(--panel)]">
       <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[var(--hairline)] px-5 py-3.5">
-        <h2 className="font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-dim)]">Costs of the work</h2>
+        <h2 className="panel-title">Costs of the work</h2>
         {canManage && works.length > 0 && (
           <button
             type="button"
@@ -33,7 +33,7 @@ export function WorkExpenses({ client, canManage }: { client: Client; canManage:
               setEditing(null);
               setOpen(true);
             }}
-            className="min-h-11 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-[var(--link)] lg:min-h-6"
+            className="link-action min-h-11 lg:min-h-6"
           >
             + Expense
           </button>

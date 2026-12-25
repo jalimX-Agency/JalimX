@@ -7,7 +7,7 @@ import { ClientMark } from "@/components/admin/client-mark";
 import { useConfirm } from "@/components/admin/confirm";
 import { LeadReply } from "@/components/admin/lead-reply";
 import { LeadStatusChip, STATUS_LABEL } from "@/components/admin/lead-status";
-import { Modal } from "@/components/admin/modal";
+import { Modal, ModalClose } from "@/components/admin/modal";
 import { useToast } from "@/components/admin/toast";
 import { admin, isSignedOut, LEAD_STATUSES, type Lead, type LeadStatus } from "@/lib/admin/client";
 
@@ -76,6 +76,8 @@ export function LeadModal({
   const [error, setError] = useState<string | null>(null);
   const [section, setSection] = useState<LeadSection>(initialSection);
   const [navOpen, setNavOpen] = useState(false);
+  /** The lead whose reply was opened: kept while you look at the other sections. */
+  const [replyFor, setReplyFor] = useState<number | null>(null);
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState<"status" | "note" | null>(null);
   const [saved, setSaved] = useState(false);
@@ -84,6 +86,7 @@ export function LeadModal({
   useEffect(() => {
     if (leadId === null) return;
     setSection(initialSection);
+    setReplyFor(initialSection === "reply" ? leadId : null);
     setNavOpen(false);
     let live = true;
     admin.lead(leadId).then(
@@ -139,6 +142,15 @@ export function LeadModal({
    */
   async function convert() {
     if (!lead) return;
+    const sure = await ask({
+      title: `Make ${lead.company || lead.name} a client?`,
+      body: [
+        "A client page is made with their name, email and phone, and it opens.",
+        `The lead stays here, marked ${STATUS_LABEL[lead.status].toLowerCase()} as it is now.`,
+      ],
+      confirmLabel: "Make the client",
+    });
+    if (!sure) return;
     setConverting(true);
     try {
       const client = await admin.convertLead(lead.id);
@@ -201,6 +213,7 @@ export function LeadModal({
         aria-current={active ? "page" : undefined}
         onClick={() => {
           setSection(key);
+          if (key === "reply" && lead) setReplyFor(lead.id);
           setNavOpen(false);
         }}
         className={`flex w-full items-center gap-2.5 border-b border-[var(--hairline)] border-l-2 px-3 py-2.5 text-left text-sm transition-colors ${
@@ -284,8 +297,11 @@ export function LeadModal({
   );
 
   return (
-    <Modal open={leadId !== null} onClose={onClose} label={lead?.name ?? "Lead"} huge>
-      <div className="relative flex h-full flex-col sm:h-[min(42rem,calc(100dvh-4rem))]">
+    <Modal open={leadId !== null} onClose={onClose} label={lead?.name ?? "Lead"} huge guard>
+      <div
+        data-guard={noteDirty ? "dirty" : undefined}
+        className="relative flex h-full flex-col sm:h-[min(42rem,calc(100dvh-4rem))]"
+      >
         {/* The desktop navbar: who this is, the budget, when it arrived. */}
         <div className="hidden items-center gap-4 border-b border-[var(--hairline)] px-6 py-3 sm:flex">
           <div className="min-w-0">
@@ -325,14 +341,7 @@ export function LeadModal({
           </button>
           <span className="min-w-0 flex-1 truncate text-sm font-medium">{lead?.name ?? "…"}</span>
           {lead && <LeadStatusChip status={lead.status} />}
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="shrink-0 rounded-md border border-[var(--hairline)] px-2.5 py-1.5 text-sm leading-none text-[var(--fg-dim)] hover:text-[var(--fg)]"
-          >
-            ✕
-          </button>
+          <ModalClose className="shrink-0 rounded-md border border-[var(--hairline)] px-2.5 py-1.5 text-sm leading-none text-[var(--fg-dim)] hover:text-[var(--fg)]" />
         </div>
 
         {/* The phone's fact line: the navbar's facts, one quiet row. */}
@@ -393,9 +402,10 @@ export function LeadModal({
               </div>
             )}
 
-            {lead && section === "reply" && (
-              <div className="flex-1 overflow-y-auto px-5 py-5 sm:px-6">
-                <LeadReply lead={lead} onSent={setLead} />
+            {/* Once opened it stays, so a look back at the message does not lose the reply. */}
+            {lead && (section === "reply" || replyFor === lead.id) && (
+              <div hidden={section !== "reply"} className="flex-1 overflow-y-auto px-5 py-5 sm:px-6">
+                <LeadReply key={lead.id} lead={lead} onSent={setLead} />
               </div>
             )}
 
@@ -407,6 +417,7 @@ export function LeadModal({
                   </p>
                   <textarea
                     value={note}
+                    data-guard="clean"
                     onChange={(e) => setNote(e.target.value)}
                     rows={8}
                     maxLength={5000}
@@ -449,7 +460,7 @@ export function LeadModal({
                   <button
                     type="button"
                     onClick={() => setNavOpen(false)}
-                    className="font-mono text-[0.75rem] uppercase tracking-[0.12em] text-[var(--link)]"
+                    className="link-action"
                   >
                     ← Back
                   </button>

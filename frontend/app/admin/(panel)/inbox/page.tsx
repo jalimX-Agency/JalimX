@@ -10,8 +10,10 @@ import { Modal } from "@/components/admin/modal";
 import { Block } from "@/components/admin/skeleton";
 import { useToast } from "@/components/admin/toast";
 import { VoicePlayer } from "@/components/admin/voice-player";
+import { useAdminUser } from "@/app/admin/(panel)/layout";
 import {
   admin,
+  can,
   isSignedOut,
   peek,
   type Client,
@@ -798,9 +800,7 @@ function ConversationRow({
                 </span>
               ) : open ? (
                 <span className="text-[#177a52]">Open · {left(c.reply_until!, Date.now()).replace(" left", "")} left</span>
-              ) : (
-                <span className="text-[var(--fg-faint)]">Window closed</span>
-              )}
+              ) : null}
               {!c.client && (
                 <span className="rounded-full bg-[var(--color-ink-wash)] px-1.5 py-px text-[var(--fg-dim)]">
                   Not linked
@@ -907,6 +907,8 @@ function Thread({
   const [messages, setMessages] = useState<InboxMessage[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const bottom = useRef<HTMLDivElement>(null);
+  /** The "Link to a client" dialog, opened from the header or the reply box. */
+  const [linkOpen, setLinkOpen] = useState(false);
   const stick = useRef(true);
   const scroller = useRef<HTMLDivElement>(null);
 
@@ -1023,6 +1025,8 @@ function Thread({
     <>
       {contact && (
         <ThreadHeader
+          linkOpen={linkOpen}
+          setLinkOpen={setLinkOpen}
           contact={contact}
           onBack={onBack}
           onFollow={() => void onFollow(contact).then(refresh)}
@@ -1099,6 +1103,7 @@ function Thread({
       {contact && (
         <Composer
           contact={contact}
+          onLink={() => setLinkOpen(true)}
           quick={quick}
           onQuickChanged={onQuickChanged}
           onPending={(m) => {
@@ -1255,6 +1260,8 @@ function LinkClient({
 }
 
 function ThreadHeader({
+  linkOpen,
+  setLinkOpen,
   contact,
   onBack,
   onLinked,
@@ -1262,6 +1269,8 @@ function ThreadHeader({
   onDone,
   onLater,
 }: {
+  linkOpen: boolean;
+  setLinkOpen: (open: boolean) => void;
   contact: InboxContact;
   onBack: () => void;
   onLinked: (c: InboxContact) => void;
@@ -1271,7 +1280,6 @@ function ThreadHeader({
 }) {
   const windowOpen = !!contact.reply_until && new Date(contact.reply_until).getTime() > Date.now();
   const later = snoozed(contact);
-  const [linkOpen, setLinkOpen] = useState(false);
   const router = useRouter();
 
   return (
@@ -1616,6 +1624,7 @@ const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2,
 
 function Composer({
   contact,
+  onLink,
   quick,
   onQuickChanged,
   onPending,
@@ -1623,12 +1632,15 @@ function Composer({
   onSent,
 }: {
   contact: InboxContact;
+  /** Opens "Link to a client" for a number nobody knows yet. */
+  onLink: () => void;
   quick: QuickReply[];
   onQuickChanged: () => void;
   onPending: (m: InboxMessage) => void;
   onDiscard: (id: number) => void;
   onSent: (sent: InboxMessage[]) => void;
 }) {
+  const user = useAdminUser();
   const [mode, setMode] = useState<"reply" | "note">("reply");
   const [text, setText] = useState("");
   const [file, setFile] = useState<File | null>(null);
@@ -1867,11 +1879,35 @@ function Composer({
       </div>
 
       {mode === "reply" && !open ? (
-        <p className="py-1 text-xs text-[var(--fg-faint)]">
-          Free replies are allowed for 24 hours after they write, and they have not written in that time.
-          Until they do, WhatsApp only accepts an approved template — an invoice or logins from their client
-          page. A <button type="button" onClick={() => setMode("note")} className="text-[var(--link)] hover:underline">note</button> still works.
-        </p>
+        <div className="py-1">
+          <p className="text-sm text-[var(--fg-dim)]">
+            They have not written in the last 24 hours, so WhatsApp only takes a ready message from you.
+            Typing opens again as soon as they write.
+          </p>
+          <div className="mt-2.5 flex flex-wrap gap-2">
+            {contact.client ? (
+              <>
+                {can(user, "money.manage") && (
+                  <Link href={`/admin/clients/${contact.client.id}?tab=money`} className="btn-primary min-h-11 md:min-h-9">
+                    Send an invoice or a reminder
+                  </Link>
+                )}
+                {can(user, "logins.reveal") && (
+                  <Link href={`/admin/clients/${contact.client.id}?tab=logins`} className="btn-secondary min-h-11 md:min-h-9">
+                    Send logins
+                  </Link>
+                )}
+              </>
+            ) : (
+              <button type="button" onClick={onLink} className="btn-primary">
+                Link to a client to send an invoice
+              </button>
+            )}
+            <button type="button" onClick={() => setMode("note")} className="btn-secondary">
+              Write a note
+            </button>
+          </div>
+        </div>
       ) : (
         <>
           {file && mode === "reply" && (
@@ -2034,7 +2070,7 @@ function QuickReplyManager({
   }
 
   return (
-    <Modal open={open} onClose={onClose} label="Quick replies">
+    <Modal open={open} onClose={onClose} label="Quick replies" guard>
       <div className="w-[min(34rem,calc(100vw-3rem))] p-5">
         <p className="font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">Quick replies</p>
         <p className="mt-1 text-sm text-[var(--fg-dim)]">Type / in the reply box and pick one. Saved for everyone on the team.</p>

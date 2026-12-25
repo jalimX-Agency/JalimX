@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { DateInput } from "@/components/admin/date-input";
 import { ClientMark } from "@/components/admin/client-mark";
 import { useAdminUser } from "@/app/admin/(panel)/layout";
 import { useConfirm } from "@/components/admin/confirm";
@@ -12,6 +13,7 @@ import { ClientPickerModal } from "@/components/admin/client-picker-modal";
 import { MoneyTabs } from "@/components/admin/money-tabs";
 import { MenuIcons, RowMenu, type RowMenuItem } from "@/components/admin/row-menu";
 import { QuickInvoiceModal } from "@/components/admin/quick-invoice-modal";
+import { RecordPaymentModal, type PayTarget } from "@/components/admin/record-payment";
 import { PanelsSkeleton } from "@/components/admin/skeleton";
 import {
   admin,
@@ -64,6 +66,9 @@ export default function InvoicesPage() {
   const [clients, setClients] = useState<Client[]>([]);
   const [quick, setQuick] = useState(false);
   const [picking, setPicking] = useState(false);
+  const [paying, setPaying] = useState<PayTarget | null>(null);
+  /** On a phone the less used filters wait behind a button; the list comes first. */
+  const [more, setMore] = useState(false);
 
   const key = `${status}|${q}|${clientId}|${from}|${to}|${tick}`;
   const [data, setData] = useState<{ key: string; list: InvoiceList } | null>(null);
@@ -108,28 +113,28 @@ export default function InvoicesPage() {
   const filtered = status !== "all" || !!q || !!clientId || !!from || !!to;
 
   return (
-    <div className="pb-28 sm:pb-8">
+    <div className="pb-28 md:pb-8">
       <MoneyTabs />
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="page-title">Invoices</h1>
-          <p className="mt-1.5 max-w-[60ch] text-sm text-[var(--fg-dim)]">
+          <p className="mt-1.5 max-w-[60ch] text-sm text-[var(--fg-dim)] max-sm:hidden">
             Every quote, invoice and credit note in one list, for clients and for people who are not.
           </p>
         </div>
         {mayManage && (
-          <div className="fixed inset-x-0 bottom-0 z-20 flex gap-2 border-t border-[var(--hairline)] bg-[var(--ground)] p-3 sm:static sm:z-auto sm:border-0 sm:bg-transparent sm:p-0">
+          <div className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-20 flex gap-2 border-t border-[var(--hairline)] bg-[var(--ground)] p-3 md:static md:z-auto md:border-0 md:bg-transparent md:p-0">
             <button
               type="button"
               onClick={() => setQuick(true)}
-              className="min-h-11 flex-1 rounded-[6px] border border-[var(--hairline)] bg-[var(--panel)] px-4 text-sm font-medium sm:flex-none"
+              className="min-h-11 flex-1 rounded-[6px] border border-[var(--hairline)] bg-[var(--panel)] px-4 text-sm font-medium md:flex-none"
             >
               + Quick invoice
             </button>
             <button
               type="button"
               onClick={() => setPicking(true)}
-              className="btn-primary flex-1 sm:flex-none"
+              className="btn-primary min-h-11 flex-1 md:flex-none"
             >
               + Invoice
             </button>
@@ -138,7 +143,7 @@ export default function InvoicesPage() {
       </div>
 
       {s && (
-        <div className={`mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4 ${loading ? "opacity-60" : ""}`}>
+        <div className={`mt-4 grid grid-cols-2 gap-2 sm:mt-5 sm:gap-3 lg:grid-cols-4 ${loading ? "opacity-60" : ""}`}>
           <Kpi label="Owed" value={s.owed} note={`${s.owed_count} open`} on={status === "owed"} onPick={() => setStatus(status === "owed" ? "all" : "owed")} />
           <Kpi label="Late" value={s.late} note={`${s.late_count} past due`} hot={s.late_count > 0} on={status === "late"} onPick={() => setStatus(status === "late" ? "all" : "late")} />
           <Kpi label="Paid this month" value={s.paid_month} note={`${s.paid_month_count} ${s.paid_month_count === 1 ? "invoice" : "invoices"}`} on={status === "paid"} onPick={() => setStatus(status === "paid" ? "all" : "paid")} />
@@ -146,7 +151,7 @@ export default function InvoicesPage() {
         </div>
       )}
 
-      <div className="-mx-1 mt-5 flex gap-1.5 overflow-x-auto px-1 pb-1" role="radiogroup" aria-label="Status">
+      <div className="-mx-1 mt-3 flex gap-1.5 overflow-x-auto sm:mt-5 px-1 pb-1" role="radiogroup" aria-label="Status">
         {CHIPS.map(([k, label]) => (
           <button
             key={k}
@@ -171,13 +176,22 @@ export default function InvoicesPage() {
           type="search"
           aria-label="Search invoices"
           placeholder="Search number, client or title"
-          className="admin-input min-h-11 min-w-0 flex-1 basis-56"
+          className="admin-input min-h-11 w-auto min-w-0 flex-1 basis-40 sm:basis-56"
           value={typed}
           onChange={(e) => setTyped(e.target.value)}
         />
+        <button
+          type="button"
+          aria-expanded={more}
+          onClick={() => setMore((v) => !v)}
+          className="btn-secondary min-h-11 sm:hidden"
+        >
+          Filters
+          {(clientId || from || to) && <span aria-label="on" className="h-2 w-2 rounded-full bg-[var(--link)]" />}
+        </button>
         <select
           aria-label="Client"
-          className="admin-input min-h-11 min-w-0 flex-1 basis-44"
+          className={`admin-input min-h-11 min-w-0 flex-1 basis-44 ${more ? "" : "max-sm:hidden"}`}
           value={clientId}
           onChange={(e) => setClientId(e.target.value)}
         >
@@ -189,9 +203,9 @@ export default function InvoicesPage() {
             </option>
           ))}
         </select>
-        <div className="grid w-full grid-cols-2 gap-3 sm:flex sm:w-auto">
-          <input type="date" aria-label="From" className="admin-input min-h-11 min-w-0 tabular-nums" value={from} onChange={(e) => setFrom(e.target.value)} />
-          <input type="date" aria-label="To" className="admin-input min-h-11 min-w-0 tabular-nums" value={to} onChange={(e) => setTo(e.target.value)} />
+        <div className={`grid w-full grid-cols-2 gap-3 sm:flex sm:w-auto ${more ? "" : "max-sm:hidden"}`}>
+          <DateInput aria-label="From" placeholder="From" className="admin-input min-h-11 min-w-0 tabular-nums sm:w-40" value={from} onChange={(e) => setFrom(e.target.value)} />
+          <DateInput aria-label="To" placeholder="To" className="admin-input min-h-11 min-w-0 tabular-nums sm:w-40" value={to} onChange={(e) => setTo(e.target.value)} />
         </div>
       </div>
 
@@ -240,7 +254,7 @@ export default function InvoicesPage() {
           ) : (
             <ul>
               {list.data.map((r) => (
-                <Row key={r.id} r={r} mayManage={mayManage} onChanged={reload} />
+                <Row key={r.id} r={r} mayManage={mayManage} onChanged={reload} onPay={setPaying} />
               ))}
             </ul>
           )}
@@ -248,6 +262,7 @@ export default function InvoicesPage() {
       ) : null}
 
       <QuickInvoiceModal open={quick} onClose={() => setQuick(false)} onCreated={reload} />
+      <RecordPaymentModal target={paying} onClose={() => setPaying(null)} onDone={reload} />
       <ClientPickerModal open={picking} onClose={() => setPicking(false)} />
     </div>
   );
@@ -273,12 +288,12 @@ function Kpi({
       type="button"
       aria-pressed={on}
       onClick={onPick}
-      className={`min-h-11 rounded-[6px] border bg-[var(--panel)] p-4 text-left transition-colors hover:border-[var(--fg)] ${
+      className={`min-h-11 rounded-[6px] border bg-[var(--panel)] px-3 py-2.5 text-left sm:p-4 transition-colors hover:border-[var(--fg)] ${
         on ? "border-[var(--link)] bg-[var(--color-jx-wash)]" : hot ? "border-[var(--color-signal)]" : "border-[var(--hairline)]"
       }`}
     >
       <span className="block text-xs text-[var(--fg-faint)]">{label}</span>
-      <span className="mt-1.5 block font-display text-2xl font-bold tabular-nums">
+      <span className="block font-display text-lg font-bold tabular-nums sm:mt-1.5 sm:text-2xl">
         {whole(Number(value))} <small className="font-mono text-xs font-medium text-[var(--fg-faint)]">MAD</small>
       </span>
       <span className={`mt-0.5 block font-mono text-xs tabular-nums ${hot ? "text-[var(--signal-ink)]" : "text-[var(--fg-faint)]"}`}>{note}</span>
@@ -302,7 +317,17 @@ function dueNote(r: InvoiceRow): { text: string; late: boolean } | null {
   return { text: `due ${day(r.due_date)} · in ${n} ${n === 1 ? "day" : "days"}`, late: false };
 }
 
-function Row({ r, mayManage, onChanged }: { r: InvoiceRow; mayManage: boolean; onChanged: () => void }) {
+function Row({
+  r,
+  mayManage,
+  onChanged,
+  onPay,
+}: {
+  r: InvoiceRow;
+  mayManage: boolean;
+  onChanged: () => void;
+  onPay: (target: PayTarget) => void;
+}) {
   const toast = useToast();
   const ask = useConfirm();
   const router = useRouter();
@@ -312,7 +337,7 @@ function Row({ r, mayManage, onChanged }: { r: InvoiceRow; mayManage: boolean; o
   const due = dueNote(r);
   const issued = [r.subject, day(r.issue_date)].filter(Boolean).join(" · ");
   const href0 = admin.documentPdf(r.id);
-  const href = noClient ? href0 : `/admin/clients/${r.client_id}`;
+  const href = noClient ? href0 : `/admin/clients/${r.client_id}?doc=${r.id}`;
   const body = (
     <>
       <ClientMark id={r.client_id} name={who} size="md" className="max-sm:hidden" />
@@ -370,7 +395,12 @@ function Row({ r, mayManage, onChanged }: { r: InvoiceRow; mayManage: boolean; o
   const items: RowMenuItem[] = [];
   const pdf: RowMenuItem = { label: "Open PDF", icon: MenuIcons.file, run: () => window.open(href0, "_blank", "noopener") };
   const client: RowMenuItem = { label: "Open client", icon: MenuIcons.open, run: () => router.push(`/admin/clients/${r.client_id}`) };
-  const pay: RowMenuItem = { label: "Record payment", icon: MenuIcons.coins, run: () => router.push(`/admin/clients/${r.client_id}`) };
+  const pay: RowMenuItem = {
+    label: "Record payment",
+    icon: MenuIcons.coins,
+    run: () =>
+      onPay({ id: r.id, number: r.number, client_id: r.client_id!, client: r.client ?? "", due: r.balance, currency: r.currency }),
+  };
   const nudge: RowMenuItem = { label: "Remind on WhatsApp", icon: MenuIcons.bell, run: remind, hot: r.state === "late" };
   if (noClient) {
     if (r.state !== "cancelled") items.push(pdf);
@@ -381,7 +411,7 @@ function Row({ r, mayManage, onChanged }: { r: InvoiceRow; mayManage: boolean; o
     if (mayManage) items.push(pay, { ...nudge, hot: false });
     items.push(client, pdf);
   } else if (r.state === "draft") {
-    items.push({ ...client, label: "Open draft" });
+    items.push({ ...client, label: "Open draft", run: () => router.push(href) });
   } else if (r.state === "paid" || r.state === "credit_note") {
     items.push(pdf, client);
   } else {

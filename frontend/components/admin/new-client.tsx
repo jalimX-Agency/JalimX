@@ -73,7 +73,17 @@ export function NewClientModal({
   const err = (key: string) => errors[key]?.[0];
 
   return (
-    <Modal open={open} onClose={onClose} label="New client" wide>
+    <Modal
+      open={open}
+      onClose={() => {
+        setInput(empty());
+        setErrors({});
+        onClose();
+      }}
+      label="New client"
+      wide
+      guard
+    >
       <form
         onSubmit={(e) => {
           e.preventDefault();

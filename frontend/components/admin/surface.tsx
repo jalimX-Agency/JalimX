@@ -24,7 +24,7 @@ export function Card({
       className={`overflow-hidden rounded-[6px] border border-[var(--hairline)] bg-[var(--panel)] ${className ?? ""}`}
     >
       <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[var(--hairline)] px-5 py-3">
-        <h2 className="font-mono text-[0.75rem] font-medium uppercase tracking-[0.16em] text-[var(--fg-dim)]">
+        <h2 className="panel-title">
           {title}
         </h2>
         <p className="text-xs text-[var(--fg-faint)]">
@@ -34,7 +34,7 @@ export function Card({
               {" · "}
               <Link
                 href={action.href}
-                className="font-mono text-[0.75rem] uppercase tracking-[0.12em] text-[var(--link)] max-md:py-3"
+                className="link-action max-md:py-3"
               >
                 {action.label} &rarr;
               </Link>

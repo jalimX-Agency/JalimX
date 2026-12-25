@@ -13,7 +13,7 @@ import { PageNameProvider, PageTitle } from "@/components/admin/page-name";
 import { SearchDialog } from "@/components/admin/search";
 import { Block } from "@/components/admin/skeleton";
 import { AiAssist } from "@/components/admin/ai-assist";
-import { admin, ApiError, can, prefetch, type User } from "@/lib/admin/client";
+import { admin, ApiError, can, prefetch, SIGNED_OUT, type User } from "@/lib/admin/client";
 import { allowedSettings } from "@/lib/admin/settings-sections";
 
 /**
@@ -64,8 +64,6 @@ const NAV: { group: string; items: { href: string; label: string; permission?: s
     group: "Set up once",
     items: [
       { href: "/admin/settings", label: "Settings" },
-      // The list and board that Calendar replaces, kept one more stretch as a safety net.
-      { href: "/admin/tasks", label: "Tasks (old view)", permission: "tasks.view" },
     ],
   },
 ];
@@ -97,7 +95,7 @@ function TabBar({
       label: "More",
       dot: unread > 0,
       match: (p: string) =>
-        ["/admin/more", "/admin/leads", "/admin/invoices", "/admin/reports", "/admin/settings", "/admin/tasks"].some((x) => p.startsWith(x)),
+        ["/admin/more", "/admin/leads", "/admin/invoices", "/admin/reports", "/admin/settings"].some((x) => p.startsWith(x)),
     },
   ].filter((t) => !("permission" in t && t.permission) || can(user, t.permission as string));
   return (
@@ -131,6 +129,36 @@ function TabBar({
   );
 }
 
+/** Whether this browser was signed in, so the sign-in page can tell "signed out" from "first visit". */
+const wasSignedIn = {
+  key: "jx.signed-in",
+  get() {
+    try {
+      return localStorage.getItem(this.key) === "1";
+    } catch {
+      return false;
+    }
+  },
+  set(on: boolean) {
+    try {
+      if (on) localStorage.setItem(this.key, "1");
+      else localStorage.removeItem(this.key);
+    } catch {
+      // Private mode: the message is simply not shown.
+    }
+  },
+};
+
+/** The sign-in page, told where to come back to. */
+function loginUrl() {
+  const q = new URLSearchParams();
+  if (wasSignedIn.get()) q.set("expired", "1");
+  const here = window.location.pathname + window.location.search;
+  if (here !== "/admin") q.set("next", here);
+  const qs = q.toString();
+  return `/admin/login${qs ? `?${qs}` : ""}`;
+}
+
 export default function PanelLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -152,12 +180,46 @@ export default function PanelLayout({ children }: { children: React.ReactNode })
   }, [user]);
 
 
+  const leaving = useRef(false);
+  /** Nothing can be half written before the page ever loaded. */
+  const loaded = useRef(false);
+  const [expired, setExpired] = useState(false);
+  /*
+   * The session can end while a page is open. Someone in the middle of
+   * typing keeps the page, with a bar that says so; anyone else goes to
+   * the sign-in page and comes back here after.
+   */
   useEffect(() => {
-    admin.me().then(setUser, (e) => {
-      if (e instanceof ApiError && e.status === 401) router.replace("/admin/login");
-      else setFailed("The API is not responding. Is Laravel running?");
-    });
+    const onOut = () => {
+      if (leaving.current) return;
+      const on = document.activeElement;
+      const typing =
+        !!document.querySelector("dialog[open]") ||
+        (on instanceof HTMLElement && on.matches("input, textarea, select, [contenteditable=true]"));
+      if (typing && loaded.current) setExpired(true);
+      else {
+        leaving.current = true;
+        router.replace(loginUrl());
+      }
+    };
+    window.addEventListener(SIGNED_OUT, onOut);
+    return () => window.removeEventListener(SIGNED_OUT, onOut);
   }, [router]);
+
+  useEffect(() => {
+    admin.me().then(
+      (u) => {
+        setUser(u);
+        loaded.current = true;
+        wasSignedIn.set(true);
+      },
+      (e) => {
+        // A 401 is the listener's above, like any other page's.
+        if (!(e instanceof ApiError && e.status === 401))
+          setFailed("The dashboard cannot reach the server. Check your connection, then reload the page.");
+      },
+    );
+  }, []);
 
   // Counted once, then again whenever the person is somewhere in Leads, so
   // opening one clears its share of the badge. Every call is a round trip to
@@ -200,6 +262,8 @@ export default function PanelLayout({ children }: { children: React.ReactNode })
   ].map(({ href, label }) => ({ href, label }));
 
   async function signOut() {
+    leaving.current = true;
+    wasSignedIn.set(false);
     await admin.logout().catch(() => {});
     router.replace("/admin/login");
   }
@@ -358,6 +422,17 @@ export default function PanelLayout({ children }: { children: React.ReactNode })
         </aside>
 
         <main className="admin-main min-w-0 flex-1 px-4 pb-28 pt-6 md:px-8 md:py-10 lg:px-12">
+          {expired && (
+            <p
+              role="alert"
+              className="mb-6 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-[6px] border border-[var(--color-signal)] bg-[var(--color-signal-wash)] px-5 py-3 text-sm text-[var(--signal-ink)]"
+            >
+              You were signed out, so nothing more is saved. Copy what you were writing, then sign in again.
+              <button type="button" className="btn-secondary" onClick={() => router.replace(loginUrl())}>
+                Sign in again
+              </button>
+            </p>
+          )}
           <ToastProvider>
             <ConfirmProvider>
               <ClientLogosProvider ready={!!user}>
