@@ -269,7 +269,10 @@
       "typicalValue": "3–7 semaines",
       "revisionsLabel": "Retours",
       "revisionsValue": "2 inclus"
-    }
+    },
+    "scheduleStart": "Jour un",
+    "scheduleEnd": "Mise en ligne",
+    "scheduleCaption": "Dessiné aux durées ci-dessus, du premier appel au jour de la mise en ligne. La construction, c'est {share} % du calendrier ; le reste d'un projet se compte en jours, pas en semaines."
   },
   "seo": {
     "homeTitle": "JalimX — Studio de développement web",

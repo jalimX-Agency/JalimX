@@ -269,7 +269,10 @@
       "typicalValue": "3–7 weeks",
       "revisionsLabel": "Revisions",
       "revisionsValue": "2 included"
-    }
+    },
+    "scheduleStart": "Day one",
+    "scheduleEnd": "Launch",
+    "scheduleCaption": "Drawn to the durations above, from the first call to the day it goes live. The build is {share}% of the calendar; the rest of a project is counted in days, not weeks."
   },
   "seo": {
     "homeTitle": "JalimX — Web development studio",
