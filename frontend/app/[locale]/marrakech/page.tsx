@@ -206,14 +206,30 @@ function isHere(project: Project): boolean {
  * empty bottom row next to full ones reads as an unfinished grid. The cap
  * keeps the row to one line of four on a wide screen.
  */
+/**
+ * A card's figures, with prices left out.
+ *
+ * A nightly rate belongs to the client and moves without us: printed on our
+ * page it is wrong the day they change it, and it is their number, not ours.
+ * The card keeps the facts that stay true — the rooms, the languages — and the
+ * rate lives on their own site, one click from the card. Anything carrying a
+ * currency symbol or code is dropped wherever it sits in the list, so the two
+ * that remain are the two the card shows.
+ */
+const PRICE = /[€$£¥]|\b(?:EUR|USD|GBP|MAD|AED|CHF)\b/i;
+
+function figures(project: Project) {
+  return project.metrics.filter((metric) => !PRICE.test(metric.value));
+}
+
 function cityWork(projects: Project[], limit = 4): Project[] {
   const here = projects.filter(isHere);
   const ordered = [
     ...here.filter((project) => project.is_featured),
     ...here.filter((project) => !project.is_featured),
   ];
-  const twoFigures = ordered.filter((project) => project.metrics.length >= 2);
-  const oneFigure = ordered.filter((project) => project.metrics.length >= 1);
+  const twoFigures = ordered.filter((project) => figures(project).length >= 2);
+  const oneFigure = ordered.filter((project) => figures(project).length >= 1);
 
   const pool =
     twoFigures.length >= 2 ? twoFigures : oneFigure.length >= 2 ? oneFigure : ordered;
@@ -425,9 +441,9 @@ export default async function MarrakechPage({
                         <p className="flex-1 text-[0.92rem] leading-relaxed text-[var(--fg-dim)]">
                           {pickLocale(project.summary, active)}
                         </p>
-                        {project.metrics.length > 0 && (
+                        {figures(project).length > 0 && (
                           <div className="flex gap-[18px] border-t border-[var(--hairline)] pt-3">
-                            {project.metrics.slice(0, 2).map((metric) => (
+                            {figures(project).slice(0, 2).map((metric) => (
                               <span key={metric.label.en} className="flex-1">
                                 <b className="block font-display text-[1.15rem] font-semibold leading-none text-[var(--fg)]">
                                   {metric.value}
