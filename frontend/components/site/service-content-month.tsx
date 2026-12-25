@@ -233,22 +233,30 @@ export function ServiceContentMonth({
         <h2 className="font-mono text-[0.7rem] uppercase tracking-[0.18em] text-[var(--fg-faint)] md:col-span-3">
           {forHeading}
         </h2>
-        <div className="md:col-span-9">
-          <p className="max-w-[64ch] text-lg leading-relaxed text-[var(--fg-dim)]">{forText}</p>
-          <ol className="mt-6 border-t border-[var(--hairline)]">
-            {nextSteps.map((step, i) => (
-              <li
-                key={step}
-                className="flex items-baseline gap-4 border-b border-[var(--hairline)] py-3"
-              >
-                <span className="font-mono text-[0.6rem] tabular-nums text-[var(--fg-faint)]">
-                  {String(i + 1).padStart(2, "0")}
-                </span>
-                <p className="flex-1 text-sm leading-relaxed text-[var(--fg-dim)]">{step}</p>
-              </li>
-            ))}
-          </ol>
-        </div>
+        <p className="max-w-[64ch] text-lg leading-relaxed text-[var(--fg-dim)] md:col-span-9">
+          {forText}
+        </p>
+      </section>
+
+      {/* The steps carry their own label and their own mark. Left inside the
+          block above they read as part of that paragraph. */}
+      <section className="mt-12 grid gap-6 border-t border-[var(--hairline)] pt-6 md:grid-cols-12">
+        <h2 className="font-mono text-[0.7rem] uppercase tracking-[0.18em] text-[var(--fg-faint)] md:col-span-3">
+          {nextHeading}
+        </h2>
+        <ol className="md:col-span-9">
+          {nextSteps.map((step) => (
+            <li
+              key={step}
+              className="flex items-baseline gap-4 border-b border-[var(--hairline)] py-3 first:border-t first:border-[var(--hairline)]"
+            >
+              <span aria-hidden="true" className="font-mono text-[0.6rem] text-[var(--fg-faint)]">
+                —
+              </span>
+              <p className="flex-1 text-sm leading-relaxed text-[var(--fg-dim)]">{step}</p>
+            </li>
+          ))}
+        </ol>
       </section>
     </main>
   );
