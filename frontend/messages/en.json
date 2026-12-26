@@ -688,6 +688,38 @@
             "q": "What does it cost?",
             "a": "The price is fixed per project and written into the scope after a short call. Nothing is paid until that scope is accepted, and the scope lists what is included."
           }
+        ],
+        "specimens": [
+          {
+            "value": "1.7 s",
+            "caption": "The same photograph, prepared for the web, on a simulated slow connection. Measured, not estimated.",
+            "href": "/blog/one-photo-five-exports",
+            "linkLabel": "The measurement"
+          },
+          {
+            "value": "20% confirms",
+            "caption": "The deposit that holds a room, on a site we built. The rest is paid at the desk.",
+            "href": "/work/riad-berber-towers",
+            "linkLabel": "The case"
+          },
+          {
+            "value": "Content · prices · photos · languages",
+            "caption": "The four things a client edits themselves, from a screen built for their site."
+          },
+          {
+            "value": "EN · FR · ES · DE · AR",
+            "caption": "Five languages on one site, Arabic set right to left in its own type.",
+            "href": "/work/riad-berber-towers",
+            "linkLabel": "The case"
+          },
+          {
+            "value": "Title · description · structured data · sitemap",
+            "caption": "Written per page at build time, not added afterwards."
+          },
+          {
+            "value": "Repository · domain · hosting · analytics",
+            "caption": "Handed over in the client's name on the day it ships."
+          }
         ]
       },
       "brand-identity": {
@@ -942,7 +974,11 @@
       "parts": "Six parts",
       "foot": "One fixed scope, one fixed price",
       "sheet": "Sheet 1 of 1"
-    }
+    },
+    "ledgerHeading": "What the work is made of",
+    "ledgerCount": "{count} parts",
+    "ledgerClaim": "The claim",
+    "ledgerSpecimen": "The thing itself"
   },
   "blog": {
     "title": "Blog",

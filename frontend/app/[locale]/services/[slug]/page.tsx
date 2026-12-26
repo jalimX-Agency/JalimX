@@ -9,6 +9,7 @@ import { ServiceBrandKit } from "@/components/site/service-brand-kit";
 import { ServiceContentMonth } from "@/components/site/service-content-month";
 import { ServiceSearchPlaces } from "@/components/site/service-search-places";
 import { ServiceFigure } from "@/components/site/service-figure";
+import { ServiceLedger, type LedgerPart } from "@/components/site/service-ledger";
 import { WorkSection } from "@/components/site/work-section";
 import { Link } from "@/i18n/navigation";
 import { routing } from "@/i18n/routing";
@@ -253,15 +254,29 @@ export default async function ServicePage({ params }: Params) {
           </div>
 
           <section className="mt-16">
-            <ServiceFigure
-              items={includes}
-              labels={{
-                title: t("figure.title"),
-                parts: t("figure.parts"),
-                foot: t("figure.foot"),
-                sheet: t("figure.sheet"),
-              }}
-            />
+            {slug === "web-development" ? (
+              <ServiceLedger
+                heading={t("ledgerHeading")}
+                countLabel={t("ledgerCount", { count: includes.length })}
+                claimLabel={t("ledgerClaim")}
+                specimenLabel={t("ledgerSpecimen")}
+                parts={includes.map((item, i) => ({
+                  ...item,
+                  specimen: (t.raw(`pages.${slug}.specimens`) as LedgerPart["specimen"][])[i],
+                }))}
+                foot={t("figure.foot")}
+              />
+            ) : (
+              <ServiceFigure
+                items={includes}
+                labels={{
+                  title: t("figure.title"),
+                  parts: t("figure.parts"),
+                  foot: t("figure.foot"),
+                  sheet: t("figure.sheet"),
+                }}
+              />
+            )}
           </section>
 
           <section className="mt-20">
