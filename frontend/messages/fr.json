@@ -688,6 +688,38 @@
             "q": "Combien ça coûte ?",
             "a": "Le prix est ferme, fixé projet par projet et écrit dans le cadrage après un court appel. Rien n'est payé avant l'acceptation de ce cadrage, qui liste ce qui est inclus."
           }
+        ],
+        "specimens": [
+          {
+            "value": "1,7 s",
+            "caption": "La même photographie, préparée pour le web, sur une connexion lente simulée. Mesuré, pas estimé.",
+            "href": "/blog/one-photo-five-exports",
+            "linkLabel": "La mesure"
+          },
+          {
+            "value": "20 % confirment",
+            "caption": "L'acompte qui tient une chambre, sur un site que nous avons construit. Le reste se paie sur place.",
+            "href": "/work/riad-berber-towers",
+            "linkLabel": "L'étude de cas"
+          },
+          {
+            "value": "Contenu · prix · photos · langues",
+            "caption": "Les quatre choses qu'un client modifie lui-même, depuis un écran conçu pour son site."
+          },
+          {
+            "value": "EN · FR · ES · DE · AR",
+            "caption": "Cinq langues sur un site, l'arabe posé de droite à gauche dans sa propre typographie.",
+            "href": "/work/riad-berber-towers",
+            "linkLabel": "L'étude de cas"
+          },
+          {
+            "value": "Titre · description · données structurées · plan du site",
+            "caption": "Écrits page par page à la construction, pas ajoutés après coup."
+          },
+          {
+            "value": "Dépôt · domaine · hébergement · statistiques",
+            "caption": "Remis au nom du client le jour de la mise en ligne."
+          }
         ]
       },
       "brand-identity": {
@@ -942,7 +974,11 @@
       "parts": "Six parties",
       "foot": "Un cadrage fixe, un prix ferme",
       "sheet": "Feuille 1 sur 1"
-    }
+    },
+    "ledgerHeading": "Ce dont le travail est fait",
+    "ledgerCount": "{count} parties",
+    "ledgerClaim": "La promesse",
+    "ledgerSpecimen": "La chose elle-même"
   },
   "blog": {
     "title": "Blog",
