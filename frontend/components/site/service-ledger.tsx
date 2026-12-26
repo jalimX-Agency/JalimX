@@ -112,6 +112,11 @@ export function ServiceLedger({
         ))}
       </ol>
 
+      {/* The terms line the figure printed along its bottom edge: kept, because
+          it is the one line that says what the six parts cost in shape. */}
+      <p className="pt-5 font-mono text-[0.72rem] uppercase tracking-[0.18em] text-[var(--fg-faint)]">
+        {foot}
+      </p>
     </section>
   );
 }
