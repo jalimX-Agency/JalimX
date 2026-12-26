@@ -363,7 +363,7 @@
       },
       "why": {
         "heading": "Why we use it",
-        "body": "To answer you and, if you want one, prepare a written scope and price. We also use the IP address and a spam check to keep the form free of automated messages. We do not use it for advertising, we do not sell it, and there is no newsletter."
+        "body": "To answer you and, if you want one, prepare a written scope and price. We also use the IP address and a spam check to keep automated messages off the form. We do not use it for advertising, we do not sell it, and there is no newsletter."
       },
       "share": {
         "heading": "Who else handles it",
@@ -1017,7 +1017,7 @@
     "sheets": "Sheets",
     "readShort": "Read",
     "repeatHeading": "Run it yourself.",
-    "repeatBody": "The tool is free and the settings are in the method beside this note: mobile mode, the home page, three runs, the middle one reported. If your numbers come out different from ours, the note is out of date and we would rather know than not."
+    "repeatBody": "The settings are in the method beside this note: mobile mode, the home page, three runs, the middle one reported. If your numbers come out different from ours, the note is out of date and we would rather know than not."
   },
   "bp": {
     "eyebrow": "Drawing JX-001 · Rev A",
