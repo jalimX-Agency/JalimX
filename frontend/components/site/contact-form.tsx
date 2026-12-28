@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import {
   Select,
@@ -17,6 +17,15 @@ import {
   type TurnstileHandle,
 } from "@/components/site/turnstile";
 import { ApiError, api, t as pickLocale, type Locale, type Service } from "@/lib/api/client";
+import {
+  CURRENCIES,
+  CURRENCY_MARK,
+  budgetLabels,
+  currencyForTimeZone,
+  readStoredCurrency,
+  rememberCurrency,
+  type Currency,
+} from "@/lib/currency";
 
 /**
  * The contact form.
@@ -37,8 +46,6 @@ type Props = {
   /** Where the no-check fallback sends the enquiry. */
   email?: string;
 };
-
-const BUDGET_KEYS = ["b1", "b2", "b3", "b4", "b5"] as const;
 
 type Status = "idle" | "sending" | "sent";
 
@@ -71,6 +78,27 @@ export function ContactForm({ services, locale, email }: Props) {
    */
   const [checkStalled, setCheckStalled] = useState(false);
   const [values, setValues] = useState<Record<string, string>>({});
+
+  /*
+   * The currency the budget brackets are written in. Nobody is asked where
+   * they are: the browser's own timezone already answers it, which costs no
+   * request, no permission and no cookie. A visitor who would rather read the
+   * brackets in another currency says so on the field's label, and the choice
+   * is remembered for the next visit.
+   */
+  const [currency, setCurrency] = useState<Currency>("EUR");
+
+  useEffect(() => {
+    const stored = readStoredCurrency();
+    setCurrency(stored ?? currencyForTimeZone(Intl.DateTimeFormat().resolvedOptions().timeZone));
+  }, []);
+
+  const budgets = useMemo(() => budgetLabels(locale, currency, t), [locale, currency, t]);
+
+  const chooseCurrency = (next: Currency) => {
+    setCurrency(next);
+    rememberCurrency(next);
+  };
 
   useEffect(() => {
     if (!guarded || token || checkUnavailable) return;
@@ -179,14 +207,9 @@ export function ContactForm({ services, locale, email }: Props) {
     return match ? pickLocale(match.title, locale) : slug;
   };
 
-  const chosenBudget = (value?: string) => {
-    if (!value) return "";
-    // The budget options carry their own label as the value, so this is only a
-    // guard for the day one of them carries a key instead.
-    return (BUDGET_KEYS as readonly string[]).includes(value)
-      ? t(`budgets.${value}`)
-      : value;
-  };
+  // The budget options carry their own label as the value, currency included,
+  // so what the visitor read is what reaches the studio.
+  const chosenBudget = (value?: string) => value ?? "";
 
   const mailtoFor = (fields: Record<string, string>) => {
     const body = [
@@ -300,15 +323,38 @@ export function ContactForm({ services, locale, email }: Props) {
           name="budget_range"
           errors={errors.budget_range}
           optional={optional}
+          aside={
+            <span className="flex items-baseline gap-2" role="group" aria-label={t("currency")}>
+              {CURRENCIES.map((code) => (
+                <button
+                  key={code}
+                  type="button"
+                  onClick={() => chooseCurrency(code)}
+                  aria-pressed={code === currency}
+                  aria-label={code}
+                  disabled={busy}
+                  className={`font-mono text-[0.62rem] uppercase tracking-[0.14em] transition-colors ${
+                    code === currency
+                      ? "text-[var(--link)]"
+                      : "text-[var(--fg-faint)] hover:text-[var(--fg-dim)]"
+                  }`}
+                >
+                  {CURRENCY_MARK[code]}
+                </button>
+              ))}
+            </span>
+          }
         >
-          <Select name="budget_range" disabled={busy}>
+          {/* Keyed on the currency: switching it asks for the bracket again
+              rather than leaving a euro answer sitting in a dollar field. */}
+          <Select key={currency} name="budget_range" disabled={busy}>
             <SelectTrigger id="budget_range" aria-label={t("budget")}>
               <SelectValue placeholder={t("choose")} />
             </SelectTrigger>
             <SelectContent>
-              {BUDGET_KEYS.map((key) => (
-                <SelectItem key={key} value={t(`budgets.${key}`)}>
-                  {t(`budgets.${key}`)}
+              {budgets.map((label) => (
+                <SelectItem key={label} value={label}>
+                  {label}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -385,6 +431,7 @@ function Field({
   errors,
   required,
   optional,
+  aside,
   span,
   children,
 }: {
@@ -393,6 +440,8 @@ function Field({
   errors?: string[];
   required?: boolean;
   optional?: string;
+  /** A control that belongs to the label, not the field: the budget currency. */
+  aside?: React.ReactNode;
   /** Full width across the sheet, for the one field that needs the room. */
   span?: boolean;
   children: React.ReactNode;
@@ -414,16 +463,19 @@ function Field({
         span ? "sm:col-span-2" : ""
       }`}
     >
-      <label
-        htmlFor={name}
-        className="font-mono text-[0.62rem] uppercase tracking-[0.14em] text-[var(--fg-faint)] transition-colors group-focus-within:text-[var(--link)]"
-      >
-        {label}
-        {required && <span aria-hidden="true"> *</span>}
-        {optional && (
-          <span className="normal-case tracking-normal"> — {optional}</span>
-        )}
-      </label>
+      <div className="flex items-baseline justify-between gap-3">
+        <label
+          htmlFor={name}
+          className="font-mono text-[0.62rem] uppercase tracking-[0.14em] text-[var(--fg-faint)] transition-colors group-focus-within:text-[var(--link)]"
+        >
+          {label}
+          {required && <span aria-hidden="true"> *</span>}
+          {optional && (
+            <span className="normal-case tracking-normal"> — {optional}</span>
+          )}
+        </label>
+        {aside}
+      </div>
 
       {children}
 

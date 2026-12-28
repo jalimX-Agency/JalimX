@@ -116,10 +116,10 @@
       "successTitle": "Message envoyé",
       "successBody": "Nous lisons tout ce qui arrive et répondons sous un jour ouvré. Si c'est urgent, l'e-mail va plus vite que de nous attendre.",
       "budgets": {
-        "b1": "Moins de 1 000 €",
-        "b2": "1 000 € – 3 000 €",
-        "b3": "3 000 € – 8 000 €",
-        "b4": "Plus de 8 000 €",
+        "b1": "Moins de {a}",
+        "b2": "{a} – {b}",
+        "b3": "{b} – {c}",
+        "b4": "Plus de {c}",
         "b5": "Je ne sais pas encore"
       },
       "verifying": "Vérification…",
@@ -130,7 +130,8 @@
       "checkPending": "La vérification anti-spam charge encore. Patientez un instant, puis renvoyez.",
       "fallbackSubject": "Nouvelle demande depuis le site",
       "fallbackAction": "Envoyez-la par e-mail",
-      "fallbackWhy": "La vérification anti-spam n'a pas pu se lancer ici, le plus souvent à cause d'un bloqueur de contenu. Votre message n'est pas perdu : ce lien l'ouvre dans votre application de messagerie, déjà rédigé, et il nous parvient de la même façon."
+      "fallbackWhy": "La vérification anti-spam n'a pas pu se lancer ici, le plus souvent à cause d'un bloqueur de contenu. Votre message n'est pas perdu : ce lien l'ouvre dans votre application de messagerie, déjà rédigé, et il nous parvient de la même façon.",
+      "currency": "Devise"
     },
     "costHeading": "Ce que ça coûte de se renseigner",
     "costBody": "Rien. L'appel et le document de cadrage précèdent tout paiement, et vous ne payez rien tant que vous n'avez pas accepté un prix fixe.",
