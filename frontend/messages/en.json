@@ -116,10 +116,10 @@
       "successTitle": "Message sent",
       "successBody": "We read everything that comes in and reply within a working day. If it is urgent, email is faster than waiting on us.",
       "budgets": {
-        "b1": "Under €1,000",
-        "b2": "€1,000 – €3,000",
-        "b3": "€3,000 – €8,000",
-        "b4": "€8,000+",
+        "b1": "Under {a}",
+        "b2": "{a} – {b}",
+        "b3": "{b} – {c}",
+        "b4": "Over {c}",
         "b5": "Not sure yet"
       },
       "verifying": "Checking…",
@@ -130,7 +130,8 @@
       "checkPending": "The spam check is still loading. Give it a moment, then send again.",
       "fallbackSubject": "New enquiry from the website",
       "fallbackAction": "Send it by email instead",
-      "fallbackWhy": "The spam check could not run here, most often because a content blocker stopped it. Your message is not lost: this opens it in your mail app, already written, and it reaches us the same way."
+      "fallbackWhy": "The spam check could not run here, most often because a content blocker stopped it. Your message is not lost: this opens it in your mail app, already written, and it reaches us the same way.",
+      "currency": "Currency"
     },
     "costHeading": "What it costs to find out",
     "costBody": "Nothing. The call and the written scope come before any payment, and you pay nothing until you have accepted a fixed price.",
