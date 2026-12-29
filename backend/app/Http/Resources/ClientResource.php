@@ -23,7 +23,18 @@ class ClientResource extends JsonResource
             'ice' => $this->ice,
             'contact_name' => $this->contact_name,
             'email' => $this->email,
+            // The first number, kept for everything that still reads one.
             'phone' => $this->phone,
+            /*
+             * Every number, so the invoice can go to the one that pays. Loaded
+             * on the client's own page and wherever a document is sent.
+             */
+            'phones' => $this->whenLoaded('phones', fn () => $this->phones->map(fn ($p) => [
+                'id' => $p->id,
+                'label' => $p->label,
+                'number' => (string) $p->number,
+                'is_primary' => (bool) $p->is_primary,
+            ])),
             'website' => $this->website,
             'address' => $this->address,
             'city' => $this->city,

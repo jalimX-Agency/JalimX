@@ -143,6 +143,9 @@ class ClientController extends Controller
         $only = fn (string $area) => fn ($q) => \App\Support\ItemAccess::visible($q, $user, $client->id, $area);
 
         $relations = [
+            // The numbers are contact details, like `phone` itself: the invoice
+            // send flow needs them wherever the client page is open.
+            'phones' => fn () => null,
             'engagements' => $only('work'),
             'engagements.caseStudy' => null,
             'engagements.workTypes' => null,
@@ -167,9 +170,17 @@ class ClientController extends Controller
 
     public function update(Request $request, Client $client): ClientResource
     {
-        $client->update($request->validate($this->rules()));
+        $validated = $request->validate($this->rules());
+        $phones = $validated['phones'] ?? null;
+        unset($validated['phones']);
 
-        return new ClientResource($client->fresh());
+        $client->update($validated);
+
+        if (is_array($phones)) {
+            $this->syncPhones($client, $phones);
+        }
+
+        return new ClientResource($client->fresh()->load('phones'));
     }
 
     public function destroy(Client $client): JsonResponse
@@ -232,6 +243,55 @@ class ClientController extends Controller
         if (\App\Support\ClientScope::limited($request->user())) {
             $request->user()->clients()->syncWithoutDetaching([$client->id]);
             \App\Support\ClientScope::forget();
+        }
+    }
+
+    /**
+     * Write the client's numbers: update the ones sent with an id, add the new
+     * ones, drop the ones left out, and keep exactly one primary. The single
+     * `phone` column follows the primary, so e-mails, documents and anything
+     * else that still reads one number keep working.
+     *
+     * @param  array<int, array<string, mixed>>  $rows
+     */
+    private function syncPhones(Client $client, array $rows): void
+    {
+        $keep = [];
+
+        foreach (array_values($rows) as $position => $row) {
+            $number = trim((string) ($row['number'] ?? ''));
+            if ($number === '') {
+                continue;
+            }
+
+            $attributes = [
+                'label' => ($row['label'] ?? null) ?: null,
+                'number' => $number,
+                'is_primary' => (bool) ($row['is_primary'] ?? false),
+                'position' => $position,
+            ];
+
+            $existing = isset($row['id'])
+                ? $client->phones()->whereKey($row['id'])->first()
+                : null;
+
+            if ($existing) {
+                $existing->fill($attributes)->save();
+                $keep[] = $existing->id;
+            } else {
+                $keep[] = $client->phones()->create($attributes)->id;
+            }
+        }
+
+        $client->phones()->whereNotIn('id', $keep ?: [0])->delete();
+
+        $primary = $client->phones()->orderByDesc('is_primary')->orderBy('position')->first();
+        if ($primary) {
+            $client->phones()->whereKeyNot($primary->id)->update(['is_primary' => false]);
+            $primary->forceFill(['is_primary' => true])->save();
+            $client->forceFill(['phone' => $primary->number])->save();
+        } else {
+            $client->forceFill(['phone' => null])->save();
         }
     }
 }
