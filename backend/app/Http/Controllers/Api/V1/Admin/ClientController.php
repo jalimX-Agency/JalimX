@@ -29,6 +29,13 @@ class ClientController extends Controller
             'contact_name' => ['nullable', 'string', 'max:120'],
             'email' => ['nullable', 'email:rfc', 'max:190'],
             'phone' => ['nullable', 'string', 'max:40', 'regex:/^[0-9+()\s.-]*$/'],
+            // The numbers, when the form sends them. The single `phone` above
+            // stays for older callers; it is set from the primary afterwards.
+            'phones' => ['sometimes', 'array', 'max:8'],
+            'phones.*.id' => ['nullable', 'integer'],
+            'phones.*.label' => ['nullable', 'string', 'max:40'],
+            'phones.*.number' => ['required', 'string', 'max:40', 'regex:/^[0-9+()\s.-]*$/'],
+            'phones.*.is_primary' => ['sometimes', 'boolean'],
             'website' => ['nullable', 'url:https,http', 'max:190'],
             'address' => ['nullable', 'string', 'max:190'],
             'city' => ['nullable', 'string', 'max:80'],
