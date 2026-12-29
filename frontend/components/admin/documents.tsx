@@ -17,6 +17,7 @@ import {
   PAYMENT_METHODS,
   type BillingDocument,
   type Client,
+  type ClientPhone,
   type DiscountType,
   type DocumentInput,
   type DocumentType,
@@ -381,6 +382,7 @@ export function Documents({
             <IssuedPanel
               doc={openedDoc}
               clientPhone={client.phone}
+              clientPhones={client.phones ?? []}
               clientEmail={client.email}
               onChanged={replace}
               onCreated={added}
@@ -1130,11 +1132,95 @@ function DiscountFields({
 }
 
 /**
+ * Which of the client's numbers this send goes to.
+ *
+ * The client can hold several: the owner's, the person who pays, the desk. The
+ * default is the primary, and "Another number" is still there for the case the
+ * list does not cover. The choice is for this send only, never written back.
+ */
+function PhoneChoice({
+  phones,
+  value,
+  onChange,
+}: {
+  phones: ClientPhone[];
+  value: string;
+  onChange: (number: string) => void;
+}) {
+  const [manual, setManual] = useState(phones.length === 0);
+  const picked = phones.some((p) => p.number === value);
+
+  return (
+    <div className="flex flex-col gap-2">
+      {phones.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {phones.map((phone) => {
+            const active = phone.number === value;
+            return (
+              <button
+                key={phone.id ?? phone.number}
+                type="button"
+                onClick={() => {
+                  setManual(false);
+                  onChange(phone.number);
+                }}
+                aria-pressed={active}
+                className={`flex flex-col items-start border px-3 py-2 text-left ${
+                  active
+                    ? "border-[var(--link)] text-[var(--fg)]"
+                    : "border-[var(--hairline)] text-[var(--fg-dim)] hover:border-[var(--fg-faint)]"
+                }`}
+              >
+                <span className="font-mono text-[0.6rem] uppercase tracking-[0.12em] text-[var(--fg-faint)]">
+                  {phone.label || (phone.is_primary ? "Default" : "Number")}
+                </span>
+                <span className="tabular-nums text-sm">{phone.number}</span>
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            onClick={() => setManual((m) => !m)}
+            aria-pressed={manual || !picked}
+            className={`self-stretch border px-3 py-2 font-mono text-[0.6rem] uppercase tracking-[0.12em] ${
+              manual || !picked
+                ? "border-[var(--link)] text-[var(--link)]"
+                : "border-[var(--hairline)] text-[var(--fg-faint)] hover:text-[var(--fg-dim)]"
+            }`}
+          >
+            Another number
+          </button>
+        </div>
+      )}
+      {(manual || phones.length === 0) && (
+        <input
+          className="admin-input tabular-nums"
+          inputMode="tel"
+          maxLength={30}
+          placeholder="0612345678"
+          aria-label="Number to send to"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+        />
+      )}
+    </div>
+  );
+}
+
+/**
  * The issued invoice, sent to the client on WhatsApp with the same PDF as
  * "Open the PDF". The number defaults to the client's and can be changed
  * for this one send — to the person who actually pays, say.
  */
-function SendInvoiceOnWhatsApp({ doc, clientPhone }: { doc: BillingDocument; clientPhone: string | null }) {
+function SendInvoiceOnWhatsApp({
+  doc,
+  clientPhone,
+  clientPhones,
+}: {
+  doc: BillingDocument;
+  clientPhone: string | null;
+  clientPhones: ClientPhone[];
+}) {
   const [open, setOpen] = useState(false);
   const [to, setTo] = useState(clientPhone ?? "");
   const [busy, setBusy] = useState(false);
@@ -1182,15 +1268,8 @@ function SendInvoiceOnWhatsApp({ doc, clientPhone }: { doc: BillingDocument; cli
             Send on WhatsApp
           </p>
           <div className="mt-3">
-            <Field label="To" hint={clientPhone ? "The client's number; change it for this send only." : "This client has no number on file."}>
-              <input
-                className="admin-input tabular-nums"
-                inputMode="tel"
-                maxLength={30}
-                placeholder="0612345678"
-                value={to}
-                onChange={(e) => setTo(e.target.value)}
-              />
+            <Field label="To" hint={clientPhone ? "The client's numbers; this choice is for this send only." : "This client has no number on file."}>
+              <PhoneChoice phones={clientPhones} value={to} onChange={setTo} />
             </Field>
           </div>
           <div className="mt-3 flex items-center justify-end gap-3">
@@ -1383,6 +1462,7 @@ function issuedSentence(doc: BillingDocument): { head: string; hot: boolean; tai
 function IssuedPanel({
   doc,
   clientPhone,
+  clientPhones,
   clientEmail,
   onChanged,
   onCreated,
@@ -1390,6 +1470,7 @@ function IssuedPanel({
 }: {
   doc: BillingDocument;
   clientPhone: string | null;
+  clientPhones: ClientPhone[];
   clientEmail: string | null;
   onChanged: (next: BillingDocument) => void;
   onCreated: (...docs: BillingDocument[]) => void;
@@ -1516,14 +1597,7 @@ function IssuedPanel({
             </label>
             {confirmOnWhatsApp && (
               <Field label="To" hint={clientPhone ? undefined : "This client has no number on file."}>
-                <input
-                  className="admin-input tabular-nums"
-                  inputMode="tel"
-                  maxLength={30}
-                  placeholder="0612345678"
-                  value={confirmTo}
-                  onChange={(e) => setConfirmTo(e.target.value)}
-                />
+                <PhoneChoice phones={clientPhones} value={confirmTo} onChange={setConfirmTo} />
               </Field>
             )}
             <label className="flex cursor-pointer items-start gap-2 text-xs text-[var(--fg-dim)]">
@@ -1683,7 +1757,7 @@ function IssuedPanel({
           {doc.type === "invoice" && doc.status === "sent" && doc.number && (
             <>
               <SendInvoiceByEmail doc={doc} clientEmail={clientEmail} onSent={onChanged} />
-              <SendInvoiceOnWhatsApp doc={doc} clientPhone={clientPhone} />
+              <SendInvoiceOnWhatsApp doc={doc} clientPhone={clientPhone} clientPhones={clientPhones} />
             </>
           )}
           <a href={admin.documentPdf(doc.id)} target="_blank" rel="noreferrer" className={ACT}>

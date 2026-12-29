@@ -324,6 +324,13 @@ export type SiteSettings = {
 /** A client's logo, or the case study it may be borrowed from. */
 export type ClientLogo = { id: number; url: string | null; own: boolean; case_study: string | null };
 
+export type ClientPhone = {
+  id?: number;
+  label: string | null;
+  number: string;
+  is_primary: boolean;
+};
+
 export type Client = {
   id: number;
   name: string;
@@ -332,6 +339,8 @@ export type Client = {
   contact_name: string | null;
   email: string | null;
   phone: string | null;
+  /** Every number they can be reached on, the primary first. */
+  phones?: ClientPhone[];
   website: string | null;
   address: string | null;
   city: string | null;
@@ -1022,6 +1031,7 @@ export const emptyClient = (): ClientInput => ({
   contact_name: null,
   email: null,
   phone: null,
+  phones: [],
   website: null,
   address: null,
   city: null,

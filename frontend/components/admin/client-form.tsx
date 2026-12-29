@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { Field, Heading, SaveBar, useUnsavedWarning } from "@/components/admin/fields";
-import { admin, ApiError, type Client, type ClientInput } from "@/lib/admin/client";
+import { admin, ApiError, type Client, type ClientInput, type ClientPhone } from "@/lib/admin/client";
 
 /**
  * One form for both creating and editing a client.
@@ -30,6 +30,11 @@ const fromClient = (client?: Client): ClientInput => ({
   contact_name: client?.contact_name ?? null,
   email: client?.email ?? null,
   phone: client?.phone ?? null,
+  phones: client?.phones?.length
+    ? client.phones.map((p) => ({ ...p }))
+    : client?.phone
+      ? [{ label: null, number: client.phone, is_primary: true }]
+      : [],
   website: client?.website ?? null,
   address: client?.address ?? null,
   city: client?.city ?? null,
@@ -60,6 +65,28 @@ export function ClientForm({ client, onSaved, onDirtyChange }: Props) {
   // database rather than an empty string that later reads as a real value.
   const set = (key: keyof ClientInput, value: string) =>
     setInput((i) => ({ ...i, [key]: value === "" ? null : value }));
+
+  /* The numbers: a list rather than a field. The primary is the one the rest
+     of the dashboard shows and the one an invoice opens on; any of them can
+     be picked at send time. */
+  const phones = input.phones ?? [];
+  const setPhones = (next: ClientPhone[]) =>
+    setInput((i) => ({ ...i, phones: next }));
+
+  const updatePhone = (index: number, patch: Partial<ClientPhone>) =>
+    setPhones(phones.map((p, i) => (i === index ? { ...p, ...patch } : p)));
+
+  const makePrimary = (index: number) =>
+    setPhones(phones.map((p, i) => ({ ...p, is_primary: i === index })));
+
+  const addPhone = () =>
+    setPhones([...phones, { label: null, number: "", is_primary: phones.length === 0 }]);
+
+  const removePhone = (index: number) => {
+    const next = phones.filter((_, i) => i !== index);
+    if (next.length && !next.some((p) => p.is_primary)) next[0].is_primary = true;
+    setPhones(next);
+  };
 
   async function save() {
     setSaving(true);
@@ -128,14 +155,58 @@ export function ClientForm({ client, onSaved, onDirtyChange }: Props) {
               onChange={(e) => set("email", e.target.value.trim())}
             />
           </Field>
-          <Field label="Phone" error={err("phone")}>
-            <input
-              type="tel"
-              className="admin-input tabular-nums"
-              value={text("phone")}
-              aria-invalid={!!err("phone")}
-              onChange={(e) => set("phone", e.target.value)}
-            />
+          <Field
+            label="Phones"
+            hint="The default is the one an invoice opens on; any of them can be picked when sending."
+            error={err("phones") ?? err("phone")}
+          >
+            <div className="flex flex-col gap-2">
+              {phones.map((row, index) => (
+                <div key={index} className="flex items-center gap-2">
+                  <input
+                    className="admin-input w-24 shrink-0"
+                    placeholder="Label"
+                    aria-label={`Label for number ${index + 1}`}
+                    value={row.label ?? ""}
+                    onChange={(e) => updatePhone(index, { label: e.target.value || null })}
+                  />
+                  <input
+                    type="tel"
+                    inputMode="tel"
+                    className="admin-input tabular-nums"
+                    placeholder="0612345678"
+                    aria-label={`Number ${index + 1}`}
+                    value={row.number}
+                    onChange={(e) => updatePhone(index, { number: e.target.value })}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => makePrimary(index)}
+                    aria-pressed={row.is_primary}
+                    className={`shrink-0 px-2 py-2 font-mono text-[0.62rem] uppercase tracking-[0.12em] ${
+                      row.is_primary ? "text-[var(--link)]" : "text-[var(--fg-faint)] hover:text-[var(--fg-dim)]"
+                    }`}
+                  >
+                    {row.is_primary ? "Default" : "Make default"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => removePhone(index)}
+                    aria-label={`Remove number ${index + 1}`}
+                    className="shrink-0 px-2 py-2 text-sm text-[var(--fg-faint)] hover:text-[var(--signal-ink)]"
+                  >
+                    ×
+                  </button>
+                </div>
+              ))}
+              <button
+                type="button"
+                onClick={addPhone}
+                className="w-fit font-mono text-[0.66rem] uppercase tracking-[0.12em] text-[var(--link)] underline-offset-4 hover:underline"
+              >
+                + Add a number
+              </button>
+            </div>
           </Field>
           <Field label="Website" hint="Their own site" error={err("website")}>
             <input

@@ -43,6 +43,12 @@ class Client extends Model implements HasMedia
         return $this->hasMany(Credential::class)->orderBy('label');
     }
 
+    /** Every number they can be reached on, the first one first. */
+    public function phones(): HasMany
+    {
+        return $this->hasMany(ClientPhone::class)->orderByDesc('is_primary')->orderBy('position');
+    }
+
     /** The enquiry this client came from, when they came from one. */
     public function lead(): BelongsTo
     {
