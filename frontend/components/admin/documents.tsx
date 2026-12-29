@@ -1131,6 +1131,82 @@ function DiscountFields({
   );
 }
 /**
+ * Which of the client's numbers this send goes to.
+ *
+ * The client can hold several: the owner's, the person who pays, the desk. The
+ * default is the primary, and "Another number" is still there for the case the
+ * list does not cover. The choice is for this send only, never written back.
+ */
+function PhoneChoice({
+  phones,
+  value,
+  onChange,
+}: {
+  phones: ClientPhone[];
+  value: string;
+  onChange: (number: string) => void;
+}) {
+  const [manual, setManual] = useState(phones.length === 0);
+  const picked = phones.some((p) => p.number === value);
+
+  return (
+    <div className="flex flex-col gap-2">
+      {phones.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {phones.map((phone) => {
+            const active = phone.number === value;
+            return (
+              <button
+                key={phone.id ?? phone.number}
+                type="button"
+                onClick={() => {
+                  setManual(false);
+                  onChange(phone.number);
+                }}
+                aria-pressed={active}
+                className={`flex flex-col items-start border px-3 py-2 text-left ${
+                  active
+                    ? "border-[var(--link)] text-[var(--fg)]"
+                    : "border-[var(--hairline)] text-[var(--fg-dim)] hover:border-[var(--fg-faint)]"
+                }`}
+              >
+                <span className="font-mono text-[0.6rem] uppercase tracking-[0.12em] text-[var(--fg-faint)]">
+                  {phone.label || (phone.is_primary ? "Default" : "Number")}
+                </span>
+                <span className="tabular-nums text-sm">{phone.number}</span>
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            onClick={() => setManual((m) => !m)}
+            aria-pressed={manual || !picked}
+            className={`self-stretch border px-3 py-2 font-mono text-[0.6rem] uppercase tracking-[0.12em] ${
+              manual || !picked
+                ? "border-[var(--link)] text-[var(--link)]"
+                : "border-[var(--hairline)] text-[var(--fg-faint)] hover:text-[var(--fg-dim)]"
+            }`}
+          >
+            Another number
+          </button>
+        </div>
+      )}
+      {(manual || phones.length === 0) && (
+        <input
+          className="admin-input tabular-nums"
+          inputMode="tel"
+          maxLength={30}
+          placeholder="0612345678"
+          aria-label="Number to send to"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+        />
+      )}
+    </div>
+  );
+}
+
+/**
  * Which of the client's numbers this send goes to: one, or several at once.
  *
  * An invoice often has to reach two people — the owner and whoever pays — so
