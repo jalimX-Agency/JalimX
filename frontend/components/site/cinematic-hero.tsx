@@ -1,11 +1,12 @@
 "use client";
 
-import Link from "next/link";
+import NextLink from "next/link";
 import { useLayoutEffect, useRef } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 
 import { DrawnMark } from "@/components/motion/drawn-mark";
+import { Link } from "@/i18n/navigation";
 
 /**
  * The homepage opener.
@@ -385,7 +386,7 @@ export function CinematicHero({ headline, body, labels, sheet }: Props) {
           <Link href="/contact" data-hero-cta className="cta">
             {labels.cta}
           </Link>
-          <Link
+          <NextLink
             href="#work"
             className="group inline-flex items-center gap-2 text-sm text-[var(--fg)] underline-offset-8 hover:underline"
           >
@@ -396,7 +397,7 @@ export function CinematicHero({ headline, body, labels, sheet }: Props) {
             >
               →
             </span>
-          </Link>
+          </NextLink>
         </div>
       </div>
     </section>
