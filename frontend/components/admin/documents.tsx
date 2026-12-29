@@ -1130,81 +1130,6 @@ function DiscountFields({
     </div>
   );
 }
-/**
- * Which of the client's numbers this send goes to.
- *
- * The client can hold several: the owner's, the person who pays, the desk. The
- * default is the primary, and "Another number" is still there for the case the
- * list does not cover. The choice is for this send only, never written back.
- */
-function PhoneChoice({
-  phones,
-  value,
-  onChange,
-}: {
-  phones: ClientPhone[];
-  value: string;
-  onChange: (number: string) => void;
-}) {
-  const [manual, setManual] = useState(phones.length === 0);
-  const picked = phones.some((p) => p.number === value);
-
-  return (
-    <div className="flex flex-col gap-2">
-      {phones.length > 0 && (
-        <div className="flex flex-wrap gap-2">
-          {phones.map((phone) => {
-            const active = phone.number === value;
-            return (
-              <button
-                key={phone.id ?? phone.number}
-                type="button"
-                onClick={() => {
-                  setManual(false);
-                  onChange(phone.number);
-                }}
-                aria-pressed={active}
-                className={`flex flex-col items-start border px-3 py-2 text-left ${
-                  active
-                    ? "border-[var(--link)] text-[var(--fg)]"
-                    : "border-[var(--hairline)] text-[var(--fg-dim)] hover:border-[var(--fg-faint)]"
-                }`}
-              >
-                <span className="font-mono text-[0.6rem] uppercase tracking-[0.12em] text-[var(--fg-faint)]">
-                  {phone.label || (phone.is_primary ? "Default" : "Number")}
-                </span>
-                <span className="tabular-nums text-sm">{phone.number}</span>
-              </button>
-            );
-          })}
-          <button
-            type="button"
-            onClick={() => setManual((m) => !m)}
-            aria-pressed={manual || !picked}
-            className={`self-stretch border px-3 py-2 font-mono text-[0.6rem] uppercase tracking-[0.12em] ${
-              manual || !picked
-                ? "border-[var(--link)] text-[var(--link)]"
-                : "border-[var(--hairline)] text-[var(--fg-faint)] hover:text-[var(--fg-dim)]"
-            }`}
-          >
-            Another number
-          </button>
-        </div>
-      )}
-      {(manual || phones.length === 0) && (
-        <input
-          className="admin-input tabular-nums"
-          inputMode="tel"
-          maxLength={30}
-          placeholder="0612345678"
-          aria-label="Number to send to"
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-        />
-      )}
-    </div>
-  );
-}
 
 /**
  * Which of the client's numbers this send goes to: one, or several at once.
@@ -1827,8 +1752,23 @@ function IssuedPanel({
   const [method, setMethod] = useState<PaymentMethod>("transfer");
   const [reference, setReference] = useState("");
   // On by default when there is a number to send it to.
-  const [confirmOnWhatsApp, setConfirmOnWhatsApp] = useState(!!clientPhone);
-  const [confirmTo, setConfirmTo] = useState(clientPhone ?? "");
+  const [confirmOnWhatsApp, setConfirmOnWhatsApp] = useState(
+    !!clientPhone || clientPhones.length > 0
+  );
+  const [confirmTo, setConfirmTo] = useState<string[]>([]);
+  // The client's numbers can arrive after this form does, so the primary is
+  // put on the confirmation as soon as there is one — and never again once
+  // the sender has made a choice of their own.
+  const picked = useRef(false);
+  useEffect(() => {
+    if (picked.current || confirmTo.length > 0) return;
+    const seed =
+      clientPhones.find((p) => p.is_primary)?.number ??
+      clientPhone ??
+      clientPhones[0]?.number ??
+      null;
+    if (seed) setConfirmTo([seed]);
+  }, [clientPhones, clientPhone, confirmTo.length]);
   // Email is on by default only when WhatsApp cannot be, so nobody is told twice unasked.
   const [confirmByEmail, setConfirmByEmail] = useState(!clientPhone && !!clientEmail);
   const [confirmEmail, setConfirmEmail] = useState(clientEmail ?? "");
@@ -1841,13 +1781,30 @@ function IssuedPanel({
    * payment: it is recorded either way, and can be confirmed again from
    * its row.
    */
-  async function confirmPayment(paymentId: number, to: string) {
-    try {
-      const r = await admin.sendPaymentWhatsApp(paymentId, to);
-      onChanged(r.document);
-      toast.success(`Payment confirmation sent on WhatsApp to +${r.sent_to}.`);
-    } catch (e) {
-      toast.error(e, "The WhatsApp confirmation was not sent.");
+  async function confirmPayment(paymentId: number, numbers: string[]) {
+    const sent: string[] = [];
+    const failed: string[] = [];
+    for (const number of numbers) {
+      try {
+        const r = await admin.sendPaymentWhatsApp(paymentId, number);
+        onChanged(r.document);
+        sent.push(r.sent_to);
+      } catch {
+        failed.push(number);
+      }
+    }
+    if (sent.length) {
+      toast.success(
+        sent.length === 1
+          ? `Payment confirmation sent on WhatsApp to +${sent[0]}.`
+          : `Payment confirmation sent on WhatsApp to ${sent.length} numbers: ${sent.map((n) => `+${n}`).join(", ")}.`
+      );
+    }
+    if (failed.length) {
+      toast.error(
+        `The confirmation did not reach ${failed.join(", ")}. The payment is recorded either way.`,
+        "Not sent to every number."
+      );
     }
   }
 
@@ -1941,8 +1898,24 @@ function IssuedPanel({
               <span>Confirm it to the client on WhatsApp, with the updated invoice</span>
             </label>
             {confirmOnWhatsApp && (
-              <Field label="To" hint={clientPhone ? undefined : "This client has no number on file."}>
-                <PhoneChoice phones={clientPhones} value={confirmTo} onChange={setConfirmTo} />
+              <Field
+                label="To"
+                hint={
+                  clientPhones.length > 0
+                    ? "One or several of the client's numbers; this choice is for this confirmation only."
+                    : clientPhone
+                      ? "The client's number; this choice is for this confirmation only."
+                      : "This client has no number on file."
+                }
+              >
+                <PhoneMultiChoice
+                  phones={clientPhones}
+                  values={confirmTo}
+                  onChange={(numbers) => {
+                    picked.current = true;
+                    setConfirmTo(numbers);
+                  }}
+                />
               </Field>
             )}
             <label className="flex cursor-pointer items-start gap-2 text-xs text-[var(--fg-dim)]">
@@ -1977,7 +1950,7 @@ function IssuedPanel({
           </button>
           <button
             type="button"
-            disabled={busy || amountOf(amount) <= 0 || (confirmOnWhatsApp && !confirmTo.trim()) || (confirmByEmail && !confirmEmail.trim())}
+            disabled={busy || amountOf(amount) <= 0 || (confirmOnWhatsApp && confirmTo.filter((n) => n.trim()).length === 0) || (confirmByEmail && !confirmEmail.trim())}
             onClick={async () => {
               if (!(await confirmOverpayment(ask, amount, doc.totals.due, doc.currency))) return;
               const before = new Set(doc.payments.map((p) => p.id));
@@ -1999,7 +1972,7 @@ function IssuedPanel({
               setView("doc");
               if (added !== null && confirmOnWhatsApp) {
                 setBusy(true);
-                await confirmPayment(added, confirmTo.trim());
+                await confirmPayment(added, confirmTo.map((n) => n.trim()).filter(Boolean));
                 setBusy(false);
               }
               if (added !== null && confirmByEmail) {
@@ -2185,7 +2158,7 @@ function IssuedPanel({
                                 return;
                               }
                               setBusy(true);
-                              await confirmPayment(p.id, clientPhone);
+                              await confirmPayment(p.id, [clientPhone]);
                               setBusy(false);
                             }}
                             className="text-xs text-[var(--link)] hover:underline disabled:opacity-40"
