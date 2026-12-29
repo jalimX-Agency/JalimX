@@ -6,6 +6,7 @@ import { Header } from "@/components/site/header";
 import { CinematicHero } from "@/components/site/cinematic-hero";
 import { HomeMotion } from "@/components/site/home-motion";
 import { ClientStrip } from "@/components/site/client-strip";
+import { HomeNext } from "@/components/site/home-next";
 import { ProcessSection } from "@/components/site/process-section";
 import {
   BomSection,
@@ -148,9 +149,10 @@ export default async function Home({
             <ClientStrip projects={published} />
           </div>
           <HomeMotion />
-          <LayersSheet />
           <BomSection services={services} locale={active} />
+          <LayersSheet />
           <RegisterSection projects={featured} shots={shots} locale={active} />
+          <HomeNext />
           <ProcessSection />
           <StampSection testimonials={testimonials} locale={active} />
         </main>

@@ -1043,7 +1043,7 @@
       "drawnVal": "JalimX"
     },
     "layers": {
-      "sheet": "Feuille 02 · Vue éclatée",
+      "sheet": "Feuille 03 · Vue éclatée",
       "heading": "Cinq couches, chacune faite pour le travail.",
       "intro": "Démontez un site terminé et voilà ce qu'il contient. Rien n'y vient d'un gabarit.",
       "items": {
@@ -1070,7 +1070,7 @@
       }
     },
     "bom": {
-      "sheet": "Feuille 03 · Nomenclature",
+      "sheet": "Feuille 02 · Nomenclature",
       "heading": "Ce que nous fabriquons",
       "intro": "Quatre lignes sur la liste. Elles s'emboîtent, et la plupart des projets commencent par la première.",
       "code": "Réf.",
@@ -1083,6 +1083,12 @@
         "JX-C03",
         "JX-S04"
       ]
+    },
+    "next": {
+      "label": "Ensuite",
+      "heading": "Dites ce que le site doit faire, et nous le dessinons.",
+      "body": "Un appel pour comprendre le travail, puis un cadrage écrit et un prix ferme.",
+      "journal": "{count, plural, one {# note, un test} other {# notes, chacune un test}}"
     },
     "notes": {
       "heading": "Notes générales",
