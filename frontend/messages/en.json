@@ -1043,7 +1043,7 @@
       "drawnVal": "JalimX"
     },
     "layers": {
-      "sheet": "Sheet 02 · Exploded view",
+      "sheet": "Sheet 03 · Exploded view",
       "heading": "Five layers, each made for the job.",
       "intro": "Pull a finished site apart and this is what is inside. Nothing in it is a template.",
       "items": {
@@ -1070,7 +1070,7 @@
       }
     },
     "bom": {
-      "sheet": "Sheet 03 · Bill of materials",
+      "sheet": "Sheet 02 · Bill of materials",
       "heading": "What we make",
       "intro": "Four lines on the list. They fit together, and most projects start with the first.",
       "code": "Ref",
@@ -1083,6 +1083,12 @@
         "JX-C03",
         "JX-S04"
       ]
+    },
+    "next": {
+      "label": "Next",
+      "heading": "Say what the site has to do, and we draw it up.",
+      "body": "One call to understand the job, then a written scope and a fixed price.",
+      "journal": "{count, plural, one {# note, one test} other {# notes, each one a test}}"
     },
     "notes": {
       "heading": "General notes",
