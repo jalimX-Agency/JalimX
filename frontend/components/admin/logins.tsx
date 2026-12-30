@@ -5,7 +5,7 @@ import { useMemo, useRef, useState } from "react";
 import { useAdminUser } from "@/app/admin/(panel)/layout";
 import { useConfirm } from "@/components/admin/confirm";
 import { Field } from "@/components/admin/fields";
-import { Modal } from "@/components/admin/modal";
+import { Modal, ModalFoot } from "@/components/admin/modal";
 import { useToast } from "@/components/admin/toast";
 import {
   admin,
@@ -109,23 +109,14 @@ export function Logins({ client, signalNew }: { client: Client; signalNew?: numb
               }}
               className="link-action"
             >
-              {searching ? "Close search" : "Search ⌕"}
-            </button>
-          )}
-          {mayManage && (
-            <button
-              type="button"
-              onClick={() => setOpen("new")}
-              className="link-action"
-            >
-              + Add login
+              {searching ? "Close search" : "Search"}
             </button>
           )}
           {mayReveal && rows.length > 0 && (
             <button
               type="button"
               onClick={() => setSendOpen(true)}
-              className="font-mono text-[0.75rem] uppercase tracking-[0.12em] text-[var(--fg)]"
+              className="link-action"
             >
               Send to client
             </button>
@@ -185,6 +176,11 @@ export function Logins({ client, signalNew }: { client: Client; signalNew?: numb
             Not for anything that moves money: keep bank logins and payment
             details out of here.
           </p>
+          {mayManage && (
+            <button type="button" onClick={() => setOpen("new")} className="btn-primary mt-4">
+              Add the first login
+            </button>
+          )}
         </div>
       ) : (
         <ul>
@@ -211,8 +207,7 @@ export function Logins({ client, signalNew }: { client: Client; signalNew?: numb
 
       {rows.length > 0 && (
         <p className="border-t border-[var(--hairline)] px-5 py-3 text-xs text-[var(--fg-faint)]">
-          Passwords are encrypted, and shown one at a time. Tick nothing: handing logins over
-          starts from “Send to client”.
+          Passwords are encrypted, and shown one at a time.
         </p>
       )}
 
@@ -263,7 +258,7 @@ export function Logins({ client, signalNew }: { client: Client; signalNew?: numb
               }}
             />
           </div>
-          <EscHint />
+          <ModalFoot />
         </div>
       </Modal>
 
@@ -272,6 +267,7 @@ export function Logins({ client, signalNew }: { client: Client; signalNew?: numb
         open={sendOpen}
         onClose={() => setSendOpen(false)}
         label="Send logins to the client"
+        guard
       >
         {sendOpen && (
           <SendDialog
@@ -282,15 +278,6 @@ export function Logins({ client, signalNew }: { client: Client; signalNew?: numb
         )}
       </Modal>
     </section>
-  );
-}
-
-/** The one line every dialog ends on. */
-function EscHint() {
-  return (
-    <p className="border-t border-[var(--hairline)] px-6 py-3 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-[var(--fg-faint)]">
-      Esc closes
-    </p>
   );
 }
 
@@ -314,11 +301,16 @@ function LoginRow({
 
   /** Copies without showing: most of the time you want to paste, not read. */
   async function copy(what: "user" | "secret") {
+    let value = credential.username ?? "";
+    if (what === "secret") {
+      try {
+        value = (await admin.revealCredential(credential.id)).secret;
+      } catch (e) {
+        toast.error(e, "Could not fetch the password.");
+        return;
+      }
+    }
     try {
-      const value =
-        what === "user"
-          ? (credential.username ?? "")
-          : (await admin.revealCredential(credential.id)).secret;
       await navigator.clipboard.writeText(value);
       setCopied(what);
       setTimeout(() => setCopied(null), 1500);
@@ -328,31 +320,24 @@ function LoginRow({
   }
 
   return (
-    <div
-      role="button"
-      tabIndex={0}
-      onClick={onOpen}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          onOpen();
-        }
-      }}
-      className="flex cursor-pointer items-start justify-between gap-4 px-5 py-4 transition-colors hover:bg-[color-mix(in_oklab,var(--fg)_2.5%,transparent)]"
-    >
+    // The name is the button and stretches over the row; the link and the copies sit above it.
+    <div className="relative flex flex-wrap items-start justify-between gap-x-4 gap-y-1 px-5 py-4 transition-colors hover:bg-[color-mix(in_oklab,var(--fg)_2.5%,transparent)]">
       <div className="min-w-0">
-        <p className="text-sm font-medium">
+        <button
+          type="button"
+          onClick={onOpen}
+          className="text-left text-sm font-medium after:absolute after:inset-0"
+        >
           {credential.label}
-          {work && <span className="font-normal text-[var(--fg-faint)]"> · {work}</span>}
-        </p>
-        <p className="mt-1 flex flex-wrap items-baseline gap-x-3 text-xs text-[var(--fg-faint)]">
+          {work && <span className="font-normal text-[var(--fg-dim)]"> · {work}</span>}
+        </button>
+        <p className="mt-1 flex flex-wrap items-baseline gap-x-3 text-xs text-[var(--fg-dim)]">
           {credential.url && (
             <a
               href={credential.url}
               target="_blank"
               rel="noreferrer noopener"
-              onClick={(e) => e.stopPropagation()}
-              className="text-[var(--link)] underline-offset-4 hover:underline"
+              className="relative z-[1] break-all text-[var(--link)] underline-offset-4 hover:underline"
             >
               {credential.url.replace(/^https?:\/\//, "")} ↗
             </a>
@@ -362,16 +347,13 @@ function LoginRow({
         </p>
       </div>
 
-      <div
-        className="flex shrink-0 items-center gap-4 pt-0.5 text-xs"
-        onClick={(e) => e.stopPropagation()}
-        onKeyDown={(e) => e.stopPropagation()}
-      >
+      <div className="relative z-[1] flex shrink-0 items-center gap-4 text-xs">
         {credential.username && (
           <button
             type="button"
             onClick={() => copy("user")}
-            className="text-[var(--fg-dim)] hover:text-[var(--fg)]"
+            aria-label={`Copy the user of ${credential.label}`}
+            className="tap-link text-[var(--fg-dim)] hover:text-[var(--fg)]"
           >
             {copied === "user" ? "Copied" : "Copy user"}
           </button>
@@ -380,7 +362,8 @@ function LoginRow({
           <button
             type="button"
             onClick={() => copy("secret")}
-            className="text-[var(--fg-dim)] hover:text-[var(--fg)]"
+            aria-label={`Copy the password of ${credential.label}`}
+            className="tap-link text-[var(--fg-dim)] hover:text-[var(--fg)]"
           >
             {copied === "secret" ? "Copied" : "Copy password"}
           </button>
@@ -439,11 +422,16 @@ function LoginDialog({
   }
 
   async function copy(what: "user" | "secret") {
+    let value = credential.username ?? "";
+    if (what === "secret") {
+      try {
+        value = secret ?? (await admin.revealCredential(credential.id)).secret;
+      } catch (e) {
+        toast.error(e, "Could not fetch the password.");
+        return;
+      }
+    }
     try {
-      const value =
-        what === "user"
-          ? (credential.username ?? "")
-          : (secret ?? (await admin.revealCredential(credential.id)).secret);
       await navigator.clipboard.writeText(value);
       setCopied(what);
       setTimeout(() => setCopied(null), 1500);
@@ -611,7 +599,7 @@ function LoginDialog({
           </>
         )}
       </div>
-      <EscHint />
+      <ModalFoot />
     </div>
   );
 }
@@ -739,7 +727,7 @@ function SendDialog({
         <div className="max-h-[calc(100dvh-10rem)] overflow-y-auto px-6 pt-6 pb-4">
           <Handed bare result={handed} onDone={onClose} />
         </div>
-        <EscHint />
+        <ModalFoot />
       </div>
     );
   }
@@ -821,15 +809,37 @@ function SendDialog({
             <Field
               label="Send to"
               hint={client.phone ? "Their number, or whoever you deal with" : "This client has no number on file."}
+              group
             >
               <input
                 className="admin-input tabular-nums"
                 inputMode="tel"
                 maxLength={30}
                 value={phone}
+                aria-label="Number to send to"
                 placeholder="0612345678"
                 onChange={(e) => setPhone(e.target.value)}
               />
+              {(client.phones?.length ?? 0) > 1 && (
+                <span className="mt-2 flex flex-wrap gap-2">
+                  {client.phones!.map((p) => (
+                    <button
+                      key={p.id ?? p.number}
+                      type="button"
+                      aria-pressed={phone === p.number}
+                      onClick={() => setPhone(p.number)}
+                      className={`min-h-9 rounded-[6px] border px-2 text-xs tabular-nums ${
+                        phone === p.number
+                          ? "border-[var(--link)] text-[var(--link)]"
+                          : "border-[var(--hairline)] text-[var(--fg-dim)] hover:text-[var(--fg)]"
+                      }`}
+                    >
+                      {p.label ? `${p.label} · ` : ""}
+                      {p.number}
+                    </button>
+                  ))}
+                </span>
+              )}
             </Field>
           )}
           {channel === "email" && (
@@ -870,7 +880,7 @@ function SendDialog({
           </button>
         </div>
       </div>
-      <EscHint />
+      <ModalFoot />
     </div>
   );
 }
@@ -905,9 +915,17 @@ function Handed({
   bare?: boolean;
 }) {
   const [copied, setCopied] = useState(false);
+  const [kept, setKept] = useState(false);
 
   return (
-    <div className={bare ? "" : "border-b border-[var(--hairline)] px-5 py-4"} role="status">
+    <div
+      className={bare ? "" : "border-b border-[var(--hairline)] px-5 py-4"}
+      role="status"
+      // Shown once: leaving before it was copied asks first.
+      data-guard={result.password && !kept ? "dirty" : "clean"}
+      data-guard-title="Close without copying the password?"
+      data-guard-body="It is shown once. Without it the client cannot open the PDF."
+    >
       <p className="text-sm">
         {result.sentTo ? (
           <>
@@ -931,6 +949,7 @@ function Handed({
               try {
                 await navigator.clipboard.writeText(result.password ?? "");
                 setCopied(true);
+                setKept(true);
                 setTimeout(() => setCopied(false), 1500);
               } catch {
                 // The value is selectable, so copying by hand still works.
@@ -954,9 +973,9 @@ function Handed({
       <button
         type="button"
         onClick={onDone}
-        className="mt-3 text-xs text-[var(--fg-faint)] hover:text-[var(--fg)]"
+        className="btn-secondary mt-4"
       >
-        Done
+        I have it, close
       </button>
     </div>
   );

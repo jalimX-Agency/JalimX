@@ -10,8 +10,10 @@ import { LinkPicker, linkValue, parseLink } from "@/components/admin/link-picker
 import { FieldLabel, Modal } from "@/components/admin/modal";
 import { SaveAsTemplate, UseTemplate } from "@/components/admin/task-templates";
 import { useToast } from "@/components/admin/toast";
+import { useAdminUser } from "@/app/admin/(panel)/layout";
 import {
   admin,
+  can,
   REMINDER_PRESETS,
   TASK_PRIORITIES,
   TASK_REPEATS,
@@ -158,7 +160,8 @@ export function TaskRow({
   onSelect,
 }: {
   task: Task;
-  onToggle: () => void;
+  /** Absent for someone who may only read: the tick shows, and does nothing. */
+  onToggle?: () => void;
   onOpen: () => void;
   /** On the Tasks page, say what it belongs to; inside a work it is obvious. */
   showLink?: boolean;
@@ -196,6 +199,7 @@ export function TaskRow({
           type="checkbox"
           className="mt-1 h-5 w-5 shrink-0 accent-[var(--color-jx)] md:h-4 md:w-4"
           checked={isDone}
+          disabled={!onToggle}
           onChange={onToggle}
           aria-label={isDone ? `Mark "${task.title}" as not done` : `Mark "${task.title}" as done`}
         />
@@ -1240,6 +1244,7 @@ export function Tasks({
   onChanged: (next: Engagement) => void;
 }) {
   const toast = useToast();
+  const mayManage = can(useAdminUser(), "tasks.manage");
   const [showDone, setShowDone] = useState(false);
   const [openId, setOpenId] = useState<number | null>(null);
   const [statusFilter, setStatusFilter] = useState<TaskStatus | null>(null);
@@ -1294,21 +1299,25 @@ export function Tasks({
 
   return (
     <div>
-      <QuickAdd
-        onAdd={async (input) => {
-          const task = await admin.createTask(engagement.id, input);
-          put([...engagement.tasks, task]);
-        }}
-      />
-      {/* A whole job's worth of steps at once, and the reverse: this
-          job's steps kept for the next one like it. */}
-      <div className="mt-3 flex flex-wrap items-center gap-3">
-        <UseTemplate
-          engagement={engagement}
-          onApplied={(made) => put([...engagement.tasks, ...made])}
-        />
-        {engagement.tasks.length > 0 && <SaveAsTemplate engagement={engagement} />}
-      </div>
+      {mayManage && (
+        <>
+          <QuickAdd
+            onAdd={async (input) => {
+              const task = await admin.createTask(engagement.id, input);
+              put([...engagement.tasks, task]);
+            }}
+          />
+          {/* A whole job's worth of steps at once, and the reverse: this
+              job's steps kept for the next one like it. */}
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <UseTemplate
+              engagement={engagement}
+              onApplied={(made) => put([...engagement.tasks, ...made])}
+            />
+            {engagement.tasks.length > 0 && <SaveAsTemplate engagement={engagement} />}
+          </div>
+        </>
+      )}
 
       {tasks.length > 1 && (
         <div className="mt-5">
@@ -1317,7 +1326,8 @@ export function Tasks({
             aria-label={`${counts[3].n} of ${tasks.length} done`}
             className="flex h-1.5 overflow-hidden border border-[var(--hairline)] bg-[var(--panel)]"
           >
-            {counts.map(({ s, n }) => (
+            {/* What is done first: a bar fills from the left. */}
+            {[...counts].reverse().map(({ s, n }) => (
               <span
                 key={s}
                 style={{ width: `${(n / tasks.length) * 100}%` }}
@@ -1378,7 +1388,7 @@ export function Tasks({
                 <TaskRow
                   key={task.id}
                   task={task}
-                  onToggle={() => toggle(task)}
+                  onToggle={mayManage ? () => toggle(task) : undefined}
                   onOpen={() => setOpenId(task.id)}
                 />
               ))}
@@ -1401,7 +1411,7 @@ export function Tasks({
                     <TaskRow
                       key={task.id}
                       task={task}
-                      onToggle={() => toggle(task)}
+                      onToggle={mayManage ? () => toggle(task) : undefined}
                       onOpen={() => setOpenId(task.id)}
                     />
                   ))}

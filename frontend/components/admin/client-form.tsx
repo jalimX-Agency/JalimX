@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Field, Heading, SaveBar, useUnsavedWarning } from "@/components/admin/fields";
 import { admin, ApiError, type Client, type ClientInput, type ClientPhone } from "@/lib/admin/client";
@@ -21,6 +21,8 @@ type Props = {
   onSaved?: (next: Client) => void;
   /** Lets the page mark its tab, so unsaved work is visible from elsewhere. */
   onDirtyChange?: (dirty: boolean) => void;
+  /** For a role that may look but not change. */
+  readOnly?: boolean;
 };
 
 const fromClient = (client?: Client): ClientInput => ({
@@ -43,7 +45,7 @@ const fromClient = (client?: Client): ClientInput => ({
   notes: client?.notes ?? null,
 });
 
-export function ClientForm({ client, onSaved, onDirtyChange }: Props) {
+export function ClientForm({ client, onSaved, onDirtyChange, readOnly }: Props) {
   const router = useRouter();
   const [input, setInput] = useState<ClientInput>(() => fromClient(client));
   /* The last state known to be in the database. Dirty is measured against
@@ -55,10 +57,18 @@ export function ClientForm({ client, onSaved, onDirtyChange }: Props) {
   const [message, setMessage] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const formRef = useRef<HTMLFieldSetElement>(null);
 
   const dirty = JSON.stringify(input) !== JSON.stringify(snapshot);
   useUnsavedWarning(dirty);
   useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange]);
+
+  // To the first refused field: on a long form it is often off screen.
+  useEffect(() => {
+    if (Object.keys(errors).length) {
+      formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+    }
+  }, [errors]);
 
   const err = (key: string) => errors[key]?.[0];
   // Empty is absent, not "": a blank optional field should be null in the
@@ -84,17 +94,24 @@ export function ClientForm({ client, onSaved, onDirtyChange }: Props) {
 
   const removePhone = (index: number) => {
     const next = phones.filter((_, i) => i !== index);
-    if (next.length && !next.some((p) => p.is_primary)) next[0].is_primary = true;
-    setPhones(next);
+    // A copy, never the row itself: the saved snapshot can share it.
+    setPhones(
+      next.length && !next.some((p) => p.is_primary)
+        ? next.map((p, i) => (i === 0 ? { ...p, is_primary: true } : p))
+        : next,
+    );
   };
 
   async function save() {
     setSaving(true);
     setMessage(null);
+    // A row added and left blank is not a number.
+    const sending = { ...input, phones: phones.filter((p) => p.number.trim() || p.label) };
+    if (sending.phones.length !== phones.length) setInput(sending);
     try {
       const next = client
-        ? await admin.updateClient(client.id, input)
-        : await admin.createClient(input);
+        ? await admin.updateClient(client.id, sending)
+        : await admin.createClient(sending);
 
       setErrors({});
       if (client) {
@@ -111,9 +128,18 @@ export function ClientForm({ client, onSaved, onDirtyChange }: Props) {
       }
     } catch (e) {
       if (e instanceof ApiError && e.status === 422) {
-        setErrors(e.errors);
-        const n = Object.keys(e.errors).length;
-        setMessage(n === 1 ? Object.values(e.errors)[0][0] : `${n} fields need attention.`);
+        // The server knows a number by its place in the list; a person by what they typed.
+        const said = Object.fromEntries(
+          Object.entries(e.errors).map(([key, lines]) => {
+            const at = key.match(/^phones\.(\d+)\.number$/);
+            if (!at) return [key, lines];
+            const typed = sending.phones?.[Number(at[1])]?.number.trim();
+            return [key, [typed ? `“${typed}” is not a phone number.` : "One of the numbers is empty."]];
+          }),
+        );
+        setErrors(said);
+        const n = Object.keys(said).length;
+        setMessage(n === 1 ? Object.values(said)[0][0] : `${n} fields need attention.`);
       } else {
         setMessage(e instanceof Error ? e.message : "Saving failed.");
       }
@@ -125,7 +151,11 @@ export function ClientForm({ client, onSaved, onDirtyChange }: Props) {
   const text = (key: keyof ClientInput) => (input[key] as string | null) ?? "";
 
   return (
-    <div className="flex flex-col gap-8 pb-28">
+    <fieldset
+      ref={formRef}
+      disabled={readOnly}
+      className={`flex min-w-0 flex-col gap-8 ${dirty || !client ? "pb-28" : ""}`}
+    >
       <section className="border border-[var(--hairline)] bg-[var(--panel)]">
         <Heading title="Who they are" hint="What you call them, and who you talk to" />
         <div className="grid gap-5 p-5 sm:grid-cols-2">
@@ -158,14 +188,19 @@ export function ClientForm({ client, onSaved, onDirtyChange }: Props) {
           <Field
             label="Phones"
             hint="The default is the one an invoice opens on; any of them can be picked when sending."
-            error={err("phones") ?? err("phone")}
+            error={
+              err("phones") ??
+              err("phone") ??
+              Object.entries(errors).find(([key]) => key.startsWith("phones."))?.[1][0]
+            }
+            group
           >
             <div className="flex flex-col gap-2">
               {phones.map((row, index) => (
-                <div key={index} className="flex items-center gap-2">
+                <div key={index} className="flex flex-wrap items-center gap-x-2 gap-y-1 sm:flex-nowrap">
                   <input
-                    className="admin-input w-24 shrink-0"
-                    placeholder="Label"
+                    className="admin-input !w-24 shrink-0"
+                    placeholder="Owner"
                     aria-label={`Label for number ${index + 1}`}
                     value={row.label ?? ""}
                     onChange={(e) => updatePhone(index, { label: e.target.value || null })}
@@ -173,7 +208,8 @@ export function ClientForm({ client, onSaved, onDirtyChange }: Props) {
                   <input
                     type="tel"
                     inputMode="tel"
-                    className="admin-input tabular-nums"
+                    className="admin-input !w-auto flex-1 tabular-nums"
+                    aria-invalid={!!err(`phones.${index}.number`)}
                     placeholder="0612345678"
                     aria-label={`Number ${index + 1}`}
                     value={row.number}
@@ -183,7 +219,7 @@ export function ClientForm({ client, onSaved, onDirtyChange }: Props) {
                     type="button"
                     onClick={() => makePrimary(index)}
                     aria-pressed={row.is_primary}
-                    className={`shrink-0 px-2 py-2 font-mono text-[0.62rem] uppercase tracking-[0.12em] ${
+                    className={`min-h-9 shrink-0 px-2 text-xs ${
                       row.is_primary ? "text-[var(--link)]" : "text-[var(--fg-faint)] hover:text-[var(--fg-dim)]"
                     }`}
                   >
@@ -193,7 +229,7 @@ export function ClientForm({ client, onSaved, onDirtyChange }: Props) {
                     type="button"
                     onClick={() => removePhone(index)}
                     aria-label={`Remove number ${index + 1}`}
-                    className="shrink-0 px-2 py-2 text-sm text-[var(--fg-faint)] hover:text-[var(--signal-ink)]"
+                    className="ml-auto min-h-9 shrink-0 px-2 text-sm text-[var(--fg-dim)] hover:text-[var(--signal-ink)] sm:ml-0"
                   >
                     ×
                   </button>
@@ -202,7 +238,7 @@ export function ClientForm({ client, onSaved, onDirtyChange }: Props) {
               <button
                 type="button"
                 onClick={addPhone}
-                className="w-fit font-mono text-[0.66rem] uppercase tracking-[0.12em] text-[var(--link)] underline-offset-4 hover:underline"
+                className="link-action min-h-9 w-fit"
               >
                 + Add a number
               </button>
@@ -246,6 +282,7 @@ export function ClientForm({ client, onSaved, onDirtyChange }: Props) {
           </Field>
           <Field label="ICE" hint="Their company ID — goes on the invoice" error={err("ice")}>
             <input
+              id="client-ice"
               className="admin-input font-mono text-sm tabular-nums"
               maxLength={20}
               value={text("ice")}
@@ -303,6 +340,7 @@ export function ClientForm({ client, onSaved, onDirtyChange }: Props) {
         saving={saving}
         saved={saved}
         message={message}
+        savedMessage="Saved."
         onSave={save}
         onDiscard={() => {
           if (!client) {
@@ -314,6 +352,6 @@ export function ClientForm({ client, onSaved, onDirtyChange }: Props) {
           setMessage(null);
         }}
       />
-    </div>
+    </fieldset>
   );
 }

@@ -8,18 +8,38 @@ import { admin, type Client, type Expense } from "@/lib/admin/client";
 const mad = (n: string | number) =>
   `${Number(n).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} MAD`;
 
+const day = (iso: string) =>
+  new Date(`${iso.slice(0, 10)}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+
 /** Costs that belong to this client's works, with a button to add one. */
 export function WorkExpenses({ client, canManage }: { client: Client; canManage: boolean }) {
   const [rows, setRows] = useState<Expense[] | null>(null);
+  const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Expense | null>(null);
   const works = (client.engagements ?? []).map((e) => ({ id: e.id, title: e.title }));
 
   const load = useCallback(() => {
-    admin.clientExpenses(client.id).then(setRows).catch(() => setRows([]));
+    admin.clientExpenses(client.id).then(
+      (next) => {
+        setRows(next);
+        setFailed(false);
+      },
+      () => setFailed(true),
+    );
   }, [client.id]);
   useEffect(load, [load]);
 
+  if (failed && rows === null) {
+    return (
+      <p role="alert" className="mt-6 text-sm text-[var(--fg-dim)]">
+        The costs did not load.{" "}
+        <button type="button" onClick={load} className="link-action">
+          Try again
+        </button>
+      </p>
+    );
+  }
   if (rows === null || (rows.length === 0 && !canManage)) return null;
 
   return (
@@ -40,7 +60,9 @@ export function WorkExpenses({ client, canManage }: { client: Client; canManage:
         )}
       </header>
       {rows.length === 0 ? (
-        <p className="px-5 py-6 text-sm text-[var(--fg-faint)]">No costs on this client&apos;s works yet.</p>
+        <p className="px-5 py-6 text-sm text-[var(--fg-faint)]">
+          {works.length > 0 ? "No costs yet." : "Costs are kept on a piece of work: add the work first."}
+        </p>
       ) : (
         <ul>
           {rows.map((x) => (
@@ -62,7 +84,7 @@ export function WorkExpenses({ client, canManage }: { client: Client; canManage:
                     </span>
                   </span>
                   <span className="block text-xs text-[var(--fg-dim)]">
-                    {x.spent_on} · {x.category_label}
+                    {day(x.spent_on)} · {x.category_label}
                   </span>
                 </span>
                 <span className="shrink-0 font-mono text-sm tabular-nums text-[var(--signal-ink)]">- {mad(x.amount)}</span>

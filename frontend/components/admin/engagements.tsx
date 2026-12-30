@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { DateInput } from "@/components/admin/date-input";
 import { Attachments } from "@/components/admin/attachments";
-import { Modal, ModalClose } from "@/components/admin/modal";
+import { Modal, ModalClose, ModalFoot } from "@/components/admin/modal";
 import { useConfirm } from "@/components/admin/confirm";
 import { billedOn } from "@/components/admin/billed";
 import { createDocumentGuarded } from "@/components/admin/guarded-create";
@@ -16,6 +16,7 @@ import { AvatarStack, MyShareLine, WorkTeamPanel } from "@/components/admin/work
 import { useAdminUser } from "@/app/admin/(panel)/layout";
 import {
   admin,
+  can,
   ApiError,
   BILLINGS,
   emptyEngagement,
@@ -100,9 +101,10 @@ function timingHint(startsOn: string | null, timing: PaymentTiming): string {
       ? "Due on the last day of each month. Set “Running since” to bill from that day instead."
       : "Due on the 1st of each month. Set “Running since” to bill from that day instead.";
   }
+  const nth = `${day}${[1, 21, 31].includes(day) ? "st" : [2, 22].includes(day) ? "nd" : [3, 23].includes(day) ? "rd" : "th"}`;
   return timing === "end"
-    ? `Months run from the ${day}th; each invoice is due on the ${day}th that closes its month.`
-    : `Months run from the ${day}th; each invoice is due on the ${day}th that opens its month.`;
+    ? `Months run from the ${nth}; each invoice is due on the ${nth} that closes its month.`
+    : `Months run from the ${nth}; each invoice is due on the ${nth} that opens its month.`;
 }
 
 const ACT =
@@ -121,6 +123,15 @@ const inputFrom = (e: Engagement): EngagementInput => ({
   description: e.description,
   work_type_ids: e.work_types.map((t) => t.id),
 });
+
+/** What runs comes first; what is over goes last. */
+const STATUS_ORDER: EngagementStatus[] = ["active", "planned", "paused", "done", "cancelled"];
+const over = (e: Engagement) => e.status === "done" || e.status === "cancelled";
+
+const lateTasks = (e: Engagement) => {
+  const today = new Date().toLocaleDateString("en-CA");
+  return over(e) ? 0 : e.tasks.filter((t) => !t.done_at && t.due_on && t.due_on < today).length;
+};
 
 const nextTask = (e: Engagement) => sortTasks(e.tasks).find((t) => !t.done_at) ?? null;
 
@@ -166,6 +177,8 @@ export function Engagements({
   useEffect(() => onRows?.(rows), [rows, onRows]);
   const [open, setOpen] = useState<number | "new" | null>(null);
   const [types, setTypes] = useState<WorkType[]>([]);
+  const mayManage = can(useAdminUser(), "clients.manage");
+  const sorted = [...rows].sort((a, b) => STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status));
 
   /* The page's "+ Work" quick action bumps this after switching tabs. */
   const [seenSignal, setSeenSignal] = useState(0);
@@ -218,41 +231,46 @@ export function Engagements({
 
   return (
     <>
-      {summary && <p className="mb-4 text-sm text-[var(--fg-dim)]">{summary}</p>}
       <section className="border border-[var(--hairline)] bg-[var(--panel)]">
         <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[var(--hairline)] px-5 py-3.5">
           <h2 className="panel-title">
             Work
           </h2>
-          <button
-            type="button"
-            onClick={() => setOpen(open === "new" ? null : "new")}
-            className="link-action"
-          >
-            {open === "new" ? "Cancel" : "+ Add work"}
-          </button>
+          {summary && <p className="text-sm text-[var(--fg-dim)]">{summary}</p>}
         </header>
 
         {rows.length === 0 ? (
-          <p className="px-5 py-8 text-sm text-[var(--fg-faint)]">
-            Nothing yet. Add the work you agreed on — a name and a status is
-            enough to start.
-          </p>
+          <div className="px-5 py-8">
+            <p className="text-sm text-[var(--fg-dim)]">No work yet. A name is enough to start.</p>
+            {mayManage && (
+              <button type="button" onClick={() => setOpen("new")} className="btn-primary mt-4">
+                Add the first work
+              </button>
+            )}
+          </div>
         ) : (
           <ul>
-            {rows.map((row) => {
-              const todo = openTasks(row);
+            {sorted.map((row) => {
+              const todo = over(row) ? 0 : openTasks(row);
+              const late = lateTasks(row);
               const next = todo > 0 ? nextTask(row) : null;
               return (
-                <li key={row.id} className="border-t border-[var(--hairline)]">
+                <li key={row.id} className="border-t border-[var(--hairline)] first:border-t-0">
                   <button
                     type="button"
                     onClick={() => setOpen(row.id)}
                     className="flex w-full flex-wrap items-baseline justify-between gap-x-6 gap-y-1 px-5 py-4 text-left hover:bg-[color-mix(in_oklab,var(--fg)_3%,transparent)]"
                   >
                     <span className="min-w-0">
-                      <span className="block truncate text-sm font-medium">{row.title}</span>
-                      <span className="mt-1 block text-xs text-[var(--fg-faint)]">
+                      <span className={`block truncate text-sm font-medium ${over(row) ? "text-[var(--fg-dim)]" : ""}`}>
+                        {row.title}
+                      </span>
+                      <span className="mt-1 block text-xs text-[var(--fg-dim)]">
+                        {late > 0 && (
+                          <span className="font-medium text-[var(--signal-ink)]">
+                            {late} {late === 1 ? "task" : "tasks"} late ·{" "}
+                          </span>
+                        )}
                         {[
                           row.work_types.map((t) => t.name).join(", ") || null,
                           row.billing === "monthly"
@@ -281,7 +299,7 @@ export function Engagements({
                         </span>
                       )}
                       <span
-                        className={`font-mono text-[0.75rem] uppercase tracking-[0.12em] ${STATUS_TONE[row.status]}`}
+                        className={`min-w-20 rounded-full bg-[var(--color-ink-wash)] px-2 py-0.5 text-center font-mono text-[0.75rem] uppercase tracking-[0.08em] ${STATUS_TONE[row.status]}`}
                       >
                         {STATUS_LABEL[row.status]}
                       </span>
@@ -324,9 +342,7 @@ export function Engagements({
                 />
               </div>
             </div>
-            <p className="border-t border-[var(--hairline)] px-6 py-3 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-[var(--fg-faint)]">
-              Esc closes
-            </p>
+            <ModalFoot />
           </div>
         ) : (
           opened && (
@@ -334,7 +350,10 @@ export function Engagements({
               client={client}
               engagement={opened}
               types={types}
-              onInvoiced={onInvoiced}
+              onInvoiced={(doc) => {
+                setOpen(null);
+                onInvoiced?.(doc);
+              }}
               onChanged={(next) => setRows((r) => r.map((x) => (x.id === next.id ? next : x)))}
               onDeleted={async () => {
                 await admin.removeEngagement(opened.id);
@@ -418,8 +437,11 @@ function WorkModal({
   const [busy, setBusy] = useState(false);
   const [section, setSection] = useState<WorkSection>("tasks");
   const [navOpen, setNavOpen] = useState(false);
+  const [detailsDirty, setDetailsDirty] = useState(false);
   // The team is only for people who manage the team; others never see the section.
   const adminUser = useAdminUser();
+  const canManage = can(adminUser, "clients.manage");
+  const canInvoice = can(adminUser, "money.manage");
   const canTeam = !!adminUser?.permissions?.includes("team.manage");
   const [team, setTeam] = useState<WorkTeam | null>(null);
   const [teamError, setTeamError] = useState<string | null>(null);
@@ -434,7 +456,6 @@ function WorkModal({
       live = false;
     };
   }, [canTeam, engagement.id]);
-  const tasksRef = useRef<HTMLDivElement>(null);
   const ask = useConfirm();
   const toast = useToast();
   const sentence = workSentence(engagement);
@@ -452,6 +473,18 @@ function WorkModal({
   }
 
   async function newInvoice() {
+    // Making one leaves this dialog, and what was typed in the details with it.
+    if (
+      detailsDirty &&
+      !(await ask({
+        title: "Leave the details unsaved?",
+        body: "What you changed under Details and price is not saved yet.",
+        confirmLabel: "Leave them",
+        cancelLabel: "Go back",
+      }))
+    ) {
+      return;
+    }
     // What is already billed on it decides the next invoice: the rest, never the whole again.
     const { billed, left, full, invoices } = billedOn(engagement, client.documents ?? []);
     const oneOff = engagement.billing === "one_off";
@@ -476,7 +509,7 @@ function WorkModal({
         oneOff && billed > 0 && !full
           ? `Draft invoice made for the ${money(String(left), client.currency)} left.`
           : "Draft invoice made.",
-        "Finish and issue it from the Money tab.",
+        "Check it, then issue it.",
       );
     } catch (e) {
       toast.error(e, "Could not start the invoice.");
@@ -564,7 +597,7 @@ function WorkModal({
     <div className="flex h-full flex-col p-4">
       <nav aria-label="Work sections" className="border-t border-[var(--hairline)]">
         {navItem("tasks", "Tasks", <TasksIcon />, todo > 0 ? `${todo} left` : undefined)}
-        {navItem("details", "Details and price", <DetailsIcon />)}
+        {canManage && navItem("details", "Details and price", <DetailsIcon />, detailsDirty ? "Unsaved" : undefined)}
         {navItem(
           "files",
           "Files",
@@ -575,7 +608,7 @@ function WorkModal({
       </nav>
 
       <div className="mt-4 space-y-2">
-        {stateActions.map((a) => (
+        {canManage && stateActions.map((a) => (
           <button
             key={a.label}
             type="button"
@@ -588,16 +621,18 @@ function WorkModal({
         ))}
       </div>
 
-      <div className="mt-auto pt-6">
-        <button
-          type="button"
-          disabled={busy}
-          onClick={remove}
-          className="text-xs text-[var(--fg-faint)] hover:text-[var(--signal-ink)]"
-        >
-          Delete this work
-        </button>
-      </div>
+      {canManage && (
+        <div className="mt-auto pt-6">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={remove}
+            className="tap-link text-xs text-[var(--fg-dim)] hover:text-[var(--signal-ink)]"
+          >
+            Delete this work
+          </button>
+        </div>
+      )}
     </div>
   );
 
@@ -694,27 +729,23 @@ function WorkModal({
                     <span className="text-[var(--fg-dim)]"> {sentence.tail}</span>
                   ) : null}
                 </p>
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    className={ACT_PRIMARY}
-                    onClick={() => tasksRef.current?.querySelector("input")?.focus()}
-                  >
-                    + Add a task
-                  </button>
+                {canInvoice && (
                   <button type="button" disabled={busy} className={ACT} onClick={newInvoice}>
                     New invoice for this work
                   </button>
-                </div>
+                )}
               </div>
-              <div ref={tasksRef} className="mt-4">
+              <div className="mt-4">
                 <Tasks engagement={engagement} onChanged={onChanged} />
               </div>
             </div>
           )}
 
-          {section === "details" && (
+          {/* Kept while another section is open, so nothing typed is lost. */}
+          {canManage && (
             <DetailsForm
+              hidden={section !== "details"}
+              onDirtyChange={setDetailsDirty}
               client={client}
               types={types}
               engagement={engagement}
@@ -762,9 +793,7 @@ function WorkModal({
         )}
       </div>
 
-      <p className="hidden border-t border-[var(--hairline)] px-6 py-3 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-[var(--fg-faint)] sm:block">
-        Esc closes
-      </p>
+      <ModalFoot className="hidden sm:flex" />
     </div>
   );
 }
@@ -781,6 +810,8 @@ function DetailsForm({
   onSave,
   onCancel,
   onChanged,
+  onDirtyChange,
+  hidden,
   wide,
 }: {
   client: Client;
@@ -790,10 +821,29 @@ function DetailsForm({
   onSave: (input: EngagementInput) => Promise<void>;
   onCancel?: () => void;
   onChanged?: (next: Engagement) => void;
+  /** Lets the section list say something here is not saved. */
+  onDirtyChange?: (dirty: boolean) => void;
+  hidden?: boolean;
   /** In the wide dialog panel the fields spread over three columns. */
   wide?: boolean;
 }) {
   const [input, setInput] = useState<EngagementInput>(value);
+  /*
+   * The work can change while this stays open: Pause and Mark done sit beside
+   * it. What was not touched here follows; what was typed stays typed.
+   */
+  const [base, setBase] = useState<EngagementInput>(value);
+  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  if (engagement && !same(base, value)) {
+    setBase(value);
+    setInput((i) =>
+      Object.fromEntries(
+        (Object.keys(value) as (keyof EngagementInput)[]).map((k) => [k, same(i[k], base[k]) ? value[k] : i[k]]),
+      ) as EngagementInput,
+    );
+  }
+  const dirty = !same(input, base);
+  useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange]);
   const [errors, setErrors] = useState<Record<string, string[]>>({});
   const [busy, setBusy] = useState(false);
   const toast = useToast();
@@ -822,6 +872,8 @@ function DetailsForm({
     setErrors({});
     try {
       await onSave(input);
+      // What was sent is the new baseline, even where the server writes it its own way (2500 → 2500.00).
+      setBase(input);
       toast.success(`“${input.title.trim() || "The work"}” saved.`);
     } catch (e) {
       if (e instanceof ApiError && e.status === 422) setErrors(e.errors);
@@ -832,7 +884,11 @@ function DetailsForm({
   }
 
   return (
-    <div className={wide ? "flex h-full min-h-0 flex-col" : undefined}>
+    <div
+      hidden={hidden}
+      data-guard={dirty ? "dirty" : "clean"}
+      className={wide ? "flex h-full min-h-0 flex-col [&[hidden]]:hidden" : undefined}
+    >
       <div className={wide ? "flex-1 overflow-y-auto px-5 py-5 sm:px-6" : undefined}>
       <div className={`grid gap-5 sm:grid-cols-2 ${wide ? "lg:grid-cols-3" : ""}`}>
         <Field label="What is it" hint="A name you would say on the phone" error={err("title")}>
@@ -1036,10 +1092,10 @@ function DetailsForm({
           <button
             type="button"
             onClick={submit}
-            disabled={busy || !input.title.trim()}
+            disabled={busy || !input.title.trim() || (!!engagement && !dirty)}
             className={ACT_PRIMARY}
           >
-            {busy ? "Saving…" : "Save"}
+            {busy ? "Saving…" : engagement && !dirty ? "Saved" : "Save"}
           </button>
         </span>
       </div>

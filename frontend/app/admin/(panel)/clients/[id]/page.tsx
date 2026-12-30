@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 
 import { ClientLogoEdit } from "@/components/admin/client-logo-edit";
 import { useAdminUser } from "@/app/admin/(panel)/layout";
@@ -25,6 +25,8 @@ const ACT =
   "btn-secondary";
 const ACT_HOT =
   "btn-secondary border-[var(--color-signal)] bg-[var(--color-signal-wash)] text-[var(--signal-ink)]";
+/* Four of them share one row on a phone, none half off the edge. */
+const ACT_ADD = "btn-secondary max-sm:flex-1 max-sm:whitespace-nowrap max-sm:px-1 max-sm:text-[0.8125rem]";
 const CHIP =
   "rounded-full px-2 py-0.5 font-mono text-[0.75rem] uppercase tracking-[0.08em]";
 const CHIP_N = `${CHIP} bg-[var(--color-ink-wash)] text-[var(--fg-dim)]`;
@@ -48,7 +50,16 @@ export default function ClientPage() {
   const router = useRouter();
   const [client, setClient] = useState<Client | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [tab, setTab] = useState<Tab>("Work");
+  const [tab, showTab] = useState<Tab>("Work");
+  /* The tab lives in the address, so a refresh or a shared link lands on it. */
+  const setTab = useCallback((next: Tab) => {
+    showTab(next);
+    const url = new URL(window.location.href);
+    if (next === "Work") url.searchParams.delete("tab");
+    else url.searchParams.set("tab", next.toLowerCase());
+    window.history.replaceState(null, "", url);
+  }, []);
+  const [attempt, setAttempt] = useState(0);
   const user = useAdminUser();
   const [detailsDirty, setDetailsDirty] = useState(false);
   /* Bump a signal to ask a tab to open its add form after switching to it. */
@@ -76,7 +87,6 @@ export default function ClientPage() {
     // The inbox sends people here for what a template can carry.
     const asked = TABS.find((t) => t.toLowerCase() === new URLSearchParams(window.location.search).get("tab"));
     if (asked) {
-      window.history.replaceState(null, "", window.location.pathname);
       const t = setTimeout(() => setTab(asked), 0);
       return () => clearTimeout(t);
     }
@@ -88,7 +98,7 @@ export default function ClientPage() {
       }, 0);
       return () => clearTimeout(t);
     }
-  }, [client]);
+  }, [client, setTab]);
   const ask = useConfirm();
   const toast = useToast();
 
@@ -103,6 +113,15 @@ export default function ClientPage() {
     [],
   );
   const [invoiced, setInvoiced] = useState<BillingDocument | null>(null);
+  /* A draft made from a piece of work opens where it is finished. */
+  const openInvoiced = useCallback(
+    (doc: BillingDocument) => {
+      setInvoiced(doc);
+      setTab("Money");
+      setDocOpen(doc.id);
+    },
+    [setTab],
+  );
 
   useEffect(() => {
     let live = true;
@@ -116,13 +135,30 @@ export default function ClientPage() {
     return () => {
       live = false;
     };
-  }, [id]);
+  }, [id, attempt]);
 
   if (error) {
     return (
-      <p role="alert" className="text-sm text-[var(--signal-ink)]">
-        {error}
-      </p>
+      <div>
+        <p role="alert" className="text-sm text-[var(--signal-ink)]">
+          {error}
+        </p>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <button
+            type="button"
+            className={ACT}
+            onClick={() => {
+              setError(null);
+              setAttempt((n) => n + 1);
+            }}
+          >
+            Try again
+          </button>
+          <Link href="/admin/clients" className={ACT}>
+            All clients
+          </Link>
+        </div>
+      </div>
     );
   }
   if (!client) {
@@ -162,23 +198,19 @@ export default function ClientPage() {
   }
 
   /*
-   * Logins only appear once they could exist: a client whose work never
-   * involves signing in anywhere does not need a tab about passwords.
+   * Whoever keeps logins always finds the tab: hidden until a kind of work
+   * asked for it, there was no way to add the first one. A role that only
+   * reads them sees it once there is something to read.
    */
-  const needsLogins =
-    can(user, "logins.view") &&
-    ((client.credentials?.length ?? 0) > 0 ||
-      (client.engagements ?? []).some((e) => e.work_types.some((t) => t.needs_logins)));
+  const canManageLogins = can(user, "logins.manage");
+  const needsLogins = can(user, "logins.view") && (canManageLogins || (client.credentials?.length ?? 0) > 0);
+  const canManage = can(user, "clients.manage");
   // A role without money sees no Money tab; the API sends none either.
   const seesMoney = can(user, "money.view");
   const canManageMoney = can(user, "money.manage");
 
-  const reach = [
-    client.contact_name,
-    client.email,
-    client.phone,
-    client.city,
-  ].filter(Boolean) as string[];
+  const reach = [client.contact_name, client.email, client.phone, client.city].filter(Boolean) as string[];
+  const otherPhones = (client.phones ?? []).filter((p) => p.number !== client.phone);
 
   /*
    * The line you read before anything else on the page: what they owe, how
@@ -190,7 +222,8 @@ export default function ClientPage() {
     (d) => d.type === "invoice" && d.status === "sent" && Number(d.totals.due) > 0,
   );
   const outstanding = owed.reduce((sum, d) => sum + Number(d.totals.due), 0);
-  const today = new Date().toISOString().slice(0, 10);
+  // The day here, not in London: "en-CA" writes it as 2026-12-30.
+  const today = new Date().toLocaleDateString("en-CA");
   const lateDays = owed.reduce((max, d) => {
     if (!d.due_date || d.due_date >= today) return max;
     return Math.max(max, Math.floor((Date.parse(today) - Date.parse(d.due_date)) / 86400000));
@@ -211,6 +244,11 @@ export default function ClientPage() {
 
   async function remind() {
     if (!client || chase.length === 0) return;
+    if (!client.phone) {
+      setTab("Details");
+      toast.error("There is no number to remind them on. Add one under Phones, save, then remind.");
+      return;
+    }
     const many = chase.length > 1;
     const lineOf = (d: BillingDocument) => `${d.number}: ${money(Number(d.totals.due), d.currency)}`;
     const ok = await ask({
@@ -248,6 +286,18 @@ export default function ClientPage() {
     } finally {
       setReminding(false);
     }
+  }
+
+  const tabs = TABS.filter((t) => (t !== "Logins" || needsLogins) && (t !== "Money" || seesMoney));
+
+  /** Arrow keys walk the tabs, the way a screen reader says they do. */
+  function moveTab(e: KeyboardEvent) {
+    const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+    if (!step) return;
+    e.preventDefault();
+    const next = tabs[(tabs.indexOf(tab) + step + tabs.length) % tabs.length];
+    setTab(next);
+    document.getElementById(`tab-${next}`)?.focus();
   }
 
   /*
@@ -305,12 +355,29 @@ export default function ClientPage() {
             {client.phone}
           </a>
         )}
+        {otherPhones.map((p) => (
+          <a
+            key={p.id ?? p.number}
+            href={`tel:${p.number.replace(/[^\d+]/g, "")}`}
+            className="tap-link tabular-nums text-[var(--link)] underline-offset-4 hover:underline"
+          >
+            {p.label ? `${p.label} ` : ""}
+            {p.number}
+          </a>
+        ))}
         {client.city && <span>{client.city}</span>}
         {reach.length === 0 && <span className="text-[var(--fg-faint)]">No contact details yet</span>}
-        {!client.ice && (
-          <span className="font-mono text-[0.75rem] uppercase tracking-[0.12em] text-[var(--signal-ink)]">
-            No ICE
-          </span>
+        {!client.ice && canManage && (
+          <button
+            type="button"
+            onClick={() => {
+              setTab("Details");
+              setTimeout(() => document.getElementById("client-ice")?.focus(), 50);
+            }}
+            className="tap-link text-[var(--signal-ink)] underline-offset-4 hover:underline"
+          >
+            Add their ICE
+          </button>
         )}
         {client.website && (
           <a
@@ -346,14 +413,14 @@ export default function ClientPage() {
       )}
 
       {/* The things you actually do from a client's page, one click each. */}
-      <div className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] *:shrink-0 sm:mx-0 sm:mt-4 sm:flex-wrap sm:px-0">
+      <div className="mt-3 flex flex-wrap gap-2 sm:mt-4">
         {canManageMoney && chase.length > 0 && (
-          <button type="button" onClick={remind} disabled={reminding} className={ACT_HOT}>
+          <button type="button" onClick={remind} disabled={reminding} className={`${ACT_HOT} max-sm:w-full`}>
             Remind · {money(chased, client.currency)}
             {chase.length > 1 ? ` on ${chase.length} invoices` : ""}
           </button>
         )}
-        {seesMoney && (
+        {canManageMoney && (
           <>
             <button
               type="button"
@@ -361,7 +428,7 @@ export default function ClientPage() {
                 setTab("Money");
                 setDocSignal((s) => ({ type: "invoice", n: s.n + 1 }));
               }}
-              className={ACT}
+              className={ACT_ADD}
             >
               + Invoice
             </button>
@@ -371,30 +438,32 @@ export default function ClientPage() {
                 setTab("Money");
                 setDocSignal((s) => ({ type: "quote", n: s.n + 1 }));
               }}
-              className={ACT}
+              className={ACT_ADD}
             >
               + Quote
             </button>
           </>
         )}
-        <button
-          type="button"
-          onClick={() => {
-            setTab("Work");
-            setWorkSignal((n) => n + 1);
-          }}
-          className={ACT}
-        >
-          + Work
-        </button>
-        {needsLogins && (
+        {canManage && (
+          <button
+            type="button"
+            onClick={() => {
+              setTab("Work");
+              setWorkSignal((n) => n + 1);
+            }}
+            className={ACT_ADD}
+          >
+            + Work
+          </button>
+        )}
+        {canManageLogins && needsLogins && (
           <button
             type="button"
             onClick={() => {
               setTab("Logins");
               setLoginSignal((n) => n + 1);
             }}
-            className={ACT}
+            className={ACT_ADD}
           >
             + Login
           </button>
@@ -404,26 +473,39 @@ export default function ClientPage() {
       <div
         role="tablist"
         aria-label="This client"
-        className="-mx-4 mt-3 flex gap-5 overflow-x-auto border-b px-4 [scrollbar-width:none] *:shrink-0 sm:mx-0 sm:mt-8 sm:flex-wrap sm:gap-6 sm:px-0 border-[var(--hairline)]"
+        onKeyDown={moveTab}
+        className="mt-4 flex justify-between border-b border-[var(--hairline)] sm:mt-8 sm:flex-wrap sm:justify-start sm:gap-6"
       >
-        {TABS.filter((t) => (t !== "Logins" || needsLogins) && (t !== "Money" || seesMoney)).map((t) => (
+        {tabs.map((t) => (
           <button
             key={t}
             type="button"
             role="tab"
+            id={`tab-${t}`}
+            aria-controls={`panel-${t}`}
             aria-selected={tab === t}
+            tabIndex={tab === t ? 0 : -1}
             onClick={() => setTab(t)}
-            className={`flex sm:-mb-px items-center gap-2 border-b px-1 pb-3 font-mono text-[0.75rem] uppercase tracking-[0.14em] transition-colors ${
+            className={`-mb-px flex min-h-11 items-center gap-1.5 border-b-2 px-1 text-sm transition-colors sm:gap-2 ${
               tab === t
-                ? "border-[var(--fg)] text-[var(--fg)]"
-                : "border-transparent text-[var(--fg-faint)] hover:text-[var(--fg)]"
+                ? "border-[var(--fg)] font-medium text-[var(--fg)]"
+                : "border-transparent text-[var(--fg-dim)] hover:text-[var(--fg)]"
             }`}
           >
             {t}
             {/* Each tab says what it holds, so the problem is visible from anywhere. */}
-            {t === "Work" && running > 0 && <span className={CHIP_N}>{running} running</span>}
+            {t === "Work" && running > 0 && (
+              <span className={CHIP_N}>
+                {running}
+                <span className="max-sm:sr-only"> running</span>
+              </span>
+            )}
             {t === "Money" && outstanding > 0 && (
-              <span className={CHIP_DUE}>{money(outstanding, client.currency)} due</span>
+              <>
+                <span className={`${CHIP_DUE} hidden sm:inline`}>{money(outstanding, client.currency)} due</span>
+                {/* The sum is in the line above; on a phone the tab only points at it. */}
+                <span role="img" aria-label="money due" className="size-2 rounded-full bg-[var(--color-signal)] sm:hidden" />
+              </>
             )}
             {t === "Logins" && loginCount > 0 && <span className={CHIP_N}>{loginCount}</span>}
             {t === "Details" && detailsDirty && (
@@ -438,12 +520,12 @@ export default function ClientPage() {
 
       {/* Both panels stay mounted: switching tabs must not throw away a half
           typed note or a half filled form. */}
-      <div className="mt-5 sm:mt-8" hidden={tab !== "Work"}>
-        <Engagements client={client} signalNew={workSignal} onRows={workChanged} onInvoiced={setInvoiced} />
+      <div role="tabpanel" id="panel-Work" aria-labelledby="tab-Work" className="mt-5 sm:mt-8" hidden={tab !== "Work"}>
+        <Engagements client={client} signalNew={workSignal} onRows={workChanged} onInvoiced={openInvoiced} />
       </div>
 
       {seesMoney && (
-        <div className="mt-5 sm:mt-8" hidden={tab !== "Money"}>
+        <div role="tabpanel" id="panel-Money" aria-labelledby="tab-Money" className="mt-5 sm:mt-8" hidden={tab !== "Money"}>
           <Documents
             client={client}
             signalStart={docSignal}
@@ -456,42 +538,42 @@ export default function ClientPage() {
       )}
 
       {needsLogins && (
-        <div className="mt-5 sm:mt-8" hidden={tab !== "Logins"}>
+        <div role="tabpanel" id="panel-Logins" aria-labelledby="tab-Logins" className="mt-5 sm:mt-8" hidden={tab !== "Logins"}>
           <Logins client={client} signalNew={loginSignal} />
         </div>
       )}
 
-      <div hidden={tab !== "Details"}>
-        <div className="mt-8">
+      <div role="tabpanel" id="panel-Details" aria-labelledby="tab-Details" hidden={tab !== "Details"}>
+        <div className="mt-5 sm:mt-8">
           <ClientForm
             key={client.id}
             client={client}
             onSaved={(next) => setClient((c) => ({ ...c, ...next }))}
             onDirtyChange={setDetailsDirty}
+            readOnly={!canManage}
           />
         </div>
 
-        <p className="mt-6 max-w-[60ch] text-xs text-[var(--fg-faint)]">
-          Nothing is saved until you say so: the Save bar only appears once
-          something actually changed.
-        </p>
-
         {/* Below everything, behind a hairline, with its cost spelled out:
             deleting is rare and should never sit next to Save. */}
-        <div className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-[var(--hairline)] pt-5 pb-4">
-          <p className="max-w-[60ch] text-xs text-[var(--fg-faint)]">
-            Deleting removes the client and everything tied to them. A client
-            who has been quoted or invoiced cannot be deleted — the paperwork
-            has to stay.
-          </p>
-          <button
-            type="button"
-            onClick={remove}
-            className="text-xs text-[var(--signal-ink)] hover:text-[var(--signal-ink)]"
-          >
-            Delete this client
-          </button>
-        </div>
+        {canManage && (
+          <div className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-[var(--hairline)] pt-5 pb-4">
+            <p className="max-w-[60ch] text-xs text-[var(--fg-dim)]">
+              {docs.length > 0
+                ? "They have quotes or invoices, so they cannot be deleted: the paperwork has to stay."
+                : "Deleting removes the client with their work, files and logins."}
+            </p>
+            {docs.length === 0 && (
+              <button
+                type="button"
+                onClick={remove}
+                className="tap-link text-sm text-[var(--signal-ink)] underline-offset-4 hover:underline"
+              >
+                Delete this client
+              </button>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

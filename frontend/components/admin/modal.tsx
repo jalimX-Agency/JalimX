@@ -68,11 +68,12 @@ export function Modal({
     if (on instanceof HTMLElement && ref.current?.contains(on) && on.closest('[data-guard="clean"]')) on.blur();
     if (guard && unsaved()) {
       asking.current = true;
+      const said = ref.current?.querySelector<HTMLElement>("[data-guard=dirty][data-guard-title]")?.dataset;
       const sure = await ask({
-        title: "Close without saving?",
-        body: "What you typed is lost.",
+        title: said?.guardTitle ?? "Close without saving?",
+        body: said?.guardBody ?? "What you typed is lost.",
         confirmLabel: "Close it",
-        cancelLabel: "Keep editing",
+        cancelLabel: said ? "Go back" : "Keep editing",
       });
       asking.current = false;
       if (!sure) return;
@@ -139,6 +140,22 @@ export function ModalClose({ className, children = "✕" }: { className?: string
     <button type="button" onClick={leave} aria-label="Close" className={className}>
       {children}
     </button>
+  );
+}
+
+/** The last line of a dialog: a real Close, because a phone has no Escape key. */
+export function ModalFoot({ className = "" }: { className?: string }) {
+  return (
+    <div
+      className={`flex items-center justify-between gap-3 border-t border-[var(--hairline)] px-6 py-1.5 ${className}`}
+    >
+      <span className="hidden font-mono text-[0.75rem] uppercase tracking-[0.12em] text-[var(--fg-faint)] sm:inline">
+        Esc closes
+      </span>
+      <ModalClose className="-mr-2 ml-auto inline-flex min-h-11 items-center px-2 text-sm text-[var(--fg-dim)] hover:text-[var(--fg)] sm:min-h-8">
+        Close
+      </ModalClose>
+    </div>
   );
 }
 
