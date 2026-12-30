@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { DateInput } from "@/components/admin/date-input";
 import { useConfirm } from "@/components/admin/confirm";
-import { FieldLabel, Modal } from "@/components/admin/modal";
+import { chip, DIALOG, DIALOG_BODY, DialogFoot, DialogHead, FieldLabel, Modal, QUIET_HOT } from "@/components/admin/modal";
 import { useToast } from "@/components/admin/toast";
 import {
   admin,
@@ -138,25 +138,24 @@ export function ExpenseModal({
           e.preventDefault();
           submit();
         }}
+        className={DIALOG}
       >
-        <div className="max-h-[calc(100dvh-9rem)] overflow-y-auto px-5 pt-5 pb-4 sm:px-6">
-          <h2 className="font-display text-xl font-bold tracking-tight">
-            {expense ? "Change expense" : "New expense"}
-          </h2>
-
-          <label className="mt-4 block">
+        <DialogHead icon="money" title={expense ? "Change expense" : "New expense"} />
+        <div className={DIALOG_BODY}>
+          <label className="block">
             <FieldLabel>Amount paid</FieldLabel>
             <div
               className={`mt-1 flex min-h-14 items-center rounded-[6px] border bg-[var(--ground)] px-3 ${
-                err("amount") ? "border-[var(--color-signal)]" : "border-[var(--link)]"
+                err("amount") ? "border-[var(--color-signal)]" : "border-[var(--hairline)] focus-within:border-[var(--link)]"
               }`}
             >
               <input
                 autoFocus
+                data-start
                 inputMode="decimal"
                 placeholder="0"
                 aria-label="Amount paid in MAD"
-                className="min-w-0 flex-1 bg-transparent font-display text-2xl font-bold tabular-nums outline-none"
+                className="min-w-0 flex-1 bg-transparent font-display text-2xl font-semibold tabular-nums outline-none"
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
               />
@@ -170,7 +169,7 @@ export function ExpenseModal({
               <FieldLabel>For which work</FieldLabel>
               <select
                 aria-label="For which work"
-                className="mt-1 min-h-11 w-full rounded-[6px] border border-[var(--hairline)] bg-[var(--ground)] px-3 text-sm"
+                className="admin-input mt-1 min-h-11"
                 value={work ?? ""}
                 onChange={(e) => setWork(e.target.value ? Number(e.target.value) : null)}
               >
@@ -194,11 +193,7 @@ export function ExpenseModal({
                   role="radio"
                   aria-checked={category === key}
                   onClick={() => setCategory(key)}
-                  className={`min-h-9 rounded-[6px] border px-2.5 text-[0.8125rem] ${
-                    category === key
-                      ? "border-[var(--link)] bg-[var(--color-jx-wash)] text-[var(--link)]"
-                      : "border-[var(--hairline)] text-[var(--fg-dim)] hover:text-[var(--fg)]"
-                  }`}
+                  className={chip(category === key)}
                 >
                   {label}
                 </button>
@@ -287,31 +282,22 @@ export function ExpenseModal({
           </label>
         </div>
 
-        <div className="flex items-center gap-3 border-t border-[var(--hairline)] px-5 py-4 sm:px-6">
-          {expense && (
-            <button
-              type="button"
-              onClick={remove}
-              className="min-h-11 text-sm text-[var(--signal-ink)] hover:underline"
-            >
-              Delete
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={onClose}
-            className="ml-auto min-h-11 rounded-[6px] border border-[var(--hairline)] px-4 text-sm"
-          >
+        <DialogFoot
+          start={
+            expense && (
+              <button type="button" onClick={remove} className={QUIET_HOT}>
+                Delete
+              </button>
+            )
+          }
+        >
+          <button type="button" onClick={onClose} className="btn-secondary">
             Cancel
           </button>
-          <button
-            type="submit"
-            disabled={busy}
-            className="btn-primary"
-          >
-            {busy ? "…" : "Save expense"}
+          <button type="submit" disabled={busy} className="btn-primary">
+            {busy ? "Saving…" : "Save expense"}
           </button>
-        </div>
+        </DialogFoot>
       </form>
     </Modal>
   );

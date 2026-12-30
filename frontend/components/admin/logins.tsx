@@ -6,7 +6,7 @@ import { useAdminUser } from "@/app/admin/(panel)/layout";
 import { useConfirm } from "@/components/admin/confirm";
 import { Field } from "@/components/admin/fields";
 import { Icon, PANEL, PANEL_HEAD, ROW, RowChevron } from "@/components/admin/client-parts";
-import { Modal, ModalFoot } from "@/components/admin/modal";
+import { chip, DIALOG, DIALOG_BODY, DialogFoot, DialogHead, FieldLabel, Modal, QUIET_HOT } from "@/components/admin/modal";
 import { useToast } from "@/components/admin/toast";
 import {
   admin,
@@ -38,6 +38,12 @@ const ACT =
   "btn-secondary";
 const ACT_PRIMARY =
   "btn-primary";
+
+/** One value and what can be done with it, in the shape of the field it came from. */
+const VALUE_BOX =
+  "flex min-h-11 items-center gap-1 rounded-[6px] border border-[var(--hairline)] bg-[var(--ground)] py-1 pl-3 pr-1 text-sm";
+const VALUE_ACT =
+  "inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-[4px] px-2 text-[0.8125rem] text-[var(--link)] hover:bg-[var(--color-jx-wash)] disabled:opacity-40";
 
 type Channel = "pdf" | "email" | "whatsapp";
 
@@ -241,13 +247,9 @@ export function Logins({ client, signalNew }: { client: Client; signalNew?: numb
 
       {/* Adding one: the form alone, the row and the rest come after saving. */}
       <Modal open={open === "new"} onClose={() => setOpen(null)} label="New login" guard>
-        <div>
-          <div className="max-h-[calc(100dvh-10rem)] overflow-y-auto px-6 pt-6 pb-4">
-            <p className="mb-4 font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
-              New login
-            </p>
+        <div className={DIALOG}>
+          <DialogHead icon="login" title="New login" note={client.name} />
             <LoginEditor
-              bare
               client={client}
               value={{ label: "", engagement_id: null, url: null, username: null, secret: "", notes: "" }}
               onCancel={() => setOpen(null)}
@@ -258,8 +260,6 @@ export function Logins({ client, signalNew }: { client: Client; signalNew?: numb
                 toast.success(`“${created.label}” added.`);
               }}
             />
-          </div>
-          <ModalFoot />
         </div>
       </Modal>
 
@@ -504,16 +504,31 @@ function LoginDialog({
   }
 
   return (
-    <div>
-      <div className="max-h-[calc(100dvh-10rem)] overflow-y-auto px-6 pt-6 pb-4">
-        <p className="font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
-          Login{work ? ` · ${work}` : ""}
-        </p>
-
+    <div className={DIALOG}>
+      <DialogHead
+        icon="login"
+        title={credential.label}
+        note={
+          (credential.url || work) && (
+            <>
+              {credential.url && (
+                <a
+                  href={credential.url}
+                  target="_blank"
+                  rel="noreferrer noopener"
+                  className="break-all text-[var(--link)] underline-offset-4 hover:underline"
+                >
+                  {credential.url.replace(/^https?:\/\//, "")} ↗
+                </a>
+              )}
+              {credential.url && work ? " · " : ""}
+              {work}
+            </>
+          )
+        }
+      />
         {editing ? (
-          <div className="mt-4">
             <LoginEditor
-              bare
               client={client}
               credential={credential}
               value={{
@@ -532,117 +547,79 @@ function LoginDialog({
                 toast.success(`“${next.label}” saved.`);
               }}
             />
-          </div>
         ) : (
           <>
-            <h3 className="mt-1 font-display text-xl font-semibold tracking-[-0.01em]">
-              {credential.label}
-            </h3>
-            {credential.url && (
-              <p className="mt-1 text-sm">
-                <a
-                  href={credential.url}
-                  target="_blank"
-                  rel="noreferrer noopener"
-                  className="text-[var(--link)] underline-offset-4 hover:underline"
-                >
-                  {credential.url.replace(/^https?:\/\//, "")} ↗
-                </a>
-              </p>
-            )}
-
-            <ul className="mt-5 border-t border-[var(--hairline)]">
-              <li className="flex items-baseline gap-3 border-b border-[var(--hairline)] py-3">
-                <span className="w-20 shrink-0 font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
-                  User
-                </span>
-                <span className="min-w-0 flex-1 break-all text-sm">
-                  {credential.username ?? <span className="text-[var(--fg-faint)]">—</span>}
-                </span>
-                {credential.username && (
-                  <button
-                    type="button"
-                    onClick={() => copy("user")}
-                    className="shrink-0 text-xs text-[var(--fg-dim)] hover:text-[var(--fg)]"
-                  >
-                    {copied === "user" ? "Copied" : "Copy"}
-                  </button>
-                )}
-              </li>
-              <li className="flex items-baseline gap-3 border-b border-[var(--hairline)] py-3">
-                <span className="w-20 shrink-0 font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
-                  Password
-                </span>
-                <span className="min-w-0 flex-1 break-all font-mono text-sm select-all">
-                  {!credential.has_secret ? (
-                    <span className="font-sans text-[var(--signal-ink)]">No password stored</span>
-                  ) : secret !== null ? (
-                    secret || "— none stored —"
-                  ) : (
-                    "••••••••••"
-                  )}
-                </span>
-                {credential.has_secret && mayReveal && (
-                  <span className="flex shrink-0 gap-3">
-                    <button
-                      type="button"
-                      onClick={reveal}
-                      disabled={revealing}
-                      className="text-xs text-[var(--fg-dim)] hover:text-[var(--fg)] disabled:opacity-40"
-                    >
-                      {revealing ? "…" : secret !== null ? "Hide" : "Show"}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => copy("secret")}
-                      className="text-xs text-[var(--fg-dim)] hover:text-[var(--fg)]"
-                    >
-                      {copied === "secret" ? "Copied" : "Copy"}
-                    </button>
+            <dl className={`${DIALOG_BODY} space-y-4`}>
+              <div>
+                <dt>
+                  <FieldLabel>User</FieldLabel>
+                </dt>
+                <dd className={`mt-1.5 ${VALUE_BOX}`}>
+                  <span className="min-w-0 flex-1 break-all">
+                    {credential.username ?? <span className="text-[var(--fg-faint)]">None kept</span>}
                   </span>
-                )}
-              </li>
-              <li className="flex items-baseline gap-3 py-3">
-                <span className="w-20 shrink-0 font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
-                  Notes
-                </span>
-                <span className="min-w-0 flex-1 text-sm whitespace-pre-wrap">
-                  {notes !== null ? (
-                    notes || <span className="text-[var(--fg-faint)]">—</span>
-                  ) : (
-                    <span className="text-xs text-[var(--fg-faint)]">
-                      {credential.has_notes ? "Encrypted — shown with the password." : "—"}
-                    </span>
+                  {credential.username && (
+                    <button type="button" onClick={() => copy("user")} className={VALUE_ACT}>
+                      <Icon name={copied === "user" ? "check" : "copy"} className="size-3.5" />
+                      {copied === "user" ? "Copied" : "Copy"}
+                    </button>
                   )}
-                </span>
-              </li>
-            </ul>
-
+                </dd>
+              </div>
+              <div>
+                <dt>
+                  <FieldLabel>Password</FieldLabel>
+                </dt>
+                <dd className={`mt-1.5 ${VALUE_BOX}`}>
+                  <span className="min-w-0 flex-1 break-all font-mono select-all">
+                    {!credential.has_secret ? (
+                      <span className="font-sans text-[var(--signal-ink)]">No password stored</span>
+                    ) : secret !== null ? (
+                      secret || "None stored"
+                    ) : (
+                      "••••••••••"
+                    )}
+                  </span>
+                  {credential.has_secret && mayReveal && (
+                    <>
+                      <button type="button" onClick={reveal} disabled={revealing} className={VALUE_ACT}>
+                        <Icon name="eye" className="size-3.5" />
+                        {revealing ? "…" : secret !== null ? "Hide" : "Show"}
+                      </button>
+                      <button type="button" onClick={() => copy("secret")} className={VALUE_ACT}>
+                        <Icon name={copied === "secret" ? "check" : "copy"} className="size-3.5" />
+                        {copied === "secret" ? "Copied" : "Copy"}
+                      </button>
+                    </>
+                  )}
+                </dd>
+              </div>
+              {(credential.has_notes || notes) && (
+                <div>
+                  <dt>
+                    <FieldLabel>Notes</FieldLabel>
+                  </dt>
+                  <dd className="mt-1.5 whitespace-pre-wrap text-sm">
+                    {notes ?? <span className="text-[var(--fg-dim)]">Encrypted, shown with the password.</span>}
+                  </dd>
+                </div>
+              )}
+            </dl>
             {mayManage && (
-              <div className="mt-4 flex flex-wrap items-center gap-2">
+              <DialogFoot
+                start={
+                  <button type="button" disabled={busy} onClick={remove} className={QUIET_HOT}>
+                    Delete this login
+                  </button>
+                }
+              >
                 <button type="button" className={ACT_PRIMARY} onClick={() => setEditing(true)}>
                   Edit
                 </button>
-              </div>
-            )}
-
-            {mayManage && (
-              <div className="mt-5 flex items-center justify-between gap-3">
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={remove}
-                  className="text-xs text-[var(--fg-faint)] hover:text-[var(--signal-ink)]"
-                >
-                  Delete this login
-                </button>
-                <span />
-              </div>
+              </DialogFoot>
             )}
           </>
         )}
-      </div>
-      <ModalFoot />
     </div>
   );
 }
@@ -766,35 +743,22 @@ function SendDialog({
 
   if (handed) {
     return (
-      <div>
-        <div className="max-h-[calc(100dvh-10rem)] overflow-y-auto px-6 pt-6 pb-4">
-          <Handed bare result={handed} onDone={onClose} />
-        </div>
-        <ModalFoot />
+      <div className={DIALOG}>
+        <DialogHead icon="send" title={handed.sentTo ? "Sent" : "Downloading"} />
+        <Handed result={handed} onDone={onClose} />
       </div>
     );
   }
 
   return (
-    <div>
-      <div className="max-h-[calc(100dvh-10rem)] overflow-y-auto px-6 pt-6 pb-4">
-        <p className="font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
-          Send to client
-        </p>
-        <h3 className="mt-1 font-display text-xl font-semibold tracking-[-0.01em]">{count}</h3>
-        <p className="mt-1 text-sm text-[var(--fg-dim)]">
-          {protect
-            ? "The sheet is protected; the password shows here after it is sent, to give by phone or SMS."
-            : "The sheet has no password: anyone who gets it can read it."}
-        </p>
-
-        <p className="mt-5 font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
-          Which
-        </p>
-        <ul className="mt-2 border-t border-[var(--hairline)]">
+    <div className={DIALOG}>
+      <DialogHead icon="send" title="Send logins" note={`${count} to ${client.name}`} />
+      <div className={DIALOG_BODY}>
+        <FieldLabel>Which</FieldLabel>
+        <ul className="mt-1.5 max-h-56 overflow-y-auto rounded-[6px] border border-[var(--hairline)]">
           {sorted.map((r) => (
-            <li key={r.id} className="border-b border-[var(--hairline)]">
-              <label className="flex cursor-pointer items-center gap-3 py-2.5 text-sm">
+            <li key={r.id} className="border-b border-[var(--hairline)] last:border-b-0">
+              <label className="flex min-h-11 cursor-pointer items-center gap-3 px-3 py-2 text-sm hover:bg-[var(--color-ink-wash)]">
                 <input
                   type="checkbox"
                   checked={checked.has(r.id)}
@@ -806,37 +770,31 @@ function SendDialog({
           ))}
         </ul>
 
-        <p className="mt-5 font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
-          How
-        </p>
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setChannel("pdf")}
-            aria-pressed={channel === "pdf"}
-            className={channel === "pdf" ? ACT_PRIMARY : ACT}
-          >
-            Download PDF
-          </button>
-          <button
-            type="button"
-            onClick={() => setChannel("email")}
-            aria-pressed={channel === "email"}
-            className={channel === "email" ? ACT_PRIMARY : ACT}
-          >
-            Email
-          </button>
-          <button
-            type="button"
-            onClick={() => setChannel("whatsapp")}
-            aria-pressed={channel === "whatsapp"}
-            className={channel === "whatsapp" ? ACT_PRIMARY : ACT}
-          >
-            WhatsApp
-          </button>
+        <div className="mt-5">
+          <FieldLabel>How</FieldLabel>
+          <div className="mt-1.5 grid grid-cols-3 gap-2">
+            {(
+              [
+                ["whatsapp", "WhatsApp", "chat"],
+                ["email", "Email", "mail"],
+                ["pdf", "PDF", "download"],
+              ] as const
+            ).map(([key, label, icon]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setChannel(key)}
+                aria-pressed={channel === key}
+                className={`flex min-h-11 items-center justify-center gap-2 ${chip(channel === key)}`}
+              >
+                <Icon name={icon} />
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
 
-        <div className="mt-5 grid gap-4 sm:grid-cols-2">
+        <div className="mt-5 grid gap-4 empty:hidden">
           {channel === "email" && (
             <Field label="Send to" hint="Their address, or whoever you deal with">
               <input
@@ -897,48 +855,42 @@ function SendDialog({
           )}
         </div>
 
-        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
-          <label className="flex cursor-pointer items-center gap-2 text-xs text-[var(--fg-dim)]">
-            <input
-              type="checkbox"
-              checked={protect}
-              onChange={(e) => setProtect(e.target.checked)}
-            />
-            Protect with a password
-          </label>
-          <Protection protect={protect} where={channel === "whatsapp" ? "chat" : "email"} />
-        </div>
-
-        <div className="mt-5 flex flex-wrap items-center justify-end gap-3">
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={busy}
-            className="px-3 py-2 text-sm text-[var(--fg-dim)] hover:text-[var(--fg)]"
-          >
-            Cancel
-          </button>
-          <button type="button" onClick={send} disabled={sendDisabled} className={ACT_PRIMARY}>
-            {busy ? "Working…" : sendLabel}
-          </button>
-        </div>
+        <label className="mt-5 flex cursor-pointer items-start gap-3 rounded-[6px] border border-[var(--hairline)] px-3 py-2.5">
+          <input
+            type="checkbox"
+            className="mt-1"
+            checked={protect}
+            onChange={(e) => setProtect(e.target.checked)}
+          />
+          <span>
+            <span className="block text-sm font-medium">Protect with a password</span>
+            <Protection protect={protect} channel={channel} />
+          </span>
+        </label>
       </div>
-      <ModalFoot />
+      <DialogFoot>
+        <button type="button" onClick={onClose} disabled={busy} className={ACT}>
+          Cancel
+        </button>
+        <button type="button" onClick={send} disabled={sendDisabled} className={ACT_PRIMARY}>
+          {busy ? "Working…" : sendLabel}
+        </button>
+      </DialogFoot>
     </div>
   );
 }
 
-/** Under the Send button: what the choice above means for this way out. */
-function Protection({ protect, where }: { protect: boolean; where: "email" | "chat" }) {
-  return protect ? (
-    <p className="text-xs text-[var(--fg-faint)]">
-      🔒 Sent protected. The password stays here —{" "}
-      {where === "email" ? "never in the email." : "give it another way, never in the same chat."}
-    </p>
-  ) : (
-    <p className="text-xs text-[var(--signal-ink)]">
-      Sent without a password — anyone who sees the {where} can open it.
-    </p>
+/** Under the tick: what it means for this way out. */
+function Protection({ protect, channel }: { protect: boolean; channel: Channel }) {
+  if (!protect) {
+    return <span className="block text-xs text-[var(--signal-ink)]">Anyone who gets the file can open it.</span>;
+  }
+  return (
+    <span className="block text-xs text-[var(--fg-dim)]">
+      {channel === "pdf"
+        ? "It shows here once. Keep it apart from the file."
+        : `It shows here once it is sent. Give it another way, never in the same ${channel === "email" ? "email" : "chat"}.`}
+    </span>
   );
 }
 
@@ -951,24 +903,23 @@ function Protection({ protect, where }: { protect: boolean; where: "email" | "ch
 function Handed({
   result,
   onDone,
-  bare,
 }: {
   result: { password: string | null; sentTo?: string; via?: "email" | "whatsapp" };
   onDone: () => void;
-  bare?: boolean;
 }) {
   const [copied, setCopied] = useState(false);
   const [kept, setKept] = useState(false);
 
   return (
     <div
-      className={bare ? "" : "border-b border-[var(--hairline)] px-5 py-4"}
+      className="flex min-h-0 flex-1 flex-col"
       role="status"
       // Shown once: leaving before it was copied asks first.
       data-guard={result.password && !kept ? "dirty" : "clean"}
       data-guard-title="Close without copying the password?"
       data-guard-body="It is shown once. Without it the client cannot open the PDF."
     >
+      <div className={DIALOG_BODY}>
       <p className="text-sm">
         {result.sentTo ? (
           <>
@@ -979,11 +930,10 @@ function Handed({
         )}
       </p>
       {result.password && (
-        <div className="mt-3 flex flex-wrap items-center gap-4">
-          <span className="font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
-            PDF password
-          </span>
-          <span className="select-all border border-[var(--hairline)] bg-[var(--panel)] px-3 py-1.5 font-mono text-base tracking-wider">
+        <div className="mt-4">
+          <FieldLabel>PDF password</FieldLabel>
+          <div className={`mt-1.5 ${VALUE_BOX}`}>
+          <span className="min-w-0 flex-1 break-all font-mono text-base tracking-wider select-all">
             {result.password}
           </span>
           <button
@@ -998,10 +948,12 @@ function Handed({
                 // The value is selectable, so copying by hand still works.
               }
             }}
-            className="text-xs text-[var(--fg-dim)] hover:text-[var(--fg)]"
+            className={VALUE_ACT}
           >
+            <Icon name={copied ? "check" : "copy"} className="size-3.5" />
             {copied ? "Copied" : "Copy"}
           </button>
+          </div>
         </div>
       )}
       {result.password && (
@@ -1013,13 +965,12 @@ function Handed({
               : "Keep it apart from the file. It is shown once."}
         </p>
       )}
-      <button
-        type="button"
-        onClick={onDone}
-        className="btn-secondary mt-4"
-      >
-        I have it, close
-      </button>
+      </div>
+      <DialogFoot>
+        <button type="button" onClick={onDone} className={ACT_PRIMARY}>
+          {result.password ? "I have it, close" : "Close"}
+        </button>
+      </DialogFoot>
     </div>
   );
 }
@@ -1030,17 +981,12 @@ function LoginEditor({
   value,
   onSave,
   onCancel,
-  onDeleted,
-  bare,
 }: {
   client: Client;
   credential?: Credential;
   value: CredentialInput;
   onSave: (input: CredentialInput) => Promise<void>;
   onCancel: () => void;
-  onDeleted?: () => Promise<void>;
-  /** Inside a dialog: no wash, no box of its own. */
-  bare?: boolean;
 }) {
   const [input, setInput] = useState<CredentialInput>(value);
   const [secret, setSecret] = useState("");
@@ -1049,7 +995,6 @@ function LoginEditor({
   /* Typed in the open by default: a password you cannot read is a password
      you mistype, and nobody is reading over your shoulder here. */
   const [showSecret, setShowSecret] = useState(true);
-  const ask = useConfirm();
   const [touchedNotes, setTouchedNotes] = useState(!credential);
   const [errors, setErrors] = useState<Record<string, string[]>>({});
   const [busy, setBusy] = useState(false);
@@ -1079,32 +1024,13 @@ function LoginEditor({
     }
   }
 
-  async function remove() {
-    if (!onDeleted) return;
-    if (
-      !(await ask({
-        title: `Delete "${input.label || "this login"}"?`,
-        body: "The stored password goes with it, and cannot be recovered from here.",
-        confirmLabel: "Delete",
-        tone: "danger",
-      }))
-    ) {
-      return;
-    }
-    setBusy(true);
-    try {
-      await onDeleted();
-    } catch (e) {
-      toast.error(e, "Could not delete it.");
-      setBusy(false);
-    }
-  }
-
   return (
-    <div className={bare ? "" : "bg-[color-mix(in_oklab,var(--fg)_3%,transparent)] px-5 py-5"}>
-      <div className="grid gap-5 sm:grid-cols-2">
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className={`${DIALOG_BODY} grid content-start gap-5 sm:grid-cols-2`}>
         <Field label="What is it" hint="Hosting, WordPress, Instagram…" error={err("label")}>
           <input
+            data-start={credential ? undefined : true}
+            autoFocus={!!credential}
             className="admin-input"
             maxLength={120}
             value={input.label}
@@ -1135,6 +1061,7 @@ function LoginEditor({
           </Field>
         )}
 
+        <div className="sm:col-span-2">
         <Field label="Where you sign in" error={err("url")}>
           <input
             className="admin-input"
@@ -1144,6 +1071,7 @@ function LoginEditor({
             onChange={(e) => setInput((i) => ({ ...i, url: e.target.value.trim() || null }))}
           />
         </Field>
+        </div>
 
         <Field label="User" error={err("username")}>
           <input
@@ -1180,13 +1108,14 @@ function LoginEditor({
             <button
               type="button"
               onClick={() => setShowSecret((v) => !v)}
-              className="absolute inset-y-0 right-0 px-3 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-[var(--fg-dim)] hover:text-[var(--fg)]"
+              className="absolute inset-y-0 right-0 !min-h-0 px-3 text-[0.8125rem] text-[var(--link)] hover:underline"
             >
               {showSecret ? "Hide" : "Show"}
             </button>
           </span>
         </Field>
 
+        <div className="sm:col-span-2">
         <Field
           label="Notes"
           hint={
@@ -1207,38 +1136,17 @@ function LoginEditor({
             }}
           />
         </Field>
-      </div>
-
-      <div className="mt-5 flex flex-wrap items-center justify-end gap-3">
-        <div className="flex items-center gap-4">
-          {onDeleted && (
-            <button
-              type="button"
-              onClick={remove}
-              disabled={busy}
-              className="text-xs text-[var(--fg-dim)] hover:text-[var(--signal-ink)]"
-            >
-              Delete
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={onCancel}
-            disabled={busy}
-            className="px-3 py-2 text-sm text-[var(--fg-dim)] hover:text-[var(--fg)]"
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            onClick={submit}
-            disabled={busy || !input.label.trim()}
-            className="btn-primary"
-          >
-            {busy ? "Saving…" : "Save"}
-          </button>
         </div>
       </div>
+
+      <DialogFoot>
+        <button type="button" onClick={onCancel} disabled={busy} className={ACT}>
+          Cancel
+        </button>
+        <button type="button" onClick={submit} disabled={busy || !input.label.trim()} className={ACT_PRIMARY}>
+          {busy ? "Saving…" : "Save"}
+        </button>
+      </DialogFoot>
     </div>
   );
 }

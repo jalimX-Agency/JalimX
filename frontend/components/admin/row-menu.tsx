@@ -67,18 +67,20 @@ export function RowMenu({
     };
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        // Before a dialog around it hears the key and closes as well.
+        e.preventDefault();
         e.stopPropagation();
         close(true);
       }
     };
     const settle = () => setOpen(false);
     document.addEventListener("mousedown", away);
-    document.addEventListener("keydown", key);
+    document.addEventListener("keydown", key, true);
     window.addEventListener("scroll", settle, true);
     window.addEventListener("resize", settle);
     return () => {
       document.removeEventListener("mousedown", away);
-      document.removeEventListener("keydown", key);
+      document.removeEventListener("keydown", key, true);
       window.removeEventListener("scroll", settle, true);
       window.removeEventListener("resize", settle);
     };

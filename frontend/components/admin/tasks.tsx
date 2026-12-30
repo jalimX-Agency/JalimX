@@ -7,7 +7,9 @@ import { DateInput } from "@/components/admin/date-input";
 import { ClientMark } from "@/components/admin/client-mark";
 import { useConfirm } from "@/components/admin/confirm";
 import { LinkPicker, linkValue, parseLink } from "@/components/admin/link-picker";
-import { FieldLabel, Modal } from "@/components/admin/modal";
+import { Bar, Icon } from "@/components/admin/client-parts";
+import { chip, DIALOG, DIALOG_BODY, DialogFoot, DialogHead, FieldLabel, Modal } from "@/components/admin/modal";
+import { Tag } from "@/components/admin/surface";
 import { SaveAsTemplate, UseTemplate } from "@/components/admin/task-templates";
 import { useToast } from "@/components/admin/toast";
 import { useAdminUser } from "@/app/admin/(panel)/layout";
@@ -124,7 +126,7 @@ const STATUS_TONE: Record<TaskStatus, string> = {
 export function StatusMark({ status }: { status: TaskStatus }) {
   return (
     <span
-      className={`inline-block border px-1.5 py-px font-mono text-[0.75rem] uppercase tracking-[0.12em] ${STATUS_TONE[status]}`}
+      className={`inline-block rounded-[4px] border px-1.5 py-px text-xs ${STATUS_TONE[status]}`}
     >
       {STATUS_LABEL[status]}
     </span>
@@ -139,7 +141,7 @@ export function Progress({ value, className = "" }: { value: number; className?:
       aria-valuemax={100}
       aria-valuenow={value}
       aria-label={`${value}% done`}
-      className={`relative block h-1 overflow-hidden bg-[var(--hairline)] ${className}`}
+      className={`relative block h-1 overflow-hidden rounded-full bg-[var(--hairline)] ${className}`}
     >
       <span
         className="absolute inset-y-0 left-0 bg-[var(--link)] transition-[width] duration-300"
@@ -261,19 +263,16 @@ export function TaskRow({
         })()}
       </button>
 
-      {w && (
-        <span
-          className={`mt-0.5 shrink-0 font-mono text-[0.75rem] uppercase tracking-[0.12em] ${
-            w.late
-              ? "text-[var(--signal-ink)]"
-              : w.soon
-                ? "text-[var(--link)]"
-                : "text-[var(--fg-faint)]"
-          }`}
-        >
-          {w.label}
-        </span>
-      )}
+      {w &&
+        (w.late ? (
+          <span className="shrink-0">
+            <Tag text={w.label} tone="signal" />
+          </span>
+        ) : (
+          <span className={`mt-0.5 shrink-0 text-xs ${w.soon ? "font-medium text-[var(--link)]" : "text-[var(--fg-dim)]"}`}>
+            {w.label}
+          </span>
+        ))}
     </li>
   );
 }
@@ -383,7 +382,7 @@ export function QuickAdd({
         <button
           type="button"
           onClick={() => setFull(true)}
-          className="px-1 py-2 text-xs text-[var(--fg-dim)] hover:text-[var(--fg)]"
+          className="px-1 py-2 text-[0.8125rem] text-[var(--link)] hover:underline"
         >
           More…
         </button>
@@ -432,11 +431,7 @@ function ReminderPicker({ value, onChange }: { value: number[]; onChange: (next:
               onClick={() =>
                 onChange(on ? value.filter((m) => m !== p.minutes) : [...value, p.minutes])
               }
-              className={`border px-2.5 py-1.5 text-xs ${
-                on
-                  ? "border-[var(--link)] bg-[color-mix(in_oklab,var(--link)_12%,transparent)] text-[var(--link)]"
-                  : "border-[var(--hairline)] text-[var(--fg-dim)] hover:border-[var(--fg)] hover:text-[var(--fg)]"
-              }`}
+              className={chip(on)}
             >
               {p.label}
             </button>
@@ -523,15 +518,14 @@ export function NewTask({
           e.preventDefault();
           submit();
         }}
+        className={DIALOG}
       >
-        <div className="max-h-[calc(100dvh-12rem)] overflow-y-auto px-6 pt-6 pb-5">
-          <p className="font-mono text-[0.75rem] uppercase tracking-[0.16em] text-[var(--fg-faint)]">
-            New task
-          </p>
-
+        <DialogHead icon="task" title="New task" />
+        <div className={DIALOG_BODY}>
           <input
             autoFocus
-            className="admin-input mt-3 font-display text-lg"
+            data-start
+            className="admin-input font-display text-lg"
             maxLength={190}
             placeholder="What has to be done"
             aria-label="Task"
@@ -548,7 +542,7 @@ export function NewTask({
 
           {onUseTemplate && (
             <p className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs">
-              <span className="font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+              <span className="text-xs font-medium text-[var(--fg-faint)]">
                 From a template:
               </span>
               {(templates ?? []).slice(0, 3).map((t) => (
@@ -606,7 +600,7 @@ export function NewTask({
             )}
             <div>
               <FieldLabel>Priority</FieldLabel>
-              <div className="mt-2 flex overflow-hidden rounded-[4px] border border-[var(--hairline)]" role="group" aria-label="Priority">
+              <div className="mt-2 flex gap-2" role="group" aria-label="Priority">
                 {TASK_PRIORITIES.map((p) => {
                   const on = (draft.priority ?? "normal") === p;
                   return (
@@ -615,13 +609,7 @@ export function NewTask({
                       type="button"
                       aria-pressed={on}
                       onClick={() => set({ priority: p })}
-                      className={`flex-1 px-2 py-2 text-xs ${
-                        on
-                          ? "bg-[var(--fg)] text-[var(--ground)]"
-                          : p === "high"
-                            ? "font-semibold text-[var(--signal-ink)]"
-                            : "text-[var(--fg-dim)] hover:text-[var(--fg)]"
-                      }`}
+                      className={`flex-1 ${chip(on)}`}
                     >
                       {PRIORITY_LABEL[p]}
                     </button>
@@ -658,7 +646,7 @@ export function NewTask({
             type="button"
             aria-expanded={more}
             onClick={() => setMore((v) => !v)}
-            className="mt-5 text-xs text-[var(--fg-faint)] hover:text-[var(--fg)]"
+            className="link-action mt-5"
           >
             {more ? "−" : "+"} Checklist, notes, status
           </button>
@@ -683,7 +671,7 @@ export function NewTask({
               <div className="mt-4">
                 <FieldLabel>Checklist</FieldLabel>
                 {list.length > 0 && (
-                  <ul className="mt-2 rounded-[4px] border border-[var(--hairline)]">
+                  <ul className="mt-2 rounded-[6px] border border-[var(--hairline)]">
                     {list.map((it, i) => (
                       <li
                         key={i}
@@ -744,27 +732,14 @@ export function NewTask({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 border-t border-[var(--hairline)] px-6 py-4">
-          <span className="font-mono text-[0.75rem] tracking-[0.06em] text-[var(--fg-faint)]">
-            Enter adds · Esc closes
-          </span>
-          <span className="ml-auto flex items-center gap-3">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 text-sm text-[var(--fg-dim)] hover:text-[var(--fg)]"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={busy || !draft.title?.trim()}
-              className="btn-primary"
-            >
-              {busy ? "Adding…" : "Add task"}
-            </button>
-          </span>
-        </div>
+        <DialogFoot>
+          <button type="button" onClick={onClose} className="btn-secondary">
+            Cancel
+          </button>
+          <button type="submit" disabled={busy || !draft.title?.trim()} className="btn-primary">
+            {busy ? "Adding…" : "Add task"}
+          </button>
+        </DialogFoot>
       </form>
     </Modal>
   );
@@ -814,7 +789,11 @@ export function TaskDrawer({
   useEffect(() => {
     const el = dialog.current;
     if (!el) return;
-    if (task && !el.open) el.showModal();
+    if (task && !el.open) {
+      el.showModal();
+      // The browser would start on the first button, which is Delete.
+      el.focus();
+    }
     if (!task && el.open) el.close();
   }, [task]);
 
@@ -886,6 +865,7 @@ export function TaskDrawer({
     <dialog
       data-guard="clean"
       ref={dialog}
+      tabIndex={-1}
       aria-labelledby="task-title"
       // Same reason as the confirm dialog: Chrome does not always fire
       // "cancel" for Escape.
@@ -902,19 +882,20 @@ export function TaskDrawer({
       onClick={(e) => {
         if (e.target === e.currentTarget) leave();
       }}
-      className="fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-dvh w-[min(34rem,100vw)] max-w-none border-l border-[var(--hairline)] bg-[var(--panel)] p-0 text-[var(--fg)] shadow-[0_0_60px_-20px_rgb(0_0_0/0.45)] backdrop:bg-[color-mix(in_oklab,var(--ground)_55%,black_45%)] backdrop:backdrop-blur-[2px]"
+      className="outline-none fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-dvh w-[min(34rem,100vw)] max-w-none border-l border-[var(--hairline)] bg-[var(--panel)] p-0 text-[var(--fg)] shadow-[0_0_60px_-20px_rgb(0_0_0/0.45)] backdrop:bg-[color-mix(in_oklab,var(--ground)_55%,black_45%)] backdrop:backdrop-blur-[2px]"
     >
       {task && draft && draft.id === task.id && (
         <div className="flex h-full flex-col">
-          <header className="flex items-center justify-between gap-3 border-b border-[var(--hairline)] px-6 py-3.5">
-            <p className="font-mono text-[0.75rem] uppercase tracking-[0.16em] text-[var(--fg-faint)]">
+          <header className="flex items-center justify-between gap-3 border-b border-[var(--hairline)] py-2.5 pl-4 pr-2 sm:pl-6 sm:pr-4">
+            <p className="flex items-center gap-2 text-sm font-medium" aria-live="polite">
+              <Icon name="task" className="size-4 text-[var(--link)]" />
               {saving ? "Saving…" : task.done_at ? "Done" : "Task"}
             </p>
             <div className="flex items-center gap-4">
               <button
                 type="button"
                 onClick={remove}
-                className="text-xs text-[var(--fg-faint)] hover:text-[var(--signal-ink)]"
+                className="tap-link text-[0.8125rem] text-[var(--fg-dim)] hover:text-[var(--signal-ink)]"
               >
                 Delete
               </button>
@@ -922,19 +903,19 @@ export function TaskDrawer({
                 type="button"
                 onClick={leave}
                 aria-label="Close"
-                className="px-1 text-lg leading-none text-[var(--fg-dim)] hover:text-[var(--fg)]"
+                className="grid size-11 place-items-center rounded-[6px] text-[var(--fg-dim)] hover:bg-[var(--color-ink-wash)] hover:text-[var(--fg)] sm:size-9"
               >
-                ×
+                <Icon name="remove" />
               </button>
             </div>
           </header>
 
-          <div className="flex-1 space-y-6 overflow-y-auto px-6 py-6">
+          <div className="flex-1 space-y-6 overflow-y-auto px-4 py-5 sm:px-6">
             <textarea
               id="task-title"
-              rows={2}
+              rows={1}
               maxLength={190}
-              className="w-full resize-none bg-transparent font-display text-xl font-semibold leading-snug outline-none"
+              className="field-sizing-content w-full resize-none bg-transparent font-display text-xl font-semibold leading-snug outline-none"
               aria-label="Task"
               value={draft.title}
               onChange={(e) => set({ title: e.target.value.replace(/\n/g, " ") })}
@@ -959,10 +940,10 @@ export function TaskDrawer({
 
             {/* Status: four steps, one click each. */}
             <fieldset>
-              <legend className="font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+              <legend className="text-xs font-medium text-[var(--fg-faint)]">
                 Status
               </legend>
-              <div className="mt-2 grid grid-cols-4 border border-[var(--hairline)]">
+              <div className="mt-2 grid grid-cols-2 gap-2 min-[420px]:grid-cols-4">
                 {TASK_STATUSES.map((s) => (
                   <button
                     key={s}
@@ -974,11 +955,7 @@ export function TaskDrawer({
                       set({ status: s });
                       save({ status: s });
                     }}
-                    className={`border-r border-[var(--hairline)] px-2 py-2 text-xs last:border-r-0 ${
-                      draft.status === s
-                        ? "bg-[var(--fg)] text-[var(--ground)]"
-                        : "text-[var(--fg-dim)] hover:text-[var(--fg)]"
-                    }`}
+                    className={chip(draft.status === s)}
                   >
                     {STATUS_LABEL[s]}
                   </button>
@@ -993,7 +970,7 @@ export function TaskDrawer({
               <div className="flex items-baseline justify-between">
                 <label
                   htmlFor="task-progress"
-                  className="font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]"
+                  className="text-xs font-medium text-[var(--fg-faint)]"
                 >
                   Progress
                 </label>
@@ -1023,8 +1000,8 @@ export function TaskDrawer({
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">
-              <label className="block">
-                <span className="font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+              <label className="block sm:col-span-2">
+                <span className="text-xs font-medium text-[var(--fg-faint)]">
                   Due
                 </span>
                 <div className="mt-2 flex gap-2">
@@ -1052,7 +1029,7 @@ export function TaskDrawer({
                 </div>
               </label>
               <label className="block">
-                <span className="font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+                <span className="text-xs font-medium text-[var(--fg-faint)]">
                   Priority
                 </span>
                 <select
@@ -1072,7 +1049,7 @@ export function TaskDrawer({
                 </select>
               </label>
               <label className="block">
-                <span className="font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+                <span className="text-xs font-medium text-[var(--fg-faint)]">
                   Repeats
                 </span>
                 <select
@@ -1094,7 +1071,7 @@ export function TaskDrawer({
               </label>
               {links && (
                 <div>
-                  <span className="font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+                  <span className="text-xs font-medium text-[var(--fg-faint)]">
                     Linked to
                   </span>
                   <LinkPicker
@@ -1122,11 +1099,11 @@ export function TaskDrawer({
 
             {/* The checklist: the steps inside one task. */}
             <div>
-              <p className="font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+              <p className="text-xs font-medium text-[var(--fg-faint)]">
                 Checklist
               </p>
               {list.length > 0 && (
-                <ul className="mt-2 border border-[var(--hairline)]">
+                <ul className="mt-2 rounded-[6px] border border-[var(--hairline)]">
                   {list.map((item, i) => (
                     <li
                       key={i}
@@ -1189,7 +1166,7 @@ export function TaskDrawer({
             )}
 
             <label className="block">
-              <span className="font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+              <span className="text-xs font-medium text-[var(--fg-faint)]">
                 Notes
               </span>
               <textarea
@@ -1300,7 +1277,7 @@ export function Tasks({
   return (
     <div>
       {mayManage && (
-        <>
+        <div className="rounded-[6px] border border-[var(--hairline)] bg-[var(--panel)] p-3">
           <QuickAdd
             onAdd={async (input) => {
               const task = await admin.createTask(engagement.id, input);
@@ -1309,73 +1286,51 @@ export function Tasks({
           />
           {/* A whole job's worth of steps at once, and the reverse: this
               job's steps kept for the next one like it. */}
-          <div className="mt-3 flex flex-wrap items-center gap-3">
+          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-[var(--hairline)] pt-2.5">
             <UseTemplate
               engagement={engagement}
               onApplied={(made) => put([...engagement.tasks, ...made])}
             />
             {engagement.tasks.length > 0 && <SaveAsTemplate engagement={engagement} />}
           </div>
-        </>
+        </div>
       )}
 
       {tasks.length > 1 && (
-        <div className="mt-5">
-          <div
-            role="img"
-            aria-label={`${counts[3].n} of ${tasks.length} done`}
-            className="flex h-1.5 overflow-hidden border border-[var(--hairline)] bg-[var(--panel)]"
-          >
-            {/* What is done first: a bar fills from the left. */}
-            {[...counts].reverse().map(({ s, n }) => (
-              <span
-                key={s}
-                style={{ width: `${(n / tasks.length) * 100}%` }}
-                className={
-                  s === "done"
-                    ? "bg-[var(--fg)]"
-                    : s === "doing"
-                      ? "bg-[var(--link)]"
-                      : s === "waiting"
-                        ? "bg-[#c98a1b]"
-                        : "bg-transparent"
-                }
-              />
-            ))}
-          </div>
-          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+        <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <span className="flex items-center gap-3 text-xs text-[var(--fg-dim)]">
+            <Bar value={done.length} of={tasks.length} done={done.length === tasks.length} className="w-24" />
+            <span className="tabular-nums">
+              {done.length} of {tasks.length} done
+            </span>
+          </span>
+          <span className="flex flex-wrap gap-1.5">
             {counts
-              .filter(({ s }) => s !== "done")
+              .filter(({ s, n }) => s !== "done" && (n > 0 || statusFilter === s))
               .map(({ s, n }) => (
                 <button
                   key={s}
                   type="button"
                   aria-pressed={statusFilter === s}
                   onClick={() => setStatusFilter(statusFilter === s ? null : s)}
-                  className={`min-h-9 border px-2.5 font-mono text-[0.75rem] uppercase tracking-[0.12em] md:min-h-6 ${
+                  className={`min-h-9 rounded-full border px-3 text-xs tabular-nums sm:min-h-7 ${
                     statusFilter === s
-                      ? "border-[var(--fg)] bg-[var(--fg)] text-[var(--paper)]"
-                      : "border-[var(--hairline)] text-[var(--fg-dim)]"
+                      ? "border-[var(--link)] bg-[var(--color-jx-wash)] text-[var(--color-jx-deep)]"
+                      : "border-[var(--hairline)] bg-[var(--panel)] text-[var(--fg-dim)] hover:text-[var(--fg)]"
                   }`}
                 >
                   {STATUS_LABEL[s]} {n}
                 </button>
               ))}
-            <span className="ml-auto font-mono text-[0.75rem] text-[var(--fg-faint)]">
-              {counts[3].n}/{tasks.length} done
-            </span>
-            <Link
-              href="/admin/calendar"
-              className="inline-flex min-h-9 items-center border border-[var(--hairline)] px-2.5 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-[var(--link)] md:min-h-6"
-            >
-              Open in calendar
-            </Link>
-          </div>
+          </span>
+          <Link href="/admin/calendar" className="link-action ml-auto text-[0.8125rem]">
+            Open in calendar
+          </Link>
         </div>
       )}
 
       {open.length === 0 && done.length === 0 ? (
-        <p className="mt-6 border border-dashed border-[var(--hairline)] px-5 py-10 text-center text-sm text-[var(--fg-faint)]">
+        <p className="mt-4 rounded-[6px] border border-dashed border-[var(--hairline)] px-5 py-10 text-center text-sm text-[var(--fg-dim)]">
           Nothing to do yet.
         </p>
       ) : (
@@ -1383,7 +1338,7 @@ export function Tasks({
           {open.length === 0 ? (
             <p className="mt-6 text-sm text-[var(--fg-dim)]">Everything on this list is done.</p>
           ) : (
-            <ul className="mt-5 border border-[var(--hairline)] bg-[var(--panel)]">
+            <ul className="mt-3 overflow-hidden rounded-[6px] border border-[var(--hairline)] bg-[var(--panel)]">
               {open.map((task) => (
                 <TaskRow
                   key={task.id}
@@ -1401,12 +1356,12 @@ export function Tasks({
                 type="button"
                 onClick={() => setShowDone((v) => !v)}
                 aria-expanded={showDone}
-                className="font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-faint)] hover:text-[var(--fg)]"
+                className="link-action text-[0.8125rem]"
               >
                 {showDone ? "Hide" : "Show"} done ({done.length})
               </button>
               {showDone && (
-                <ul className="mt-3 border border-[var(--hairline)] bg-[var(--panel)]">
+                <ul className="mt-3 overflow-hidden rounded-[6px] border border-[var(--hairline)] bg-[var(--panel)]">
                   {done.map((task) => (
                     <TaskRow
                       key={task.id}

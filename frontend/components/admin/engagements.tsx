@@ -1,16 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 
 import { DateInput } from "@/components/admin/date-input";
 import { Attachments } from "@/components/admin/attachments";
-import { Modal, ModalClose, ModalFoot } from "@/components/admin/modal";
+import { chip, DIALOG, DIALOG_BODY, DialogFoot, DialogHead, Modal, ModalClose, QUIET_HOT } from "@/components/admin/modal";
 import { useConfirm } from "@/components/admin/confirm";
 import { billedOn } from "@/components/admin/billed";
 import { createDocumentGuarded } from "@/components/admin/guarded-create";
 import { Field } from "@/components/admin/fields";
-import { Bar, COLUMN_HEAD, Icon, PANEL, ROW, RowChevron } from "@/components/admin/client-parts";
+import { type IconName, Bar, COLUMN_HEAD, Icon, PANEL, ROW, RowChevron } from "@/components/admin/client-parts";
+import { RowMenu } from "@/components/admin/row-menu";
 import { Tag } from "@/components/admin/surface";
 import { Tasks, sortTasks } from "@/components/admin/tasks";
 import { useToast } from "@/components/admin/toast";
@@ -333,26 +334,19 @@ export function Engagements({
         guard
       >
         {open === "new" ? (
-          <div>
-            <div className="max-h-[calc(100dvh-10rem)] overflow-y-auto px-6 pt-6 pb-4">
-              <p className="font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
-                New work
-              </p>
-              <div className="mt-4">
-                <DetailsForm
-                  client={client}
-                  types={types}
-                  value={emptyEngagement()}
-                  onCancel={() => setOpen(null)}
-                  onSave={async (input) => {
-                    const created = await admin.createEngagement(client.id, { ...input, budget: input.budget ? decimal(input.budget) : null });
-                    setRows((r) => [created, ...r]);
-                    setOpen(null);
-                  }}
-                />
-              </div>
-            </div>
-            <ModalFoot />
+          <div className={DIALOG}>
+            <DialogHead icon="work" title="New work" note={client.name} />
+            <DetailsForm
+              client={client}
+              types={types}
+              value={emptyEngagement()}
+              onCancel={() => setOpen(null)}
+              onSave={async (input) => {
+                const created = await admin.createEngagement(client.id, { ...input, budget: input.budget ? decimal(input.budget) : null });
+                setRows((r) => [created, ...r]);
+                setOpen(null);
+              }}
+            />
           </div>
         ) : (
           opened && (
@@ -384,50 +378,10 @@ export function Engagements({
  * what is always true about the work — its name, status, price, dates —
  * and the state actions, so the wide panel only ever holds one section.
  *
- * On a phone the dialog is the whole screen: the sections live behind a
- * drawer, the close stays in the top bar, and the panel shows one
- * section at a time, same as desktop.
+ * On a phone the dialog is the whole screen: the sections are tabs under the
+ * title, and the state actions sit in the menu beside the close.
  */
 type WorkSection = "tasks" | "details" | "files" | "team";
-
-/* Line icons for the section navigation: always next to the label, never
-   alone - an icon reinforces the word, it does not replace it. */
-const NAV_ICON = "h-3.5 w-3.5 shrink-0";
-const iconProps = {
-  viewBox: "0 0 16 16",
-  fill: "none",
-  stroke: "currentColor",
-  strokeWidth: 1.5,
-  strokeLinecap: "round",
-  strokeLinejoin: "round",
-  className: NAV_ICON,
-  "aria-hidden": true,
-} as const;
-const TasksIcon = () => (
-  <svg {...iconProps}>
-    <rect x="1.5" y="1.5" width="13" height="13" rx="2" />
-    <path d="M5 8.2l2 2 4-4.4" />
-  </svg>
-);
-const DetailsIcon = () => (
-  <svg {...iconProps}>
-    <path d="M2.5 2.5h5l6 6-5 5-6-6v-5z" />
-    <circle cx="6" cy="6" r="1.1" fill="currentColor" stroke="none" />
-  </svg>
-);
-const TeamIcon = () => (
-  <svg {...iconProps}>
-    <circle cx="6" cy="5.5" r="2.2" />
-    <path d="M1.8 13c0-2.3 1.9-3.8 4.2-3.8s4.2 1.5 4.2 3.8" />
-    <circle cx="11.5" cy="6.2" r="1.7" />
-    <path d="M11.5 9.6c1.7 0 2.9 1.1 2.9 2.9" />
-  </svg>
-);
-const FilesIcon = () => (
-  <svg {...iconProps}>
-    <path d="M2 4.5a1 1 0 0 1 1-1h3.2l1.6 1.8H13a1 1 0 0 1 1 1V11a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V4.5z" />
-  </svg>
-);
 
 function WorkModal({
   client,
@@ -446,7 +400,6 @@ function WorkModal({
 }) {
   const [busy, setBusy] = useState(false);
   const [section, setSection] = useState<WorkSection>("tasks");
-  const [navOpen, setNavOpen] = useState(false);
   const [detailsDirty, setDetailsDirty] = useState(false);
   // The team is only for people who manage the team; others never see the section.
   const adminUser = useAdminUser();
@@ -554,97 +507,36 @@ function WorkModal({
   const monthly = engagement.billing === "monthly";
 
   /* The moves the work can make from where it stands now. */
-  const stateActions: { label: string; run: () => void }[] =
+  const stateActions: { label: string; icon: IconName; run: () => void }[] =
     engagement.status === "active"
       ? [
-          { label: "Pause", run: () => saveStatus("paused", "Paused.") },
-          { label: "Mark done", run: () => saveStatus("done", "Marked done.") },
+          { label: "Pause", icon: "pause", run: () => saveStatus("paused", "Paused.") },
+          { label: "Mark done", icon: "check", run: () => saveStatus("done", "Marked done.") },
         ]
       : engagement.status === "paused"
         ? [
-            { label: "Resume", run: () => saveStatus("active", "Running again.") },
-            { label: "Mark done", run: () => saveStatus("done", "Marked done.") },
+            { label: "Resume", icon: "play", run: () => saveStatus("active", "Running again.") },
+            { label: "Mark done", icon: "check", run: () => saveStatus("done", "Marked done.") },
           ]
         : engagement.status === "planned"
-          ? [{ label: "Start", run: () => saveStatus("active", "Started.") }]
-          : [{ label: "Reopen", run: () => saveStatus("active", "Running again.") }];
+          ? [{ label: "Start", icon: "play", run: () => saveStatus("active", "Started.") }]
+          : [{ label: "Reopen", icon: "play", run: () => saveStatus("active", "Running again.") }];
 
-  const navItem = (key: WorkSection, label: string, icon: ReactNode, meta?: string) => {
-    const active = section === key;
-    return (
-      <button
-        key={key}
-        type="button"
-        aria-current={active ? "page" : undefined}
-        onClick={() => {
-          setSection(key);
-          setNavOpen(false);
-        }}
-        className={`flex w-full items-center gap-2.5 border-b border-[var(--hairline)] border-l-2 px-3 py-2.5 text-left text-sm transition-colors ${
-          active
-            ? "border-l-[var(--link)] bg-[var(--panel)] font-medium text-[var(--fg)]"
-            : "border-l-transparent text-[var(--fg-dim)] hover:text-[var(--fg)]"
-        }`}
-      >
-        <span className={active ? "text-[var(--link)]" : undefined}>{icon}</span>
-        <span className="min-w-0 flex-1">{label}</span>
-        {meta && (
-          <span
-            className={`shrink-0 font-mono text-[0.75rem] uppercase tracking-[0.12em] ${
-              active ? "text-[var(--link)]" : "text-[var(--fg-faint)]"
-            }`}
-          >
-            {meta}
-          </span>
-        )}
-      </button>
-    );
-  };
-
-  /* The sidebar is the section navigation only: what the work is lives
-     in the navbar above, what it costs and when it started too. */
-  const sideNav = (
-    <div className="flex h-full flex-col p-4">
-      <nav aria-label="Work sections" className="border-t border-[var(--hairline)]">
-        {navItem("tasks", "Tasks", <TasksIcon />, todo > 0 ? `${todo} left` : undefined)}
-        {canManage && navItem("details", "Details and price", <DetailsIcon />, detailsDirty ? "Unsaved" : undefined)}
-        {navItem(
-          "files",
-          "Files",
-          <FilesIcon />,
-          engagement.attachments.length ? String(engagement.attachments.length) : undefined,
-        )}
-        {canTeam && navItem("team", "Team", <TeamIcon />, team ? String(team.team.length) : undefined)}
-      </nav>
-
-      <div className="mt-4 space-y-2">
-        {canManage && stateActions.map((a) => (
-          <button
-            key={a.label}
-            type="button"
-            disabled={busy}
-            className={`${ACT} w-full`}
-            onClick={a.run}
-          >
-            {a.label}
-          </button>
-        ))}
-      </div>
-
-      {canManage && (
-        <div className="mt-auto pt-6">
-          <button
-            type="button"
-            disabled={busy}
-            onClick={remove}
-            className="tap-link text-xs text-[var(--fg-dim)] hover:text-[var(--signal-ink)]"
-          >
-            Delete this work
-          </button>
-        </div>
-      )}
-    </div>
-  );
+  const sections: { key: WorkSection; label: string; short?: string; icon: IconName; meta?: string }[] = [
+    { key: "tasks", label: "Tasks", icon: "task", meta: todo > 0 ? String(todo) : undefined },
+    ...(canManage
+      ? [{ key: "details" as const, label: "Details and price", short: "Details", icon: "details" as const, meta: detailsDirty ? "Unsaved" : undefined }]
+      : []),
+    {
+      key: "files",
+      label: "Files",
+      icon: "file",
+      meta: engagement.attachments.length ? String(engagement.attachments.length) : undefined,
+    },
+    ...(canTeam
+      ? [{ key: "team" as const, label: "Team", icon: "team" as const, meta: team ? String(team.team.length) : undefined }]
+      : []),
+  ];
 
   const charging = [
     BILLING_LABEL[engagement.billing],
@@ -654,76 +546,127 @@ function WorkModal({
   ]
     .filter(Boolean)
     .join(" · ");
-  const started = engagement.starts_on ? day(engagement.starts_on) : "Not set";
+  const started = engagement.starts_on ? `${monthly ? "since" : "started"} ${day(engagement.starts_on)}` : null;
 
   return (
     <div className="relative flex h-full flex-col sm:h-[min(42rem,calc(100dvh-4rem))]">
-      {/* The desktop navbar: what this work is, its price and its dates,
-          full width above the two areas below. */}
-      <div className="hidden items-center gap-4 border-b border-[var(--hairline)] px-6 py-3 sm:flex">
-        <div className="min-w-0">
-          <p className="font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
-            Work{kinds ? ` · ${kinds}` : ""}
-          </p>
-          <h3 className="mt-0.5 flex items-center gap-2.5 font-display text-lg font-semibold tracking-[-0.01em]">
+      <header className="flex flex-none items-center gap-3 border-b border-[var(--hairline)] py-3 pl-4 pr-2 sm:pl-6 sm:pr-4">
+        <span className="grid size-10 shrink-0 place-items-center rounded-[6px] bg-[var(--color-jx-wash)] text-[var(--link)]">
+          <Icon name="work" className="size-[1.125rem]" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 className="flex items-center gap-2.5 font-display text-lg font-semibold leading-tight tracking-[-0.01em]">
             <span className="truncate">{engagement.title}</span>
-            <Tag text={STATUS_LABEL[engagement.status]} tone={STATUS_TAG[engagement.status]} />
-          </h3>
+            <span className="max-sm:hidden">
+              <Tag text={STATUS_LABEL[engagement.status]} tone={STATUS_TAG[engagement.status]} />
+            </span>
+          </h2>
+          <p className="mt-0.5 truncate text-[0.8125rem] tabular-nums text-[var(--fg-dim)]">
+            <span className="sm:hidden">{STATUS_LABEL[engagement.status]} · </span>
+            {[charging, started, kinds].filter(Boolean).join(" · ")}
+          </p>
         </div>
-        <div className="ml-auto flex shrink-0 items-center gap-7">
-          {!canTeam && engagement.id ? <MyShareLine workId={engagement.id} /> : null}
-          {canTeam && (
-            <span>
-              <span className="block font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">Team</span>
-              <span className="-ml-1.5 mt-0.5 block">
-                <AvatarStack team={team} onOpen={() => setSection("team")} />
+        {!canTeam && engagement.id ? (
+          <span className="hidden sm:block">
+            <MyShareLine workId={engagement.id} />
+          </span>
+        ) : null}
+        {canTeam && (
+          <span className="hidden sm:block">
+            <AvatarStack team={team} onOpen={() => setSection("team")} />
+          </span>
+        )}
+        {canManage && (
+          <span className="sm:hidden">
+            <RowMenu
+              label="Actions for this work"
+              items={[
+                ...stateActions.map((a) => ({ label: a.label, icon: <Icon name={a.icon} />, run: a.run })),
+                { label: "Delete this work", icon: <Icon name="remove" />, hot: true, run: remove },
+              ]}
+            />
+          </span>
+        )}
+        <ModalClose className="grid size-11 shrink-0 place-items-center rounded-[6px] text-[var(--fg-dim)] hover:bg-[var(--color-ink-wash)] hover:text-[var(--fg)] sm:size-9">
+          <Icon name="remove" />
+        </ModalClose>
+      </header>
+
+      {/* The phone's sections: all in sight, one tap each. */}
+      <nav aria-label="Work sections" className="flex flex-none border-b border-[var(--hairline)] px-2 sm:hidden">
+        {sections.map((x) => (
+          <button
+            key={x.key}
+            type="button"
+            aria-current={section === x.key ? "page" : undefined}
+            onClick={() => setSection(x.key)}
+            className={`-mb-px flex min-h-11 flex-1 items-center justify-center gap-1.5 border-b-2 px-1 text-[0.8125rem] ${
+              section === x.key
+                ? "border-[var(--link)] font-medium text-[var(--fg)]"
+                : "border-transparent text-[var(--fg-dim)]"
+            }`}
+          >
+            {x.short ?? x.label}
+            {x.meta && (
+              <span
+                className={
+                  x.meta === "Unsaved"
+                    ? "size-1.5 rounded-full bg-[var(--color-signal)]"
+                    : "text-xs tabular-nums text-[var(--fg-faint)]"
+                }
+              >
+                {x.meta === "Unsaved" ? <span className="sr-only">Unsaved</span> : x.meta}
               </span>
-            </span>
+            )}
+          </button>
+        ))}
+      </nav>
+
+      <div className="flex min-h-0 flex-1">
+        <aside className="hidden w-56 shrink-0 flex-col overflow-y-auto border-r border-[var(--hairline)] p-3 sm:flex">
+          <nav aria-label="Work sections" className="space-y-0.5">
+            {sections.map((x) => (
+              <button
+                key={x.key}
+                type="button"
+                aria-current={section === x.key ? "page" : undefined}
+                onClick={() => setSection(x.key)}
+                className={`flex w-full items-center gap-2.5 rounded-[6px] px-3 py-2 text-left text-sm transition-colors ${
+                  section === x.key
+                    ? "bg-[var(--color-jx-wash)] font-medium text-[var(--color-jx-deep)]"
+                    : "text-[var(--fg-dim)] hover:bg-[var(--color-ink-wash)] hover:text-[var(--fg)]"
+                }`}
+              >
+                <Icon name={x.icon} />
+                <span className="min-w-0 flex-1">{x.label}</span>
+                {x.meta && (
+                  <span
+                    className={`shrink-0 text-xs tabular-nums ${x.meta === "Unsaved" ? "font-medium text-[var(--signal-ink)]" : ""}`}
+                  >
+                    {x.meta}
+                  </span>
+                )}
+              </button>
+            ))}
+          </nav>
+          {canManage && (
+            <div className="mt-auto space-y-2 pt-6">
+              {stateActions.map((a) => (
+                <button key={a.label} type="button" disabled={busy} className={`${ACT} w-full`} onClick={a.run}>
+                  <Icon name={a.icon} className="size-3.5" />
+                  {a.label}
+                </button>
+              ))}
+              <button type="button" disabled={busy} onClick={remove} className={`${QUIET_HOT} w-full py-1.5 text-center`}>
+                Delete this work
+              </button>
+            </div>
           )}
-          <span>
-            <span className="block font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
-              Charging
-            </span>
-            <span className="mt-0.5 block text-sm tabular-nums">{charging}</span>
-          </span>
-          <span>
-            <span className="block font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
-              {monthly ? "Running since" : "Started"}
-            </span>
-            <span className="mt-0.5 block text-sm text-[var(--fg-dim)]">{started}</span>
-          </span>
-        </div>
-      </div>
-
-      {/* The phone top bar: sections behind a drawer, close always here. */}
-      <div className="flex items-center gap-3 border-b border-[var(--hairline)] px-4 py-3 sm:hidden">
-        <button
-          type="button"
-          onClick={() => setNavOpen(true)}
-          aria-expanded={navOpen}
-          aria-label="Sections"
-          className="grid size-11 shrink-0 place-items-center rounded-md border border-[var(--hairline)] text-lg leading-none text-[var(--fg-dim)]"
-        >
-          ☰
-        </button>
-        <span className="min-w-0 flex-1 truncate text-sm font-medium">{engagement.title}</span>
-        <Tag text={STATUS_LABEL[engagement.status]} tone={STATUS_TAG[engagement.status]} />
-        <ModalClose className="grid size-11 shrink-0 place-items-center rounded-md border border-[var(--hairline)] text-sm leading-none text-[var(--fg-dim)] hover:text-[var(--fg)]" />
-      </div>
-
-      {/* The phone's fact line: the navbar's facts, one quiet row. */}
-      <p className="border-b border-[var(--hairline)] px-4 py-1.5 font-mono text-[0.75rem] uppercase tracking-[0.1em] text-[var(--fg-faint)] sm:hidden">
-        {charging} · {monthly ? "Running since" : "Started"} {started}
-      </p>
-
-      <div className="relative flex min-h-0 flex-1">
-        <aside className="hidden w-56 shrink-0 overflow-y-auto border-r border-[var(--hairline)] bg-[var(--color-ink-wash)] sm:block">
-          {sideNav}
         </aside>
 
-        <div className="flex min-w-0 flex-1 flex-col overflow-hidden bg-[var(--ground)]">
+        <div className="flex min-w-0 flex-1 flex-col overflow-hidden bg-[var(--ground)] [&_.admin-input]:bg-[var(--panel)]">
           {section === "tasks" && (
-            <div className="flex-1 overflow-y-auto px-5 py-5 sm:px-6">
+            <div className="flex-1 overflow-y-auto px-4 py-5 sm:px-6">
               <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
                 <p className="text-sm leading-relaxed">
                   <span className="font-medium">{sentence.head}</span>
@@ -733,6 +676,7 @@ function WorkModal({
                 </p>
                 {canInvoice && (
                   <button type="button" disabled={busy} className={ACT} onClick={newInvoice}>
+                    <Icon name="plus" className="size-3.5" />
                     New invoice for this work
                   </button>
                 )}
@@ -771,31 +715,7 @@ function WorkModal({
           )}
         </div>
 
-        {/* The phone's section drawer: the same sidebar over the panel,
-            under the top bar, whose close stays reachable. */}
-        {navOpen && (
-          <div className="absolute inset-0 z-10 sm:hidden">
-            <div
-              className="absolute inset-0 bg-[color-mix(in_oklab,var(--ground)_45%,transparent)]"
-              onClick={() => setNavOpen(false)}
-            />
-            <div className="absolute inset-y-0 left-0 w-[85%] overflow-y-auto border-r border-[var(--hairline)] bg-[var(--color-ink-wash)]">
-              <div className="border-b border-[var(--hairline)] px-4 py-3">
-                <button
-                  type="button"
-                  onClick={() => setNavOpen(false)}
-                  className="link-action"
-                >
-                  ← Back
-                </button>
-              </div>
-              {sideNav}
-            </div>
-          </div>
-        )}
       </div>
-
-      <ModalFoot className="hidden sm:flex" />
     </div>
   );
 }
@@ -889,12 +809,14 @@ function DetailsForm({
     <div
       hidden={hidden}
       data-guard={dirty ? "dirty" : "clean"}
-      className={wide ? "flex h-full min-h-0 flex-col [&[hidden]]:hidden" : undefined}
+      className="flex min-h-0 flex-1 flex-col [&[hidden]]:hidden"
     >
-      <div className={wide ? "flex-1 overflow-y-auto px-5 py-5 sm:px-6" : undefined}>
+      <div className={DIALOG_BODY}>
       <div className={`grid gap-5 sm:grid-cols-2 ${wide ? "lg:grid-cols-3" : ""}`}>
+        <div className={wide ? "lg:col-span-2" : undefined}>
         <Field label="What is it" hint="A name you would say on the phone" error={err("title")}>
           <input
+            data-start={engagement ? undefined : true}
             className="admin-input"
             maxLength={160}
             value={input.title}
@@ -902,6 +824,7 @@ function DetailsForm({
             onChange={(e) => setInput((i) => ({ ...i, title: e.target.value }))}
           />
         </Field>
+        </div>
 
         <Field label="Status" error={err("status")}>
           <select
@@ -920,7 +843,7 @@ function DetailsForm({
         </Field>
 
         <div className={`sm:col-span-2 ${wide ? "lg:col-span-3" : ""}`}>
-          <span className="mb-1.5 block font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+          <span className="mb-1.5 block text-xs font-medium text-[var(--fg-faint)]">
             Kind of work
           </span>
           {offered.length === 0 ? (
@@ -946,11 +869,7 @@ function DetailsForm({
                     onClick={() => toggleType(t.id)}
                     title={t.description ?? undefined}
                     data-ai-description={t.description ?? undefined}
-                    className={`border px-3 py-1.5 text-sm transition-colors ${
-                      on
-                        ? "border-[var(--fg)] bg-[var(--fg)] text-[var(--ground)]"
-                        : "border-[var(--hairline)] text-[var(--fg-dim)] hover:text-[var(--fg)]"
-                    }`}
+                    className={chip(on)}
                   >
                     {t.name}
                   </button>
@@ -959,8 +878,7 @@ function DetailsForm({
             </div>
           )}
           <span className="mt-1.5 block text-[0.75rem] text-[var(--fg-faint)]">
-            One job can be more than one — social media and platforms together,
-            for instance.
+            One or several
           </span>
         </div>
 
@@ -1017,6 +935,7 @@ function DetailsForm({
         </Field>
 
         {monthly && (
+          <div className={wide ? "lg:col-span-2" : undefined}>
           <Field
             label="Each month is paid"
             hint={timingHint(input.starts_on, input.payment_timing)}
@@ -1033,6 +952,7 @@ function DetailsForm({
               <option value="start">At the start of the month (in advance)</option>
             </select>
           </Field>
+          </div>
         )}
 
         <div className={`sm:col-span-2 ${wide ? "lg:col-span-3" : ""}`}>
@@ -1049,18 +969,11 @@ function DetailsForm({
       </div>
       </div>
 
-      {/* In the wide panel the actions pin to the bottom, always reachable
-          without scrolling the form. */}
-      <div
-        className={`flex flex-wrap items-center justify-between gap-3 ${
-          wide
-            ? "border-t border-[var(--hairline)] bg-[var(--panel)] px-6 py-3.5"
-            : "mt-5"
-        }`}
-      >
-        {/* The case study is written about work that happened, so it is
-            started from here rather than picked from a list. */}
-        {engagement ? (
+      <DialogFoot
+        start={
+          // The case study is written about work that happened, so it is
+          // started from here rather than picked from a list.
+          engagement ? (
           engagement.case_study ? (
             <span className="flex items-center gap-2 text-sm">
               <span className="text-[var(--fg-faint)]">Case study:</span>
@@ -1070,23 +983,22 @@ function DetailsForm({
               >
                 {engagement.case_study.title} ↗
               </Link>
-              <span className="font-mono text-[0.75rem] uppercase tracking-[0.12em] text-[var(--fg-faint)]">
+              <span className="text-xs text-[var(--fg-dim)]">
                 {engagement.case_study.is_published ? "Published" : "Draft"}
               </span>
             </span>
           ) : (
             <CaseStudyStarter engagement={engagement} onChanged={onChanged} />
           )
-        ) : (
-          <span />
-        )}
-        <span className="flex items-center gap-3">
+          ) : null
+        }
+      >
           {onCancel && (
             <button
               type="button"
               onClick={onCancel}
               disabled={busy}
-              className="px-3 py-2 text-sm text-[var(--fg-dim)] hover:text-[var(--fg)]"
+              className={ACT}
             >
               Cancel
             </button>
@@ -1099,8 +1011,7 @@ function DetailsForm({
           >
             {busy ? "Saving…" : engagement && !dirty ? "Saved" : "Save"}
           </button>
-        </span>
-      </div>
+      </DialogFoot>
     </div>
   );
 }
@@ -1135,7 +1046,7 @@ function CaseStudyStarter({
       >
         {writing ? "Starting…" : "Write a case study"}
       </button>
-      <span className="text-xs text-[var(--fg-faint)]">
+      <span className="hidden text-xs text-[var(--fg-faint)] lg:inline">
         Starts a hidden page on the site, with the client and the name already filled in.
       </span>
     </span>

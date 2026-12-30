@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { DateInput } from "@/components/admin/date-input";
-import { FieldLabel as Label, Modal } from "@/components/admin/modal";
+import { DIALOG, DIALOG_BODY, DialogFoot, DialogHead, FieldLabel as Label, Modal } from "@/components/admin/modal";
 import { LinkPicker, linkValue } from "@/components/admin/link-picker";
 import { today } from "@/components/admin/tasks";
 import { useToast } from "@/components/admin/toast";
@@ -136,32 +136,31 @@ export function UseTemplate({
         <button
           type="button"
           onClick={show}
-          className="btn-secondary text-[var(--fg-dim)] hover:text-[var(--fg)]"
+          className="link-action"
         >
           From a template
         </button>
       )}
 
       <Modal open={open} onClose={() => setOpen(false)} label="Add tasks from a template" wide>
-        <div className="px-6 pt-6 pb-5">
-          <p className="font-mono text-[0.75rem] uppercase tracking-[0.16em] text-[var(--fg-faint)]">
-            From a template
-          </p>
-          <h2 className="mt-2 font-display text-xl font-semibold">
-            {engagement ? `Add steps to “${engagement.title}”` : "Add a set of tasks"}
-          </h2>
-
-          {!templates && !error && <p className="mt-6 text-sm text-[var(--fg-faint)]">Loading…</p>}
+        <div className={DIALOG}>
+        <DialogHead
+          icon="task"
+          title="Add tasks from a template"
+          note={engagement ? `To “${engagement.title}”` : undefined}
+        />
+        <div className={DIALOG_BODY}>
+          {!templates && !error && <p className="text-sm text-[var(--fg-faint)]">Loading…</p>}
 
           {templates && templates.length === 0 && (
-            <p className="mt-6 text-sm text-[var(--fg-dim)]">
+            <p className="text-sm text-[var(--fg-dim)]">
               No templates yet. Make one in Settings → Task templates, or save the tasks of a work
               as one.
             </p>
           )}
 
           {templates && templates.length > 0 && (
-            <div className="mt-6 space-y-5">
+            <div className="space-y-5">
               <div className="grid gap-4 sm:grid-cols-[1fr_auto]">
                 <label className="block">
                   <Label>Template</Label>
@@ -229,7 +228,7 @@ export function UseTemplate({
                   )}
                   {/* Every step with the date it will get. Untick to leave
                       one out of this job. */}
-                  <ul className="max-h-[40vh] overflow-y-auto border border-[var(--hairline)]">
+                  <ul className="max-h-[40vh] overflow-y-auto rounded-[6px] border border-[var(--hairline)]">
                     {template.items.map((step, i) => {
                       const on = !skip.has(i);
                       return (
@@ -262,7 +261,7 @@ export function UseTemplate({
                                 </span>
                               )}
                             </span>
-                            <span className="shrink-0 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-[var(--fg-faint)]">
+                            <span className="shrink-0 text-xs text-[var(--fg-dim)]">
                               {step.day === null ? "No date" : short(addDays(start, step.day))}
                             </span>
                           </label>
@@ -282,11 +281,11 @@ export function UseTemplate({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center justify-end gap-3 border-t border-[var(--hairline)] px-6 py-4">
+        <DialogFoot>
           <button
             type="button"
             onClick={() => setOpen(false)}
-            className="px-4 py-2 text-sm text-[var(--fg-dim)] hover:text-[var(--fg)]"
+            className="btn-secondary"
           >
             Cancel
           </button>
@@ -298,6 +297,7 @@ export function UseTemplate({
           >
             {busy ? "Adding…" : `Add ${count} ${count === 1 ? "task" : "tasks"}`}
           </button>
+        </DialogFoot>
         </div>
       </Modal>
     </>
@@ -337,7 +337,7 @@ export function SaveAsTemplate({ engagement }: { engagement: Engagement }) {
           setError(null);
           setOpen(true);
         }}
-        className="px-1 py-2 text-xs text-[var(--fg-faint)] hover:text-[var(--fg)]"
+        className="text-[0.8125rem] text-[var(--fg-dim)] hover:text-[var(--fg)]"
       >
         Save as template
       </button>
@@ -348,13 +348,11 @@ export function SaveAsTemplate({ engagement }: { engagement: Engagement }) {
             e.preventDefault();
             save();
           }}
+          className={DIALOG}
         >
-          <div className="px-6 pt-6 pb-5">
-            <p className="font-mono text-[0.75rem] uppercase tracking-[0.16em] text-[var(--fg-faint)]">
-              Save as template
-            </p>
-            <h2 className="mt-2 font-display text-xl font-semibold">Keep these steps for next time</h2>
-            <p className="mt-3 text-sm leading-relaxed text-[var(--fg-dim)]">
+          <DialogHead icon="task" title="Save as a template" note="Keep these steps for the next job like it" />
+          <div className={DIALOG_BODY}>
+            <p className="text-sm leading-relaxed text-[var(--fg-dim)]">
               All {engagement.tasks.length} tasks of this work, with their checklists and priorities.
               Dates become “day 0, day 7…” counted from{" "}
               {engagement.starts_on ? "the work's start date" : "the first task's date"}.
@@ -363,6 +361,7 @@ export function SaveAsTemplate({ engagement }: { engagement: Engagement }) {
               <Label>Template name</Label>
               <input
                 autoFocus
+                data-start
                 className="admin-input mt-2"
                 maxLength={120}
                 value={name}
@@ -375,11 +374,11 @@ export function SaveAsTemplate({ engagement }: { engagement: Engagement }) {
               </p>
             )}
           </div>
-          <div className="flex flex-wrap items-center justify-end gap-3 border-t border-[var(--hairline)] px-6 py-4">
+          <DialogFoot>
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="px-4 py-2 text-sm text-[var(--fg-dim)] hover:text-[var(--fg)]"
+              className="btn-secondary"
             >
               Cancel
             </button>
@@ -390,7 +389,7 @@ export function SaveAsTemplate({ engagement }: { engagement: Engagement }) {
             >
               {busy ? "Saving…" : "Save template"}
             </button>
-          </div>
+          </DialogFoot>
         </form>
       </Modal>
     </>

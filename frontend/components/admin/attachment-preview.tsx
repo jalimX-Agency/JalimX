@@ -1,6 +1,6 @@
 "use client";
 
-import { Modal } from "@/components/admin/modal";
+import { DialogFoot, DialogHead, Modal, QUIET_HOT } from "@/components/admin/modal";
 import { admin, type Attachment, type AttachmentKind } from "@/lib/admin/client";
 
 /**
@@ -45,22 +45,7 @@ export function AttachmentPreview({
     <Modal open={file !== null} onClose={onClose} label={file?.name ?? "File preview"} huge>
       {file && (
         <div className="flex h-full flex-col sm:h-[min(42rem,calc(100dvh-3rem))]">
-          <div className="flex flex-none items-center gap-4 border-b border-[var(--hairline)] px-5 py-3">
-            <div className="min-w-0">
-              <p className="font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
-                {KIND_LABEL[file.kind]} · {size(file.size)}
-              </p>
-              <p className="mt-1 truncate text-sm font-semibold">{file.name}</p>
-            </div>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close the preview"
-              className="ml-auto flex h-7 w-7 flex-none items-center justify-center rounded-[6px] border border-[var(--hairline)] text-sm text-[var(--fg-dim)] hover:border-[var(--fg)] hover:text-[var(--fg)]"
-            >
-              ✕
-            </button>
-          </div>
+          <DialogHead icon="file" title={file.name} note={`${KIND_LABEL[file.kind]} · ${size(file.size)}`} />
 
           <div className="min-h-0 flex-1 overflow-hidden bg-[var(--color-ink-wash)]">
             {isPdf ? (
@@ -73,7 +58,7 @@ export function AttachmentPreview({
               </div>
             ) : (
               <div className="flex h-full flex-col items-center justify-center gap-2 p-8 text-center">
-                <p className="font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+                <p className="text-sm font-medium">
                   No preview for this kind of file
                 </p>
                 <p className="text-sm text-[var(--fg-dim)]">
@@ -83,18 +68,13 @@ export function AttachmentPreview({
             )}
           </div>
 
-          <div className="flex flex-none items-center gap-2 border-t border-[var(--hairline)] bg-[var(--panel)] px-5 py-3">
-            <span className="hidden font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-faint)] sm:inline">
-              Esc closes
-            </span>
-            <div className="ml-auto flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => onDelete(file)}
-                className="px-2 py-2 text-xs text-[var(--fg-faint)] hover:text-[var(--signal-ink)]"
-              >
+          <DialogFoot
+            start={
+              <button type="button" onClick={() => onDelete(file)} className={QUIET_HOT}>
                 Delete
               </button>
+            }
+          >
               <a
                 href={url}
                 target="_blank"
@@ -109,8 +89,7 @@ export function AttachmentPreview({
               >
                 Download
               </a>
-            </div>
-          </div>
+          </DialogFoot>
         </div>
       )}
     </Modal>

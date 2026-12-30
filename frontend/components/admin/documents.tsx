@@ -10,7 +10,7 @@ import { createDocumentGuarded } from "@/components/admin/guarded-create";
 import { Field } from "@/components/admin/fields";
 import { Bar, COLUMN_HEAD, Icon, PANEL, PANEL_HEAD, ROW, RowChevron } from "@/components/admin/client-parts";
 import { Tag } from "@/components/admin/surface";
-import { Modal, ModalFoot } from "@/components/admin/modal";
+import { chip, DIALOG, DIALOG_BODY, DialogFoot, DialogHead, Modal, QUIET_HOT } from "@/components/admin/modal";
 import { AmendForm, CreditNoteForm, RevisionHistory } from "@/components/admin/issued-tools";
 import { confirmOverpayment } from "@/components/admin/record-payment";
 import { useToast } from "@/components/admin/toast";
@@ -397,16 +397,19 @@ export function Documents({
         onClose={closeDoc}
         label={openedDoc?.number ?? "Document"}
         wide
+        broad={!!openedDoc?.editable && mayManage}
         // A draft watches itself (draftDirty); the forms on an issued one do not.
         guard={!!openedDoc && !openedDoc.editable}
       >
         {openedDoc &&
           (openedDoc.editable && mayManage ? (
-            <div>
-              <div className="max-h-[calc(100dvh-10rem)] overflow-y-auto px-6 pt-6">
-                <p className="font-mono text-[0.75rem] uppercase tracking-[0.16em] text-[var(--fg-faint)]">
-                  {openedDoc.type === "quote" ? "Draft quote" : "Draft invoice"}
-                </p>
+            <div className={DIALOG}>
+              <DialogHead
+                icon="file"
+                title={openedDoc.type === "quote" ? "Quote" : openedDoc.type === "credit_note" ? "Credit note" : "Invoice"}
+                tag={<Tag text="Draft" tone="dim" />}
+                note={client.name}
+              />
                 <DraftEditor
                   doc={openedDoc}
                   client={client}
@@ -419,8 +422,6 @@ export function Documents({
                     setOpen(null);
                   }}
                 />
-              </div>
-              <ModalFoot />
             </div>
           ) : (
             <IssuedPanel
@@ -503,9 +504,7 @@ function Starter({
       ref={box}
       className="scroll-mb-24 border-b border-[var(--hairline)] bg-[color-mix(in_oklab,var(--fg)_3%,transparent)] px-5 py-5"
     >
-      <p className="font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-dim)]">
-        New {type}
-      </p>
+      <h3 className="panel-title">New {type}</h3>
 
       {engagements.length > 0 && (
         <div className="mt-4 max-w-md">
@@ -532,7 +531,7 @@ function Starter({
           disappearing — the answer to "did I bill March?" is the point. */}
       {monthly && budget > 0 && (
         <div className="mt-5">
-          <span className="mb-2 block font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+          <span className="mb-2 block text-xs font-medium text-[var(--fg-faint)]">
             Which month
           </span>
           <div className="flex flex-wrap gap-2">
@@ -544,14 +543,15 @@ function Starter({
                   type="button"
                   disabled={busy || done}
                   onClick={() => onStart(type, engagementId, "month", key)}
-                  className={`border px-3 py-2 text-sm ${
+                  className={
                     done
-                      ? "border-[var(--hairline)] text-[var(--fg-faint)]"
-                      : "border-[var(--fg)] hover:bg-[var(--fg)] hover:text-[var(--ground)]"
-                  } disabled:cursor-not-allowed`}
+                      ? "inline-flex min-h-9 cursor-default items-center gap-1.5 rounded-[6px] bg-[var(--color-ink-wash)] px-3 text-[0.8125rem] text-[var(--fg-dim)]"
+                      : chip(false)
+                  }
                 >
+                  {done && <Icon name="check" className="size-3.5" />}
                   {monthName(key)}
-                  {done && <span className="ml-2 text-xs">billed</span>}
+                  {done && <span className="text-xs">billed</span>}
                 </button>
               );
             })}
@@ -626,7 +626,7 @@ function Starter({
         <button
           type="button"
           onClick={onCancel}
-          className="px-2 py-2 text-sm text-[var(--fg-dim)] hover:text-[var(--fg)]"
+          className="btn-secondary"
         >
           Cancel
         </button>
@@ -818,7 +818,8 @@ function DraftEditor({
   }
 
   return (
-    <div className="pt-4">
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className={DIALOG_BODY}>
       <div className="grid gap-5 sm:grid-cols-2">
         <Field label="Subject" hint="What this is for, in one line" error={err("subject")}>
           <input
@@ -883,8 +884,8 @@ function DraftEditor({
         </Field>
       </div>
 
-      <div className="mt-6 border border-[var(--hairline)] bg-[var(--panel)]">
-        <div className="hidden border-b border-[var(--hairline)] px-4 py-2 font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-faint)] sm:grid sm:grid-cols-[1fr_5rem_8rem_7rem_2rem] sm:gap-3">
+      <div className="mt-6 overflow-hidden rounded-[6px] border border-[var(--hairline)] bg-[var(--panel)]">
+        <div className="hidden border-b border-[var(--hairline)] bg-[var(--ground)] px-4 py-2 text-xs font-medium text-[var(--fg-faint)] sm:grid sm:grid-cols-[1fr_4.5rem_7.5rem_8rem_2rem] sm:gap-3">
           <span>Description</span>
           <span className="text-right">Qty</span>
           <span className="text-right">Unit price</span>
@@ -905,11 +906,11 @@ function DraftEditor({
           return (
             <div
               key={index}
-              className="grid gap-3 border-b border-[var(--hairline)] px-4 py-3 sm:grid-cols-[1fr_5rem_8rem_7rem_2rem] sm:items-center"
+              className="grid grid-cols-[4.5rem_1fr_auto] items-center gap-3 border-b border-[var(--hairline)] px-4 py-3 sm:grid-cols-[1fr_4.5rem_7.5rem_8rem_2rem] sm:items-center"
             >
               <input
                 autoFocus={index === grown}
-                className="admin-input"
+                className="admin-input max-sm:col-span-3"
                 maxLength={500}
                 aria-label={`Line ${index + 1} description`}
                 placeholder="What they are paying for"
@@ -934,7 +935,7 @@ function DraftEditor({
                 aria-invalid={!!item.unit_price && !isAmount(item.unit_price)}
                 onChange={(e) => setItem(index, { unit_price: e.target.value })}
               />
-              <span className="text-right text-sm tabular-nums text-[var(--fg-dim)]">
+              <span className="text-right text-sm tabular-nums text-[var(--fg-dim)] max-sm:hidden">
                 {c(lineTotal)}
               </span>
               <button
@@ -944,16 +945,16 @@ function DraftEditor({
                   dirty();
                   setInput((i) => ({ ...i, items: i.items.filter((_, n) => n !== index) }));
                 }}
-                className="justify-self-end px-2 text-[var(--fg-faint)] hover:text-[var(--signal-ink)]"
+                className="grid size-11 place-items-center justify-self-end rounded-[6px] text-[var(--fg-faint)] hover:bg-[var(--color-ink-wash)] hover:text-[var(--signal-ink)] sm:size-8"
               >
-                ×
+                <Icon name="remove" className="size-3.5" />
               </button>
             </div>
           );
         })}
 
         <div className="flex flex-wrap items-start justify-between gap-4 px-4 py-3">
-          <div className="flex flex-wrap items-center gap-4">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1.5">
             <button
               type="button"
               onClick={() => {
@@ -970,7 +971,6 @@ function DraftEditor({
                 invoice ends up saying something the client never saw. */}
             {work && (
               <>
-                <span className="text-[var(--fg-faint)]">|</span>
                 <button
                   type="button"
                   onClick={() =>
@@ -983,7 +983,7 @@ function DraftEditor({
                       unit_price: work.budget ?? "0",
                     })
                   }
-                  className="font-mono text-[0.75rem] uppercase tracking-[0.12em] text-[var(--fg-dim)] hover:text-[var(--fg)]"
+                  className="tap-link text-[0.8125rem] text-[var(--fg-dim)] hover:text-[var(--link)]"
                 >
                   + {work.billing === "monthly" ? "The month" : "The whole job"}
                 </button>
@@ -994,7 +994,7 @@ function DraftEditor({
                     onClick={() =>
                       addLine({ description: `${t.name} — ${work.title}`, quantity: "1", unit_price: "0" })
                     }
-                    className="font-mono text-[0.75rem] uppercase tracking-[0.12em] text-[var(--fg-dim)] hover:text-[var(--fg)]"
+                    className="tap-link text-[0.8125rem] text-[var(--fg-dim)] hover:text-[var(--link)]"
                   >
                     + {t.name}
                   </button>
@@ -1003,7 +1003,7 @@ function DraftEditor({
             )}
           </div>
 
-          <dl className="min-w-[14rem] text-sm">
+          <dl className="min-w-[14rem] text-sm max-sm:w-full">
             {discount > 0 && (
               <>
                 <div className="flex justify-between gap-6">
@@ -1027,7 +1027,7 @@ function DraftEditor({
               <dt className="text-[var(--fg-faint)]">VAT {input.tva_rate || 0}%</dt>
               <dd className="tabular-nums">{c(tva)}</dd>
             </div>
-            <div className="mt-2 flex justify-between gap-6 border-t border-[var(--hairline)] pt-2 font-medium">
+            <div className="mt-2 flex justify-between gap-6 border-t border-[var(--hairline)] pt-2 text-base font-semibold">
               <dt>Total</dt>
               <dd className="tabular-nums">{c(subtotal + tva)}</dd>
             </div>
@@ -1066,48 +1066,28 @@ function DraftEditor({
         </Field>
       </div>
 
-      {/* Always in reach: a long invoice used to hide its own Issue button. */}
-      <div className="sticky bottom-0 z-10 -mx-6 mt-5 flex flex-wrap items-center justify-end gap-3 border-t border-[var(--hairline)] bg-[var(--panel)] px-6 py-3">
-        <div className="flex flex-wrap items-center gap-4">
-          <button
-            type="button"
-            onClick={remove}
-            disabled={busy}
-            className="text-xs text-[var(--fg-dim)] hover:text-[var(--signal-ink)]"
-          >
+      </div>
+      <DialogFoot
+        start={
+          <button type="button" onClick={remove} disabled={busy} className={QUIET_HOT}>
             Delete draft
           </button>
-          <a
-            href={admin.documentPdf(doc.id)}
-            target="_blank"
-            rel="noreferrer"
-            className="px-3 py-2 text-sm text-[var(--fg-dim)] hover:text-[var(--fg)]"
-          >
-            Preview PDF ↗
-          </a>
-          <button
-            type="button"
-            onClick={() => save()}
-            disabled={busy}
-            className="btn-secondary"
-          >
-            {busy ? "Working…" : "Save draft"}
-          </button>
-          <button
-            type="button"
-            onClick={issue}
-            disabled={busy}
-            className="btn-primary"
-          >
-            Issue
-          </button>
-        </div>
-      </div>
+        }
+      >
+        <a href={admin.documentPdf(doc.id)} target="_blank" rel="noreferrer" className={ACT}>
+          <span className="max-sm:hidden">Preview</span> PDF ↗
+        </a>
+        <button type="button" onClick={() => save()} disabled={busy} className={ACT}>
+          {busy ? "Working…" : "Save draft"}
+        </button>
+        <button type="button" onClick={issue} disabled={busy} className={ACT_PRIMARY}>
+          Issue
+        </button>
+      </DialogFoot>
     </div>
   );
 }
 
-/** An issued document: what was sent, and what has come back against it. */
 /**
  * A discount on the whole document: none, a percentage, or a fixed sum.
  * Taken off before VAT, the way a Moroccan invoice shows a "Remise".
@@ -1133,7 +1113,7 @@ function DiscountFields({
   return (
     <div className="mt-6 grid gap-5 sm:grid-cols-[auto_10rem_1fr] sm:items-start">
       <Field label="Discount" hint="Taken off before VAT" group>
-        <div role="radiogroup" aria-label="Discount" className="flex border border-[var(--hairline)] bg-[var(--panel)]">
+        <div role="radiogroup" aria-label="Discount" className="flex gap-2">
           {choices.map((ch) => (
             <button
               key={ch.label}
@@ -1147,11 +1127,7 @@ function DiscountFields({
                     : { discount_type: null, discount_value: null, discount_label: null },
                 )
               }
-              className={`px-3 py-2 text-xs whitespace-nowrap ${
-                kind === ch.value
-                  ? "bg-[var(--fg)] text-[var(--ground)]"
-                  : "text-[var(--fg-dim)] hover:text-[var(--fg)]"
-              }`}
+              className={`whitespace-nowrap ${chip(kind === ch.value)}`}
             >
               {ch.label}
             </button>
@@ -1219,8 +1195,6 @@ function PhoneMultiChoice({
     if (!phone) return "Other";
     return phone.label || (phone.is_primary ? "Default" : "Number");
   };
-  const isPrimary = (number: string) =>
-    phones.find((p) => p.number === number)?.is_primary ?? false;
 
   const needle = query.trim().toLowerCase();
   const remaining = phones.filter((p) => !values.includes(p.number));
@@ -1273,19 +1247,15 @@ function PhoneMultiChoice({
             inputRef.current?.focus();
             setOpen(true);
           }}
-          className="flex min-h-[2.6rem] cursor-text flex-wrap items-stretch gap-1.5 border border-[var(--hairline)] bg-[var(--ground)] p-1.5 focus-within:border-[var(--link)]"
+          className="flex min-h-[2.6rem] cursor-text flex-wrap items-stretch gap-1.5 rounded-[6px] border border-[var(--hairline)] bg-[var(--panel)] p-1.5 focus-within:border-[var(--link)]"
         >
           {values.map((number) => (
             <span
               key={number}
-              className={`inline-flex items-stretch bg-[var(--panel)] ${
-                isPrimary(number)
-                  ? "border border-[var(--link)]"
-                  : "border border-[var(--hairline)]"
-              }`}
+              className="inline-flex items-stretch overflow-hidden rounded-[4px] border border-[color-mix(in_oklab,var(--link)_35%,var(--hairline))] bg-[var(--color-jx-wash)]"
             >
               <span className="flex flex-col px-2 py-1 leading-tight">
-                <span className="text-[0.7rem] text-[var(--fg-dim)]">
+                <span className="text-xs text-[var(--fg-dim)]">
                   {labelOf(number)}
                 </span>
                 <span className="tabular-nums text-[0.8rem] text-[var(--fg)]">
@@ -1300,9 +1270,9 @@ function PhoneMultiChoice({
                   event.preventDefault();
                   remove(number);
                 }}
-                className="border-l border-[var(--hairline)] px-1.5 text-sm leading-none text-[var(--fg-faint)] hover:text-[var(--signal-ink)]"
+                className="grid w-8 place-items-center text-[var(--fg-dim)] hover:text-[var(--signal-ink)]"
               >
-                ×
+                <Icon name="remove" className="size-3" />
               </button>
             </span>
           ))}
@@ -1352,8 +1322,8 @@ function PhoneMultiChoice({
           />
         </div>
         {open && (
-          <div className="mt-1 border border-[var(--hairline)] bg-[var(--ground)]">
-            <p className="flex items-center justify-between gap-3 border-b border-[var(--hairline)] px-3 py-1.5 text-[0.7rem] text-[var(--fg-dim)]">
+          <div className="mt-1 overflow-hidden rounded-[6px] border border-[var(--hairline)] bg-[var(--panel)]">
+            <p className="flex items-center justify-between gap-3 border-b border-[var(--hairline)] px-3 py-1.5 text-xs text-[var(--fg-dim)]">
               <span>
                 {needle
                   ? `${matches.length} ${matches.length === 1 ? "match" : "matches"}`
@@ -1383,17 +1353,13 @@ function PhoneMultiChoice({
                       const number = phone.number;
                       afterClick(() => (on ? remove(number) : add(number)));
                     }}
-                    className={`flex cursor-pointer items-center gap-3 border-l-2 px-3 py-2 ${
-                      index === active
-                        ? "border-[var(--link)] bg-[var(--panel)]"
-                        : "border-transparent"
-                    }`}
+                    className={`flex min-h-11 cursor-pointer items-center gap-3 px-3 py-2 ${index === active ? "bg-[var(--color-ink-wash)]" : ""}`}
                   >
-                    <span className="w-3 text-center font-mono text-[0.7rem] text-[var(--link)]">
+                    <span className="w-3 text-center font-mono text-xs text-[var(--link)]">
                       {on ? "✓" : ""}
                     </span>
                     <span className="flex-1">
-                      <span className="block text-[0.7rem] text-[var(--fg-dim)]">
+                      <span className="block text-xs text-[var(--fg-dim)]">
                         {labelOf(phone.number)}
                         {phone.is_primary ? " · default" : ""}
                       </span>
@@ -1401,7 +1367,7 @@ function PhoneMultiChoice({
                         {phone.number}
                       </span>
                     </span>
-                    <span className="text-[0.7rem] text-[var(--fg-dim)]">
+                    <span className="text-xs text-[var(--fg-dim)]">
                       {on ? "remove" : "add"}
                     </span>
                   </li>
@@ -1445,7 +1411,7 @@ function PhoneMultiChoice({
                         setManualOpen(false);
                       }
                     }}
-                    className="font-mono text-[0.6rem] uppercase tracking-[0.12em] text-[var(--link)]"
+                    className="btn-secondary"
                   >
                     Add
                   </button>
@@ -1454,7 +1420,7 @@ function PhoneMultiChoice({
                 <button
                   type="button"
                   onClick={() => setManualOpen(true)}
-                  className="text-xs text-[var(--fg-dim)] hover:text-[var(--link)]"
+                  className="link-action text-[0.8125rem]"
                 >
                   + A number that is not on file
                 </button>
@@ -1571,17 +1537,17 @@ function SendInvoiceOnWhatsApp({
       <button
         type="button"
         aria-expanded={open}
+        aria-label="Send on WhatsApp"
+        title="Send the PDF to the client"
         onClick={() => setOpen(!open)}
-        className={`${ACT} ${open ? "border-[var(--link)] text-[var(--link)]" : ""}`}
+        className={`${ACT} ${open ? "border-[var(--link)] bg-[var(--color-jx-wash)] text-[var(--link)]" : ""}`}
       >
-        Send on WhatsApp
+        <Icon name="chat" className="size-3.5" />
+        WhatsApp
       </button>
       {open && (
-        <div className="order-1 w-full border border-[var(--hairline)] bg-[var(--panel)] p-4">
-          <p className="font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
-            Send on WhatsApp
-          </p>
-          <div className="mt-3">
+        <div className="order-1 w-full rounded-[6px] border border-[var(--hairline)] bg-[var(--ground)] p-4 [&_.admin-input]:bg-[var(--panel)]">
+          <div>
             <Field
               label="To"
               group
@@ -1603,11 +1569,11 @@ function SendInvoiceOnWhatsApp({
               />
             </Field>
           </div>
-          <div className="mt-3 flex items-center justify-end gap-3">
+          <div className="mt-3 flex items-center justify-end gap-2">
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="px-2 py-2 text-sm text-[var(--fg-dim)] hover:text-[var(--fg)]"
+              className="btn-secondary"
             >
               Cancel
             </button>
@@ -1693,10 +1659,13 @@ function SendInvoiceByEmail({
       <button
         type="button"
         aria-expanded={open}
+        aria-label="Send by email"
+        title="Send the PDF to the client"
         onClick={() => setOpen(!open)}
-        className={`${ACT} ${open ? "border-[var(--link)] text-[var(--link)]" : ""}`}
+        className={`${ACT} ${open ? "border-[var(--link)] bg-[var(--color-jx-wash)] text-[var(--link)]" : ""}`}
       >
-        Send by email
+        <Icon name="mail" className="size-3.5" />
+        Email
       </button>
       {open && (
         <form
@@ -1704,7 +1673,7 @@ function SendInvoiceByEmail({
             e.preventDefault();
             send();
           }}
-          className="order-1 w-full border border-[var(--hairline)] bg-[var(--panel)] p-4"
+          className="order-1 w-full rounded-[6px] border border-[var(--hairline)] bg-[var(--ground)] p-4 [&_.admin-input]:bg-[var(--panel)]"
         >
           <Field
             label="Email the invoice to"
@@ -1720,11 +1689,11 @@ function SendInvoiceByEmail({
             />
           </Field>
           <p className="mt-2 text-xs text-[var(--fg-faint)]">A short message in French, with the invoice PDF attached.</p>
-          <div className="mt-3 flex items-center justify-end gap-3">
+          <div className="mt-3 flex items-center justify-end gap-2">
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="px-2 py-2 text-sm text-[var(--fg-dim)] hover:text-[var(--fg)]"
+              className="btn-secondary"
             >
               Cancel
             </button>
@@ -1916,18 +1885,14 @@ function IssuedPanel({
   const sentence = issuedSentence(doc);
   if (view === "pay") {
     return (
-      <div>
-        <div className="max-h-[calc(100dvh-10rem)] overflow-y-auto px-6 pt-6 pb-4">
-          <p className="font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
-            Record a payment
-          </p>
-          <h3 className="mt-1 font-display text-xl font-semibold tracking-[-0.01em]">
-            {doc.number ?? "Invoice"}
-          </h3>
-          <p className="mt-1 text-sm text-[var(--fg-dim)]">
-            {money(doc.totals.due, doc.currency)} still owed
-          </p>
-          <div className="mt-4 flex flex-col gap-3">
+      <div className={DIALOG}>
+        <DialogHead
+          icon="money"
+          title="Record a payment"
+          note={`${doc.number ?? "Invoice"} · ${money(doc.totals.due, doc.currency)} still owed`}
+        />
+        <div className={DIALOG_BODY}>
+          <div className="grid gap-4 sm:grid-cols-2">
             <Field label={`Amount (${doc.currency})`}>
               <input
                 inputMode="decimal"
@@ -1965,14 +1930,20 @@ function IssuedPanel({
                 onChange={(e) => setReference(e.target.value)}
               />
             </Field>
-            <label className="flex cursor-pointer items-start gap-2 text-xs text-[var(--fg-dim)]">
+          </div>
+          <fieldset className="mt-6 border-t border-[var(--hairline)] pt-4">
+            <legend className="float-left mb-3 w-full text-sm font-medium">
+              Tell the client
+              <span className="block text-xs font-normal text-[var(--fg-dim)]">With the updated invoice attached</span>
+            </legend>
+            <div className="clear-both flex flex-col gap-3">
+            <label className="flex min-h-9 cursor-pointer items-center gap-2.5 text-sm">
               <input
                 type="checkbox"
-                className="mt-0.5"
                 checked={confirmOnWhatsApp}
                 onChange={(e) => setConfirmOnWhatsApp(e.target.checked)}
               />
-              <span>Confirm it to the client on WhatsApp, with the updated invoice</span>
+              On WhatsApp
             </label>
             {confirmOnWhatsApp && (
               <Field
@@ -1996,14 +1967,13 @@ function IssuedPanel({
                 />
               </Field>
             )}
-            <label className="flex cursor-pointer items-start gap-2 text-xs text-[var(--fg-dim)]">
+            <label className="flex min-h-9 cursor-pointer items-center gap-2.5 text-sm">
               <input
                 type="checkbox"
-                className="mt-0.5"
                 checked={confirmByEmail}
                 onChange={(e) => setConfirmByEmail(e.target.checked)}
               />
-              <span>Confirm it to the client by email, with the updated invoice</span>
+              By email
             </label>
             {confirmByEmail && (
               <Field label="Email" hint={clientEmail ? undefined : "This client has no email on file."}>
@@ -2016,15 +1986,12 @@ function IssuedPanel({
                 />
               </Field>
             )}
-          </div>
+            </div>
+          </fieldset>
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--hairline)] px-6 py-3">
-          <button
-            type="button"
-            onClick={() => setView("doc")}
-            className="text-xs text-[var(--fg-dim)] hover:text-[var(--fg)]"
-          >
-            ← Back to the invoice
+        <DialogFoot>
+          <button type="button" onClick={() => setView("doc")} className={ACT}>
+            Back
           </button>
           <button
             type="button"
@@ -2061,28 +2028,23 @@ function IssuedPanel({
             }}
             className="btn-primary"
           >
-            {busy ? "Saving…" : "Record it"}
+            {busy ? "Saving…" : "Record the payment"}
           </button>
-        </div>
+        </DialogFoot>
       </div>
     );
   }
   return (
-    <div>
-      <div className="max-h-[calc(100dvh-10rem)] overflow-y-auto px-6 pt-6 pb-4">
-        <p className="font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
-          {typeLabel}
-        </p>
-        <h3 className="mt-1 flex flex-wrap items-center gap-3 font-display text-xl font-semibold tracking-[-0.01em]">
-          {doc.number ?? typeLabel}
-          <Tag text={s.label} tone={s.tone} />
-        </h3>
-        <p className="mt-1 text-sm text-[var(--fg-dim)]">
-          {[doc.subject, doc.issue_date ? `issued ${day(doc.issue_date)}` : null].filter(Boolean).join(" · ")}
-        </p>
-
+    <div className={DIALOG}>
+      <DialogHead
+        icon="file"
+        title={doc.number ?? typeLabel}
+        tag={<Tag text={s.label} tone={s.tone} />}
+        note={[typeLabel, doc.subject, doc.issue_date ? `issued ${day(doc.issue_date)}` : null].filter(Boolean).join(" · ")}
+      />
+      <div className={DIALOG_BODY}>
         {mayManage && doc.client_details_changed && (
-          <div className="border border-[var(--color-signal)] bg-[var(--panel)] p-4 text-xs">
+          <div className="mb-4 rounded-[6px] border border-[var(--color-signal)] bg-[var(--color-signal-wash)] p-4 text-[0.8125rem]">
             <p className="text-[var(--fg)]">
               The client&apos;s details changed after this was issued. The PDF still shows the old ones.
             </p>
@@ -2110,7 +2072,7 @@ function IssuedPanel({
           </div>
         )}
 
-        <p className="mt-4 text-sm leading-relaxed">
+        <p className="text-sm leading-relaxed">
           <span className={sentence.hot ? "font-medium text-[var(--signal-ink)]" : "font-medium"}>
             {sentence.head}
           </span>
@@ -2162,7 +2124,7 @@ function IssuedPanel({
             </>
           )}
           <a href={admin.documentPdf(doc.id)} target="_blank" rel="noreferrer" className={ACT}>
-            Open the PDF ↗
+            PDF ↗
           </a>
           {mayManage && doc.type === "quote" && doc.status === "sent" && (
             <>
@@ -2188,7 +2150,7 @@ function IssuedPanel({
 
         <div className="mt-5 grid gap-5 sm:grid-cols-[1fr_13rem]">
           <div>
-            <ul className="border border-[var(--hairline)] bg-[var(--panel)]">
+            <ul className="rounded-[6px] border border-[var(--hairline)] bg-[var(--panel)]">
               {doc.items.map((item) => (
                 <li
                   key={item.id}
@@ -2203,12 +2165,68 @@ function IssuedPanel({
               ))}
             </ul>
 
+          </div>
+          <dl className="text-sm">
+            {Number(doc.totals.discount) > 0 && (
+              <>
+                <div className="flex justify-between gap-6">
+                  <dt className="text-[var(--fg-faint)]">Lines</dt>
+                  <dd className="tabular-nums">{money(doc.totals.gross, doc.currency)}</dd>
+                </div>
+                <div className="mt-1 flex justify-between gap-6 text-[#1f7a4d]">
+                  <dt>
+                    {doc.discount_label || "Discount"}
+                    {doc.discount_type === "percent" ? ` ${Number(doc.discount_value)}%` : ""}
+                  </dt>
+                  <dd className="tabular-nums">− {money(doc.totals.discount, doc.currency)}</dd>
+                </div>
+              </>
+            )}
+            <div className={`flex justify-between gap-6 ${Number(doc.totals.discount) > 0 ? "mt-1" : ""}`}>
+              <dt className="text-[var(--fg-faint)]">Before VAT</dt>
+              <dd className="tabular-nums">{money(doc.totals.subtotal, doc.currency)}</dd>
+            </div>
+            <div className="mt-1 flex justify-between gap-6">
+              <dt className="text-[var(--fg-faint)]">VAT {doc.tva_rate}%</dt>
+              <dd className="tabular-nums">{money(doc.totals.tva, doc.currency)}</dd>
+            </div>
+            <div className="mt-2 flex justify-between gap-6 border-t border-[var(--hairline)] pt-2 font-medium">
+              <dt>Total</dt>
+              <dd className="tabular-nums">{money(doc.totals.total, doc.currency)}</dd>
+            </div>
+            {Number(doc.totals.credited ?? 0) > 0 && (
+              <div className="mt-1 flex justify-between gap-6">
+                <dt className="text-[var(--fg-faint)]">Credit notes</dt>
+                <dd className="tabular-nums">− {money(doc.totals.credited ?? "0", doc.currency)}</dd>
+              </div>
+            )}
+            {Number(doc.totals.paid) > 0 && (
+              <>
+                <div className="mt-1 flex justify-between gap-6">
+                  <dt className="text-[var(--fg-faint)]">Paid</dt>
+                  <dd className="tabular-nums">− {money(doc.totals.paid, doc.currency)}</dd>
+                </div>
+                {/* Only while something is actually owed: "Still owed 0.00"
+                    in red is a warning about nothing. */}
+                {Number(doc.totals.due) > 0 && (
+                  <div className="mt-1 flex justify-between gap-6 font-medium text-[var(--signal-ink)]">
+                    <dt>Still owed</dt>
+                    <dd className="tabular-nums">{money(doc.totals.due, doc.currency)}</dd>
+                  </div>
+                )}
+              </>
+            )}
+          </dl>
+        </div>
+
             {doc.payments.length > 0 && (
-              <ul className="mt-5 text-sm">
+              <>
+              <h4 className="mt-5 text-sm font-medium">Payments</h4>
+              <ul className="mt-2 rounded-[6px] border border-[var(--hairline)] text-sm">
                 {doc.payments.map((p) => (
                   <li
                     key={p.id}
-                    className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[var(--hairline)] py-2"
+                    className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[var(--hairline)] px-4 py-2.5 last:border-b-0"
                   >
                     <span className="text-[var(--fg-dim)]">
                       {day(p.paid_on)} · {p.method}
@@ -2310,64 +2328,13 @@ function IssuedPanel({
                   </li>
                 ))}
               </ul>
-            )}
-          </div>
-          <dl className="text-sm">
-            {Number(doc.totals.discount) > 0 && (
-              <>
-                <div className="flex justify-between gap-6">
-                  <dt className="text-[var(--fg-faint)]">Lines</dt>
-                  <dd className="tabular-nums">{money(doc.totals.gross, doc.currency)}</dd>
-                </div>
-                <div className="mt-1 flex justify-between gap-6 text-[#1f7a4d]">
-                  <dt>
-                    {doc.discount_label || "Discount"}
-                    {doc.discount_type === "percent" ? ` ${Number(doc.discount_value)}%` : ""}
-                  </dt>
-                  <dd className="tabular-nums">− {money(doc.totals.discount, doc.currency)}</dd>
-                </div>
               </>
             )}
-            <div className={`flex justify-between gap-6 ${Number(doc.totals.discount) > 0 ? "mt-1" : ""}`}>
-              <dt className="text-[var(--fg-faint)]">Before VAT</dt>
-              <dd className="tabular-nums">{money(doc.totals.subtotal, doc.currency)}</dd>
-            </div>
-            <div className="mt-1 flex justify-between gap-6">
-              <dt className="text-[var(--fg-faint)]">VAT {doc.tva_rate}%</dt>
-              <dd className="tabular-nums">{money(doc.totals.tva, doc.currency)}</dd>
-            </div>
-            <div className="mt-2 flex justify-between gap-6 border-t border-[var(--hairline)] pt-2 font-medium">
-              <dt>Total</dt>
-              <dd className="tabular-nums">{money(doc.totals.total, doc.currency)}</dd>
-            </div>
-            {Number(doc.totals.credited ?? 0) > 0 && (
-              <div className="mt-1 flex justify-between gap-6">
-                <dt className="text-[var(--fg-faint)]">Credit notes</dt>
-                <dd className="tabular-nums">− {money(doc.totals.credited ?? "0", doc.currency)}</dd>
-              </div>
-            )}
-            {Number(doc.totals.paid) > 0 && (
-              <>
-                <div className="mt-1 flex justify-between gap-6">
-                  <dt className="text-[var(--fg-faint)]">Paid</dt>
-                  <dd className="tabular-nums">− {money(doc.totals.paid, doc.currency)}</dd>
-                </div>
-                {/* Only while something is actually owed: "Still owed 0.00"
-                    in red is a warning about nothing. */}
-                {Number(doc.totals.due) > 0 && (
-                  <div className="mt-1 flex justify-between gap-6 font-medium text-[var(--signal-ink)]">
-                    <dt>Still owed</dt>
-                    <dd className="tabular-nums">{money(doc.totals.due, doc.currency)}</dd>
-                  </div>
-                )}
-              </>
-            )}
-          </dl>
-        </div>
 
         {mayManage && doc.type === "invoice" && doc.status === "sent" && doc.number && (
-          <details className="mt-5 border-t border-[var(--hairline)] pt-3">
-            <summary className="cursor-pointer text-sm text-[var(--fg-dim)] hover:text-[var(--fg)]">
+          <details className="group mt-5 border-t border-[var(--hairline)] pt-3">
+            <summary className="flex min-h-9 cursor-pointer list-none items-center gap-1.5 text-sm text-[var(--fg-dim)] hover:text-[var(--fg)] [&::-webkit-details-marker]:hidden">
+              <Icon name="chevron" className="size-3.5 transition-transform group-open:rotate-90" />
               Fix this invoice
             </summary>
             <div className="mt-3 flex flex-wrap gap-2">
@@ -2404,7 +2371,7 @@ function IssuedPanel({
                     );
                   }
                 }}
-                className="border border-[var(--hairline)] px-3 py-2 text-left text-xs hover:border-[var(--fg)] disabled:opacity-40"
+                className={chip(false)}
               >
                 Cancel it and start a new one
               </button>
@@ -2427,8 +2394,11 @@ function IssuedPanel({
           </div>
         )}
 
-        {mayManage && <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-          {doc.status !== "cancelled" ? (
+      </div>
+      {mayManage && (
+        <DialogFoot
+          start={
+          doc.status !== "cancelled" ? (
             <button
               type="button"
               disabled={busy}
@@ -2444,14 +2414,13 @@ function IssuedPanel({
                   run(() => admin.setDocumentStatus(doc.id, "cancelled"), `${doc.number ?? "It"} is cancelled.`);
                 }
               }}
-              className="text-xs text-[var(--fg-dim)] hover:text-[var(--signal-ink)]"
+              className={QUIET_HOT}
             >
               Cancel this {doc.type}
             </button>
-          ) : (
-            <span />
-          )}
-
+          ) : null
+          }
+        >
           {/* Deleting an issued document leaves a hole in the numbering,
               so the question says exactly that, and exactly what else
               disappears with it. */}
@@ -2489,13 +2458,12 @@ function IssuedPanel({
                 );
               }
             }}
-            className="text-xs text-[var(--fg-faint)] hover:text-[var(--signal-ink)]"
+            className={QUIET_HOT}
           >
             Delete
           </button>
-        </div>}
-      </div>
-      <ModalFoot />
+        </DialogFoot>
+      )}
     </div>
   );
 }
@@ -2514,9 +2482,7 @@ function ToolButton({
       type="button"
       onClick={onClick}
       aria-expanded={active}
-      className={`border px-3 py-2 text-left text-xs hover:border-[var(--fg)] ${
-        active ? "border-[var(--fg)]" : "border-[var(--hairline)]"
-      }`}
+      className={chip(active)}
     >
       {children}
     </button>
