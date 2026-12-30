@@ -47,14 +47,15 @@ export function Card({
   );
 }
 
-export function Tag({ text, tone }: { text: string; tone: "signal" | "dim" | "blue" }) {
+export function Tag({ text, tone }: { text: string; tone: "signal" | "dim" | "blue" | "green" }) {
   const styles = {
     signal: "bg-[var(--color-signal-wash)] text-[var(--signal-ink)]",
     dim: "bg-[var(--color-ink-wash)] text-[var(--fg-dim)]",
     blue: "bg-[var(--color-jx-wash)] text-[var(--color-jx-deep)]",
+    green: "bg-[#e8f4ee] text-[#1f7a4d]",
   }[tone];
   return (
-    <span className={`rounded-[2px] px-1.5 py-0.5 font-mono text-[0.75rem] uppercase tracking-[0.08em] ${styles}`}>
+    <span className={`whitespace-nowrap rounded-[2px] px-1.5 py-0.5 font-mono text-[0.75rem] font-normal uppercase tracking-[0.08em] ${styles}`}>
       {text}
     </span>
   );

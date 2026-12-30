@@ -10,6 +10,8 @@ import { useConfirm } from "@/components/admin/confirm";
 import { billedOn } from "@/components/admin/billed";
 import { createDocumentGuarded } from "@/components/admin/guarded-create";
 import { Field } from "@/components/admin/fields";
+import { Bar, COLUMN_HEAD, Icon, PANEL, ROW, RowChevron } from "@/components/admin/client-parts";
+import { Tag } from "@/components/admin/surface";
 import { Tasks, sortTasks } from "@/components/admin/tasks";
 import { useToast } from "@/components/admin/toast";
 import { AvatarStack, MyShareLine, WorkTeamPanel } from "@/components/admin/work-team";
@@ -50,13 +52,16 @@ const STATUS_LABEL: Record<EngagementStatus, string> = {
 };
 
 /** Only the states that want the eye get a colour; the rest stay quiet. */
-const STATUS_TONE: Record<EngagementStatus, string> = {
-  planned: "text-[var(--fg-dim)]",
-  active: "text-[var(--link)]",
-  paused: "text-[var(--signal-ink)]",
-  done: "text-[var(--fg-dim)]",
-  cancelled: "text-[var(--fg-faint)]",
+const STATUS_TAG: Record<EngagementStatus, "blue" | "dim" | "signal" | "green"> = {
+  planned: "dim",
+  active: "blue",
+  paused: "signal",
+  done: "green",
+  cancelled: "dim",
 };
+
+/** The list lines up in columns once there is room for them. */
+const WORK_COLUMNS = "gap-x-4 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_9rem_8rem] xl:gap-x-6";
 
 const BILLING_LABEL: Record<Billing, string> = {
   one_off: "One-off",
@@ -177,7 +182,10 @@ export function Engagements({
   useEffect(() => onRows?.(rows), [rows, onRows]);
   const [open, setOpen] = useState<number | "new" | null>(null);
   const [types, setTypes] = useState<WorkType[]>([]);
-  const mayManage = can(useAdminUser(), "clients.manage");
+  const user = useAdminUser();
+  const mayManage = can(user, "clients.manage");
+  // The API leaves prices out for a role without money: that is not "no price".
+  const seesMoney = can(user, "money.view");
   const sorted = [...rows].sort((a, b) => STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status));
 
   /* The page's "+ Work" quick action bumps this after switching tabs. */
@@ -201,114 +209,116 @@ export function Engagements({
     };
   }, [open, types.length]);
 
-  /*
-   * Cancelled work is left out: it was never money, and a figure that
-   * counts it reads as a lie the first time you check it. Retainers are
-   * summarised apart from one-off prices — adding a monthly fee to a fixed
-   * total gives a number that means nothing.
-   */
-  const live = rows.filter((r) => r.status !== "cancelled");
-  const oneOff = live
-    .filter((r) => r.billing === "one_off")
-    .reduce((sum, r) => sum + Number(r.budget ?? 0), 0);
-  const perMonth = live
-    .filter((r) => r.billing === "monthly" && r.status === "active")
-    .reduce((sum, r) => sum + Number(r.budget ?? 0), 0);
-
-  /* A plain sentence, not a readout: the numbers you would add up by hand. */
-  const summary =
-    rows.length === 0
-      ? null
-      : [
-          `${rows.length} ${rows.length === 1 ? "piece" : "pieces"} of work`,
-          oneOff > 0 ? `${money(String(oneOff), client.currency)} agreed` : null,
-          perMonth > 0 ? `${money(String(perMonth), client.currency)} a month` : null,
-        ]
-          .filter(Boolean)
-          .join(" · ");
-
   const opened = typeof open === "number" ? rows.find((r) => r.id === open) ?? null : null;
 
   return (
     <>
-      <section className="border border-[var(--hairline)] bg-[var(--panel)]">
-        <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[var(--hairline)] px-5 py-3.5">
-          <h2 className="panel-title">
-            Work
-          </h2>
-          {summary && <p className="text-sm text-[var(--fg-dim)]">{summary}</p>}
-        </header>
-
+      <section aria-label="Work" className={PANEL}>
         {rows.length === 0 ? (
-          <div className="px-5 py-8">
-            <p className="text-sm text-[var(--fg-dim)]">No work yet. A name is enough to start.</p>
+          <div className="flex flex-col items-center px-5 py-12 text-center">
+            <span className="grid size-11 place-items-center rounded-full bg-[var(--color-jx-wash)] text-[var(--link)]">
+              <Icon name="work" className="size-5" />
+            </span>
+            <p className="mt-3 text-sm font-medium">No work yet</p>
             {mayManage && (
-              <button type="button" onClick={() => setOpen("new")} className="btn-primary mt-4">
-                Add the first work
-              </button>
+              <>
+                <p className="mt-1 text-sm text-[var(--fg-dim)]">A name is enough to start.</p>
+                <button type="button" onClick={() => setOpen("new")} className="btn-primary mt-4">
+                  Add the first work
+                </button>
+              </>
             )}
           </div>
         ) : (
-          <ul>
-            {sorted.map((row) => {
-              const todo = over(row) ? 0 : openTasks(row);
-              const late = lateTasks(row);
-              const next = todo > 0 ? nextTask(row) : null;
-              return (
-                <li key={row.id} className="border-t border-[var(--hairline)] first:border-t-0">
-                  <button
-                    type="button"
-                    onClick={() => setOpen(row.id)}
-                    className="flex w-full flex-wrap items-baseline justify-between gap-x-6 gap-y-1 px-5 py-4 text-left hover:bg-[color-mix(in_oklab,var(--fg)_3%,transparent)]"
-                  >
-                    <span className="min-w-0">
-                      <span className={`block truncate text-sm font-medium ${over(row) ? "text-[var(--fg-dim)]" : ""}`}>
-                        {row.title}
-                      </span>
-                      <span className="mt-1 block text-xs text-[var(--fg-dim)]">
-                        {late > 0 && (
-                          <span className="font-medium text-[var(--signal-ink)]">
-                            {late} {late === 1 ? "task" : "tasks"} late ·{" "}
-                          </span>
-                        )}
-                        {[
-                          row.work_types.map((t) => t.name).join(", ") || null,
-                          row.billing === "monthly"
-                            ? row.starts_on
-                              ? `Monthly since ${day(row.starts_on)}`
-                              : "Monthly"
-                            : span(row.starts_on, row.ends_on),
-                          todo > 0
-                            ? `${todo} to do, next: ${next?.title ?? ""}`
-                            : null,
-                          row.attachments.length
-                            ? `${row.attachments.length} ${row.attachments.length === 1 ? "file" : "files"}`
-                            : null,
-                        ]
-                          .filter(Boolean)
-                          .join(" · ") || "Nothing filled in yet"}
-                      </span>
-                    </span>
-                    <span className="flex shrink-0 items-baseline gap-5 text-sm">
-                      {row.budget !== null && (
-                        <span className="tabular-nums text-[var(--fg-dim)]">
-                          {money(row.budget, client.currency)}
-                          {row.billing === "monthly" && (
-                            <span className="text-[var(--fg-faint)]"> /month</span>
-                          )}
+          <>
+            <div aria-hidden="true" className={`hidden xl:grid ${WORK_COLUMNS} ${COLUMN_HEAD}`}>
+              <span>Work</span>
+              <span>Tasks</span>
+              <span className="text-right">{seesMoney && "Price"}</span>
+              <span>Status</span>
+            </div>
+            <ul>
+              {sorted.map((row) => {
+                const left = over(row) ? 0 : openTasks(row);
+                const late = lateTasks(row);
+                const next = left > 0 ? nextTask(row) : null;
+                const doneCount = row.tasks.length - openTasks(row);
+                const price = money(row.budget, client.currency);
+                return (
+                  <li key={row.id} className="border-t border-[var(--hairline)] first:border-t-0">
+                    <button
+                      type="button"
+                      onClick={() => setOpen(row.id)}
+                      className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-y-2.5 ${WORK_COLUMNS} ${ROW}`}
+                    >
+                      <span className="min-w-0">
+                        <span className={`block truncate text-sm font-medium ${over(row) ? "text-[var(--fg-dim)]" : ""}`}>
+                          {row.title}
                         </span>
-                      )}
-                      <span
-                        className={`min-w-20 rounded-full bg-[var(--color-ink-wash)] px-2 py-0.5 text-center font-mono text-[0.75rem] uppercase tracking-[0.08em] ${STATUS_TONE[row.status]}`}
-                      >
-                        {STATUS_LABEL[row.status]}
+                        <span className="mt-0.5 block text-xs text-[var(--fg-dim)]">
+                          {price && (
+                            <span className="tabular-nums xl:hidden">
+                              {price}
+                              {row.billing === "monthly" ? " a month" : ""} ·{" "}
+                            </span>
+                          )}
+                          {[
+                            row.work_types.map((t) => t.name).join(", ") || null,
+                            row.billing === "monthly"
+                              ? row.starts_on
+                                ? `Monthly since ${day(row.starts_on)}`
+                                : "Monthly"
+                              : (span(row.starts_on, row.ends_on) ?? "One-off"),
+                            row.attachments.length
+                              ? `${row.attachments.length} ${row.attachments.length === 1 ? "file" : "files"}`
+                              : null,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </span>
                       </span>
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
+
+                      {/* How far along, and what comes next. */}
+                      <span className="min-w-0 text-xs text-[var(--fg-dim)] max-xl:order-last max-xl:col-span-2">
+                        {row.tasks.length === 0 ? (
+                          <span className="text-[var(--fg-faint)] max-xl:hidden">No tasks</span>
+                        ) : (
+                          <>
+                            <span className="flex items-center gap-2.5 whitespace-nowrap">
+                              <Bar
+                                value={doneCount}
+                                of={row.tasks.length}
+                                done={doneCount === row.tasks.length}
+                                className="w-24 shrink-0"
+                              />
+                              <span className="tabular-nums">
+                                {doneCount} of {row.tasks.length} done
+                              </span>
+                              {late > 0 && (
+                                <span className="font-medium text-[var(--signal-ink)]">{late} late</span>
+                              )}
+                            </span>
+                            {next && <span className="mt-1 block truncate">Next: {next.title}</span>}
+                          </>
+                        )}
+                      </span>
+
+                      <span className="hidden text-right text-sm tabular-nums xl:block">
+                        {price ?? (seesMoney && <span className="text-[var(--fg-faint)]">No price</span>)}
+                        {price && row.billing === "monthly" && (
+                          <span className="block text-xs text-[var(--fg-dim)]">a month</span>
+                        )}
+                      </span>
+                      <span className="flex items-center justify-between gap-3">
+                        <Tag text={STATUS_LABEL[row.status]} tone={STATUS_TAG[row.status]} />
+                        <RowChevron />
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </>
         )}
       </section>
 
@@ -657,11 +667,7 @@ function WorkModal({
           </p>
           <h3 className="mt-0.5 flex items-center gap-2.5 font-display text-lg font-semibold tracking-[-0.01em]">
             <span className="truncate">{engagement.title}</span>
-            <span
-              className={`shrink-0 rounded-full bg-[var(--color-ink-wash)] px-2 py-0.5 font-mono text-[0.75rem] font-normal uppercase tracking-[0.1em] ${STATUS_TONE[engagement.status]}`}
-            >
-              {STATUS_LABEL[engagement.status]}
-            </span>
+            <Tag text={STATUS_LABEL[engagement.status]} tone={STATUS_TAG[engagement.status]} />
           </h3>
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-7">
@@ -701,11 +707,7 @@ function WorkModal({
           ☰
         </button>
         <span className="min-w-0 flex-1 truncate text-sm font-medium">{engagement.title}</span>
-        <span
-          className={`shrink-0 rounded-full bg-[var(--color-ink-wash)] px-2 py-0.5 font-mono text-[0.75rem] uppercase tracking-[0.1em] ${STATUS_TONE[engagement.status]}`}
-        >
-          {STATUS_LABEL[engagement.status]}
-        </span>
+        <Tag text={STATUS_LABEL[engagement.status]} tone={STATUS_TAG[engagement.status]} />
         <ModalClose className="grid size-11 shrink-0 place-items-center rounded-md border border-[var(--hairline)] text-sm leading-none text-[var(--fg-dim)] hover:text-[var(--fg)]" />
       </div>
 

@@ -3,7 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
-import { Field, Heading, SaveBar, useUnsavedWarning } from "@/components/admin/fields";
+import { PANEL } from "@/components/admin/client-parts";
+import { Field, SaveBar, useUnsavedWarning } from "@/components/admin/fields";
 import { admin, ApiError, type Client, type ClientInput, type ClientPhone } from "@/lib/admin/client";
 
 /**
@@ -44,6 +45,19 @@ const fromClient = (client?: Client): ClientInput => ({
   currency: client?.currency ?? "MAD",
   notes: client?.notes ?? null,
 });
+
+/** A part of the form, its name beside the fields where the screen has the room. */
+function Part({ title, hint, children }: { title: string; hint: string; children: React.ReactNode }) {
+  return (
+    <section className="grid gap-3 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-8">
+      <header className="lg:pt-4">
+        <h2 className="panel-title">{title}</h2>
+        <p className="mt-0.5 text-balance text-xs text-[var(--fg-dim)]">{hint}</p>
+      </header>
+      <div className={PANEL}>{children}</div>
+    </section>
+  );
+}
 
 export function ClientForm({ client, onSaved, onDirtyChange, readOnly }: Props) {
   const router = useRouter();
@@ -154,11 +168,10 @@ export function ClientForm({ client, onSaved, onDirtyChange, readOnly }: Props) 
     <fieldset
       ref={formRef}
       disabled={readOnly}
-      className={`flex min-w-0 flex-col gap-8 ${dirty || !client ? "pb-28" : ""}`}
+      className={`flex min-w-0 max-w-6xl flex-col gap-6 lg:gap-8 ${dirty || !client ? "pb-28" : ""}`}
     >
-      <section className="border border-[var(--hairline)] bg-[var(--panel)]">
-        <Heading title="Who they are" hint="What you call them, and who you talk to" />
-        <div className="grid gap-5 p-5 sm:grid-cols-2">
+      <Part title="Who they are" hint="What you call them, and who you talk to">
+        <div className="grid gap-5 p-4 sm:grid-cols-2 sm:p-5">
           <Field label="Name" hint="How you refer to them day to day" error={err("name")}>
             <input
               className="admin-input"
@@ -185,6 +198,27 @@ export function ClientForm({ client, onSaved, onDirtyChange, readOnly }: Props) 
               onChange={(e) => set("email", e.target.value.trim())}
             />
           </Field>
+          <Field label="City" error={err("city")}>
+            <input
+              className="admin-input"
+              maxLength={80}
+              value={text("city")}
+              onChange={(e) => set("city", e.target.value)}
+            />
+          </Field>
+          <div className="sm:col-span-2">
+          <Field label="Website" hint="Their own site" error={err("website")}>
+            <input
+              type="url"
+              className="admin-input"
+              placeholder="https://"
+              value={text("website")}
+              aria-invalid={!!err("website")}
+              onChange={(e) => set("website", e.target.value.trim())}
+            />
+          </Field>
+          </div>
+          <div className="sm:col-span-2">
           <Field
             label="Phones"
             hint="The default is the one an invoice opens on; any of them can be picked when sending."
@@ -244,30 +278,12 @@ export function ClientForm({ client, onSaved, onDirtyChange, readOnly }: Props) 
               </button>
             </div>
           </Field>
-          <Field label="Website" hint="Their own site" error={err("website")}>
-            <input
-              type="url"
-              className="admin-input"
-              placeholder="https://"
-              value={text("website")}
-              aria-invalid={!!err("website")}
-              onChange={(e) => set("website", e.target.value.trim())}
-            />
-          </Field>
-          <Field label="City" error={err("city")}>
-            <input
-              className="admin-input"
-              maxLength={80}
-              value={text("city")}
-              onChange={(e) => set("city", e.target.value)}
-            />
-          </Field>
+          </div>
         </div>
-      </section>
+      </Part>
 
-      <section className="border border-[var(--hairline)] bg-[var(--panel)]">
-        <Heading title="For invoices" hint="Only needed once you bill them" />
-        <div className="grid gap-5 p-5 sm:grid-cols-2">
+      <Part title="For invoices" hint="Only needed once you bill them">
+        <div className="grid gap-5 p-4 sm:grid-cols-2 sm:p-5">
           <Field
             label="Legal name"
             hint="The registered company, if different"
@@ -321,10 +337,9 @@ export function ClientForm({ client, onSaved, onDirtyChange, readOnly }: Props) 
             </Field>
           </div>
         </div>
-      </section>
+      </Part>
 
-      <section className="border border-[var(--hairline)] bg-[var(--panel)]">
-        <Heading title="Notes" hint="Only you see this" />
+      <Part title="Notes" hint="Only you see this">
         <textarea
           rows={4}
           maxLength={5000}
@@ -333,7 +348,7 @@ export function ClientForm({ client, onSaved, onDirtyChange, readOnly }: Props) 
           value={text("notes")}
           onChange={(e) => set("notes", e.target.value)}
         />
-      </section>
+      </Part>
 
       <SaveBar
         dirty={dirty || !client}

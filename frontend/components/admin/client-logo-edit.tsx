@@ -3,7 +3,9 @@
 import { useRef, useState } from "react";
 
 import { ClientMark, useClientLogos } from "@/components/admin/client-mark";
+import { Icon } from "@/components/admin/client-parts";
 import { useConfirm } from "@/components/admin/confirm";
+import { RowMenu } from "@/components/admin/row-menu";
 import { useToast } from "@/components/admin/toast";
 import { admin, type Client, type ClientLogo } from "@/lib/admin/client";
 import { smallLogo } from "@/lib/admin/logo-image";
@@ -46,8 +48,21 @@ export function ClientLogoEdit({ client, canEdit }: { client: Client; canEdit: b
     if (yes) run(() => admin.removeClientLogo(client.id), "Logo removed.", "The logo was not removed.");
   }
 
+  const face = (
+    <>
+      <ClientMark id={client.id} name={client.name} size="lg" />
+      <span
+        aria-hidden="true"
+        className="absolute -bottom-1 -right-1 grid size-5 place-items-center rounded-full border border-[var(--hairline)] bg-[var(--panel)] text-[var(--fg-dim)] group-hover:text-[var(--link)]"
+      >
+        <Icon name={logo ? "pencil" : "plus"} className="size-3" />
+      </span>
+    </>
+  );
+  const box = `group relative block rounded-[8px] outline-offset-2 ${busy ? "animate-pulse" : ""}`;
+
   return (
-    <div className="flex shrink-0 flex-col items-start gap-1">
+    <div className="shrink-0">
       <input
         ref={input}
         type="file"
@@ -59,26 +74,27 @@ export function ClientLogoEdit({ client, canEdit }: { client: Client; canEdit: b
           e.target.value = "";
         }}
       />
-      <button
-        type="button"
-        disabled={busy}
-        onClick={() => input.current?.click()}
-        aria-label={logo ? "Change the logo" : "Add a logo"}
-        title={logo ? "Change the logo" : "Add a logo"}
-        className={`rounded-[8px] outline-offset-2 hover:opacity-80 ${busy ? "animate-pulse" : ""}`}
-      >
-        <ClientMark id={client.id} name={client.name} size="lg" />
-      </button>
-      <span className="flex gap-2 text-xs">
-        <button type="button" disabled={busy} onClick={() => input.current?.click()} className="tap-link text-[var(--link)] hover:underline">
-          {busy ? "Saving…" : logo ? "Change" : "Add logo"}
+      {logo?.own && !busy ? (
+        <RowMenu
+          label="Logo"
+          trigger={{ content: face, className: box }}
+          items={[
+            { label: "Change the logo", icon: <Icon name="pencil" />, run: () => input.current?.click() },
+            { label: "Remove the logo", icon: <Icon name="remove" />, run: remove },
+          ]}
+        />
+      ) : (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => input.current?.click()}
+          aria-label={busy ? "Saving the logo" : logo ? "Change the logo" : "Add a logo"}
+          title={logo ? "Change the logo" : "Add a logo"}
+          className={box}
+        >
+          {face}
         </button>
-        {logo?.own && !busy && (
-          <button type="button" onClick={remove} className="tap-link text-[var(--fg-dim)] hover:underline">
-            Remove
-          </button>
-        )}
-      </span>
+      )}
     </div>
   );
 }

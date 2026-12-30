@@ -8,6 +8,8 @@ import { DateInput } from "@/components/admin/date-input";
 import { useConfirm } from "@/components/admin/confirm";
 import { createDocumentGuarded } from "@/components/admin/guarded-create";
 import { Field } from "@/components/admin/fields";
+import { Bar, COLUMN_HEAD, Icon, PANEL, PANEL_HEAD, ROW, RowChevron } from "@/components/admin/client-parts";
+import { Tag } from "@/components/admin/surface";
 import { Modal, ModalFoot } from "@/components/admin/modal";
 import { AmendForm, CreditNoteForm, RevisionHistory } from "@/components/admin/issued-tools";
 import { confirmOverpayment } from "@/components/admin/record-payment";
@@ -85,46 +87,46 @@ function billableMonths(startsOn: string | null): string[] {
 const daysBetween = (from: string, to: string) =>
   Math.round((Date.parse(to) - Date.parse(from)) / 86400000);
 
-/* Chip colours, quietest to loudest: dim rest, blue waiting, green done, orange act. */
-const CHIP_DIM = "bg-[var(--color-ink-wash)] text-[var(--fg-dim)]";
-const CHIP_BLUE = "bg-[var(--color-jx-wash)] text-[var(--link)]";
-const CHIP_GREEN = "bg-[#e8f4ee] text-[#1f7a4d]";
-const CHIP_ORANGE = "bg-[var(--color-signal-wash)] text-[var(--signal-ink)]";
+/** The list lines up in columns once there is room for them. */
+const PAPER_COLUMNS = "gap-x-4 xl:grid-cols-[minmax(0,1fr)_7.5rem_7.5rem_11rem_11rem] xl:gap-x-6";
+
+/* Tones, quietest to loudest: dim rest, blue waiting, green done, orange act. */
+type Tone = "dim" | "blue" | "green" | "signal";
 
 /**
  * What the row says about where the document stands, in time rather than
  * status codes: "8 days late" is information, "Part paid" is a riddle.
  */
-function state(doc: BillingDocument): { label: string; chip: string } {
-  if (doc.status === "draft") return { label: "Draft", chip: CHIP_DIM };
-  if (doc.status === "cancelled") return { label: "Cancelled", chip: CHIP_DIM };
-  if (doc.status === "declined") return { label: "Declined", chip: CHIP_DIM };
-  if (doc.type === "credit_note") return { label: "Credit note", chip: CHIP_BLUE };
+function state(doc: BillingDocument): { label: string; tone: Tone } {
+  if (doc.status === "draft") return { label: "Draft", tone: "dim" };
+  if (doc.status === "cancelled") return { label: "Cancelled", tone: "dim" };
+  if (doc.status === "declined") return { label: "Declined", tone: "dim" };
+  if (doc.type === "credit_note") return { label: "Credit note", tone: "blue" };
   if (doc.type === "quote") {
-    if (doc.status === "accepted") return { label: "Accepted", chip: CHIP_GREEN };
+    if (doc.status === "accepted") return { label: "Accepted", tone: "green" };
     if (doc.issue_date) {
       const days = daysBetween(doc.issue_date, today());
-      return { label: days > 0 ? `Waiting ${days} ${days === 1 ? "day" : "days"}` : "Sent today", chip: CHIP_BLUE };
+      return { label: days > 0 ? `Waiting ${days} ${days === 1 ? "day" : "days"}` : "Sent today", tone: "blue" };
     }
-    return { label: "Sent", chip: CHIP_BLUE };
+    return { label: "Sent", tone: "blue" };
   }
   if (doc.settled) {
     const last = doc.payments[doc.payments.length - 1];
     return {
       label: last ? `Paid ${day(last.paid_on)?.replace(/ \d{4}$/, "") ?? ""}` : "Paid",
-      chip: CHIP_GREEN,
+      tone: "green",
     };
   }
   if (doc.due_date && doc.due_date < today()) {
     const late = daysBetween(doc.due_date, today());
-    return { label: `${late} ${late === 1 ? "day" : "days"} late`, chip: CHIP_ORANGE };
+    return { label: `${late} ${late === 1 ? "day" : "days"} late`, tone: "signal" };
   }
   if (doc.due_date) {
     const left = daysBetween(today(), doc.due_date);
-    if (left === 0) return { label: "Due today", chip: CHIP_ORANGE };
-    return { label: `Due in ${left} ${left === 1 ? "day" : "days"}`, chip: CHIP_DIM };
+    if (left === 0) return { label: "Due today", tone: "signal" };
+    return { label: `Due in ${left} ${left === 1 ? "day" : "days"}`, tone: "dim" };
   }
-  return { label: "Sent", chip: CHIP_DIM };
+  return { label: "Sent", tone: "dim" };
 }
 
 /** The questions this list gets asked. Each paper answers one, a part-paid invoice still "to pay". */
@@ -266,26 +268,15 @@ export function Documents({
     }
   }
 
-  /* What was invoiced and what came in. What is owed is in the page's opening sentence. */
-  const issued = rows.filter((d) => d.type === "invoice" && d.status === "sent");
-  const invoicedTotal = issued.reduce((sum, d) => sum + Number(d.totals.total) - Number(d.totals.credited ?? 0), 0);
-  const paidTotal = issued.reduce((sum, d) => sum + Number(d.totals.paid), 0);
   const piles = PILES.map((p) => ({ ...p, n: rows.filter((d) => pileOf(d) === p.key).length })).filter((p) => p.n > 0);
   // A pile that just emptied (its last invoice was paid) shows everything again.
   const showing = piles.some((p) => p.key === pile) ? pile : null;
   const listed = showing ? rows.filter((d) => pileOf(d) === showing) : rows;
 
   return (
-    <section className="border border-[var(--hairline)] bg-[var(--panel)]">
-      <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[var(--hairline)] px-5 py-3.5">
-        <div>
-          <h2 className="panel-title">Quotes & invoices</h2>
-          {issued.length > 0 && (
-            <p className="mt-0.5 text-sm text-[var(--fg-dim)]">
-              {money(String(invoicedTotal), client.currency)} invoiced · {money(String(paidTotal), client.currency)} paid
-            </p>
-          )}
-        </div>
+    <section aria-label="Quotes and invoices" className={PANEL}>
+      <header className={`${PANEL_HEAD} ${rows.length === 0 ? "hidden" : ""}`}>
+        <h2 className="panel-title">Quotes & invoices</h2>
         {/* Only once there is something to sort through. */}
         {rows.length > 3 && piles.length > 1 && (
           <div role="group" aria-label="Show" className="flex flex-wrap gap-1.5">
@@ -321,10 +312,13 @@ export function Documents({
       )}
 
       {rows.length === 0 && !starting ? (
-        <div className="px-5 py-8">
-          <p className="text-sm text-[var(--fg-dim)]">Nothing billed yet.</p>
+        <div className="flex flex-col items-center px-5 py-12 text-center">
+          <span className="grid size-11 place-items-center rounded-full bg-[var(--color-jx-wash)] text-[var(--link)]">
+            <Icon name="money" className="size-5" />
+          </span>
+          <p className="mt-3 text-sm font-medium">Nothing billed yet</p>
           {mayManage && (
-            <div className="mt-4 flex flex-wrap gap-2">
+            <div className="mt-4 flex flex-wrap justify-center gap-2">
               <button type="button" onClick={() => setStarting("invoice")} className="btn-primary">
                 First invoice
               </button>
@@ -335,59 +329,65 @@ export function Documents({
           )}
         </div>
       ) : (
-        <ul>
-          {listed.map((doc) => {
-            const s = state(doc);
-            const partPaid =
-              doc.type === "invoice" && !doc.settled && Number(doc.totals.paid) > 0;
-            return (
-              <li key={doc.id} className="border-t border-[var(--hairline)] first:border-t-0">
-                <button
-                  type="button"
-                  onClick={() => setOpen(doc.id)}
-                  className="flex w-full flex-wrap items-baseline justify-between gap-x-6 gap-y-1 px-5 py-4 text-left hover:bg-[color-mix(in_oklab,var(--fg)_3%,transparent)]"
-                >
-                  <span className="min-w-0">
-                    <span className="block text-sm font-medium">
-                      {doc.number ?? (doc.type === "invoice" ? "Invoice" : doc.type === "credit_note" ? "Credit note" : "Quote")}
-                      {doc.subject ? (
-                        <span className="font-normal text-[var(--fg-dim)]"> · {doc.subject}</span>
-                      ) : null}
+        <>
+          {listed.length > 0 && (
+            <div aria-hidden="true" className={`hidden xl:grid ${PAPER_COLUMNS} ${COLUMN_HEAD}`}>
+              <span>Document</span>
+              <span>Issued</span>
+              <span>Due</span>
+              <span className="text-right">Amount</span>
+              <span>Status</span>
+            </div>
+          )}
+          <ul>
+            {listed.map((doc) => {
+              const s = state(doc);
+              const partPaid = doc.type === "invoice" && !doc.settled && Number(doc.totals.paid) > 0;
+              const name =
+                doc.number ??
+                (doc.type === "invoice" ? "Invoice" : doc.type === "credit_note" ? "Credit note" : "Quote");
+              const due = doc.type === "invoice" ? day(doc.due_date) : null;
+              return (
+                <li key={doc.id} className="border-t border-[var(--hairline)] first:border-t-0">
+                  <button
+                    type="button"
+                    onClick={() => setOpen(doc.id)}
+                    className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-y-1.5 ${PAPER_COLUMNS} ${ROW}`}
+                  >
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-medium">{name}</span>
+                      {doc.subject && (
+                        <span className="mt-0.5 block truncate text-xs text-[var(--fg-dim)]">{doc.subject}</span>
+                      )}
                     </span>
-                    <span className="mt-1 block text-xs text-[var(--fg-faint)]">
-                      {[
-                        day(doc.issue_date),
-                        doc.type === "invoice" && doc.due_date ? `due ${day(doc.due_date)}` : null,
-                        doc.status === "draft" ? "Not sent yet" : null,
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
+                    <span className="hidden text-sm tabular-nums text-[var(--fg-dim)] xl:block">
+                      {doc.status === "draft" ? "Not sent" : (day(doc.issue_date) ?? "—")}
                     </span>
-                  </span>
-                  <span className="flex shrink-0 flex-col items-end gap-1 text-sm">
-                    {partPaid ? (
-                      <span className="tabular-nums">
-                        {money(doc.totals.due, doc.currency)}{" "}
-                        <span className="text-xs text-[var(--fg-faint)]">
-                          left of {money(doc.totals.total, doc.currency)}
-                        </span>
-                      </span>
-                    ) : (
-                      <span className="tabular-nums text-[var(--fg-dim)]">
-                        {money(doc.totals.total, doc.currency)}
-                      </span>
-                    )}
-                    <span
-                      className={`rounded-full px-2 py-0.5 font-mono text-[0.75rem] uppercase tracking-[0.1em] ${s.chip}`}
-                    >
-                      {s.label}
+                    <span className="hidden text-sm tabular-nums text-[var(--fg-dim)] xl:block">{due ?? "—"}</span>
+                    <span className="text-right text-sm tabular-nums">
+                      {money(partPaid ? doc.totals.due : doc.totals.total, doc.currency)}
+                      {partPaid && (
+                        <>
+                          <span className="block text-xs text-[var(--fg-dim)]">
+                            left of {money(doc.totals.total, doc.currency)}
+                          </span>
+                          <Bar value={Number(doc.totals.paid)} of={Number(doc.totals.total)} className="mt-1" />
+                        </>
+                      )}
                     </span>
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+                    <span className="text-xs tabular-nums text-[var(--fg-dim)] xl:hidden">
+                      {doc.status === "draft" ? "Not sent" : due ? `Due ${due}` : day(doc.issue_date)}
+                    </span>
+                    <span className="flex items-center justify-between gap-3 max-xl:justify-end">
+                      <Tag text={s.label} tone={s.tone} />
+                      <RowChevron />
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </>
       )}
 
       {/* A document opens as a dialog, never as an expanding row: the list
@@ -2075,11 +2075,7 @@ function IssuedPanel({
         </p>
         <h3 className="mt-1 flex flex-wrap items-center gap-3 font-display text-xl font-semibold tracking-[-0.01em]">
           {doc.number ?? typeLabel}
-          <span
-            className={`rounded-full px-2 py-0.5 font-mono text-[0.75rem] font-normal uppercase tracking-[0.1em] ${s.chip}`}
-          >
-            {s.label}
-          </span>
+          <Tag text={s.label} tone={s.tone} />
         </h3>
         <p className="mt-1 text-sm text-[var(--fg-dim)]">
           {[doc.subject, doc.issue_date ? `issued ${day(doc.issue_date)}` : null].filter(Boolean).join(" · ")}
