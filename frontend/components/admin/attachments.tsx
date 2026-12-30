@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 
 import { AttachmentPreview } from "@/components/admin/attachment-preview";
+import { Icon } from "@/components/admin/client-parts";
 import { useConfirm } from "@/components/admin/confirm";
 import { useToast } from "@/components/admin/toast";
 import {
@@ -95,18 +96,15 @@ export function Attachments({
 
   return (
     <div>
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <p className="max-w-[52ch] text-sm text-[var(--fg-dim)]">
-          The signed contract, the brief, anything that arrived by email and
-          would otherwise only live in a mailbox.
-        </p>
-        <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h4 className="panel-title">Files</h4>
+        <div className="flex flex-wrap items-center gap-2">
           <label className="sr-only" htmlFor={`kind-${engagement.id}`}>
             What kind of file
           </label>
           <select
             id={`kind-${engagement.id}`}
-            className="admin-input w-auto py-1.5 text-sm"
+            className="admin-input !w-auto text-sm"
             value={kind}
             onChange={(e) => setKind(e.target.value as AttachmentKind)}
           >
@@ -140,61 +138,67 @@ export function Attachments({
 
 
       {files.length === 0 ? (
-        <p className="mt-6 border border-dashed border-[var(--hairline)] px-5 py-10 text-center text-sm text-[var(--fg-faint)]">
-          No files yet.
-        </p>
+        <div className="mt-4 flex flex-col items-center rounded-[6px] border border-dashed border-[var(--hairline)] bg-[var(--panel)] px-5 py-10 text-center">
+          <span className="grid size-11 place-items-center rounded-full bg-[var(--color-jx-wash)] text-[var(--link)]">
+            <Icon name="file" className="size-5" />
+          </span>
+          <p className="mt-3 text-sm font-medium">No files yet</p>
+          <p className="mt-1 max-w-[42ch] text-sm text-[var(--fg-dim)]">
+            The signed contract, the brief, anything that would otherwise only live in a mailbox.
+          </p>
+        </div>
       ) : (
-        /* Cards in two columns on the wide panel: a file you can read at
-           a glance, not a row stretched thin across the room. */
-        <ul className="mt-5 grid gap-3 xl:grid-cols-2">
+        <ul className="mt-4 overflow-hidden rounded-[6px] border border-[var(--hairline)] bg-[var(--panel)]">
           {files.map((file) => (
-            <li key={file.id} className="border border-[var(--hairline)] bg-[var(--panel)] px-4 py-3">
-              <span className="flex min-w-0 items-baseline gap-3">
-                <span className="w-16 shrink-0 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-[var(--fg-faint)]">
-                  {KIND_LABEL[file.kind]}
-                </span>
-                {/* A PDF or an image opens in place, over the dialog;
-                    anything else is a plain download, because previewing
-                    a Word file means asking the browser to guess. */}
+            <li
+              key={file.id}
+              className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-[var(--hairline)] px-4 py-3 last:border-b-0"
+            >
+              <span className="grid size-9 shrink-0 place-items-center rounded-[6px] bg-[var(--color-ink-wash)] text-[var(--fg-dim)]">
+                <Icon name="file" />
+              </span>
+              <span className="min-w-0 flex-1 basis-40">
+                {/* A PDF or an image opens in place, over the dialog; anything
+                    else is a plain download, because previewing a Word file
+                    means asking the browser to guess. */}
                 {file.viewable ? (
                   <button
                     type="button"
                     onClick={() => setPreview(file)}
-                    className="min-w-0 flex-1 truncate text-left text-sm text-[var(--link)] underline underline-offset-4"
+                    className="block max-w-full truncate text-left text-sm font-medium hover:text-[var(--link)]"
                   >
                     {file.name}
                   </button>
                 ) : (
                   <a
                     href={admin.attachmentDownload(file.id)}
-                    className="min-w-0 flex-1 truncate text-left text-sm text-[var(--fg)] underline-offset-4 hover:underline"
+                    className="block max-w-full truncate text-sm font-medium hover:text-[var(--link)]"
                   >
                     {file.name}
                   </a>
                 )}
+                <span className="block text-xs tabular-nums text-[var(--fg-dim)]">
+                  {KIND_LABEL[file.kind]} · {size(file.size)}
+                </span>
               </span>
-              <span className="mt-2 flex items-baseline gap-4 border-t border-[var(--hairline)] pt-2 text-xs">
-                <span className="tabular-nums text-[var(--fg-faint)]">{size(file.size)}</span>
+              <span className="flex items-center gap-4 text-[0.8125rem]">
                 {file.viewable && (
                   <a
                     href={admin.attachmentPreview(file.id)}
                     target="_blank"
                     rel="noreferrer"
-                    className="text-[var(--fg-dim)] hover:text-[var(--fg)]"
+                    className="tap-link text-[var(--link)] hover:underline"
                   >
                     Open ↗
                   </a>
                 )}
-                <a
-                  href={admin.attachmentDownload(file.id)}
-                  className="text-[var(--fg-dim)] hover:text-[var(--fg)]"
-                >
+                <a href={admin.attachmentDownload(file.id)} className="tap-link text-[var(--link)] hover:underline">
                   Download
                 </a>
                 <button
                   type="button"
                   onClick={() => remove(file)}
-                  className="text-[var(--fg-faint)] hover:text-[var(--signal-ink)]"
+                  className="tap-link text-[var(--fg-dim)] hover:text-[var(--signal-ink)]"
                 >
                   Delete
                 </button>

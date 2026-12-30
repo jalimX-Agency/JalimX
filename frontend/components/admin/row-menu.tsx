@@ -38,9 +38,18 @@ function Ellipsis() {
  * The three-dots menu a list row carries: one trigger, the main action
  * first, nothing repeated under the row. 44px to touch on a phone.
  */
-export function RowMenu({ items, label }: { items: RowMenuItem[]; label: string }) {
+export function RowMenu({
+  items,
+  label,
+  trigger: face,
+}: {
+  items: RowMenuItem[];
+  label: string;
+  /** Opens from something else than the three dots; the menu then hangs from its left edge. */
+  trigger?: { content: React.ReactNode; className: string };
+}) {
   const [open, setOpen] = useState(false);
-  const [pos, setPos] = useState<{ top: number; right: number } | null>(null);
+  const [pos, setPos] = useState<{ top: number; right?: number; left?: number } | null>(null);
   const wrap = useRef<HTMLSpanElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -58,18 +67,20 @@ export function RowMenu({ items, label }: { items: RowMenuItem[]; label: string 
     };
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        // Before a dialog around it hears the key and closes as well.
+        e.preventDefault();
         e.stopPropagation();
         close(true);
       }
     };
     const settle = () => setOpen(false);
     document.addEventListener("mousedown", away);
-    document.addEventListener("keydown", key);
+    document.addEventListener("keydown", key, true);
     window.addEventListener("scroll", settle, true);
     window.addEventListener("resize", settle);
     return () => {
       document.removeEventListener("mousedown", away);
-      document.removeEventListener("keydown", key);
+      document.removeEventListener("keydown", key, true);
       window.removeEventListener("scroll", settle, true);
       window.removeEventListener("resize", settle);
     };
@@ -96,7 +107,7 @@ export function RowMenu({ items, label }: { items: RowMenuItem[]; label: string 
     const below = rect.bottom + 6 + height <= window.innerHeight;
     setPos({
       top: below ? rect.bottom + 6 : Math.max(8, rect.top - 6 - height),
-      right: Math.max(8, window.innerWidth - rect.right),
+      ...(face ? { left: rect.left } : { right: Math.max(8, window.innerWidth - rect.right) }),
     });
     setOpen(true);
   }
@@ -111,11 +122,11 @@ export function RowMenu({ items, label }: { items: RowMenuItem[]; label: string 
         title={label}
         aria-haspopup="menu"
         aria-expanded={open}
-        className={`flex size-11 items-center justify-center rounded-[6px] border text-[var(--fg-dim)] hover:border-[var(--fg)] hover:text-[var(--fg)] lg:size-8 ${
+        className={face?.className ?? `flex size-11 items-center justify-center rounded-[6px] border text-[var(--fg-dim)] hover:border-[var(--fg)] hover:text-[var(--fg)] lg:size-8 ${
           open ? "border-[var(--fg)] text-[var(--fg)]" : "border-[var(--hairline)] bg-[var(--panel)]"
         }`}
       >
-        <Ellipsis />
+        {face?.content ?? <Ellipsis />}
       </button>
       {open && pos && (
         <span
@@ -123,7 +134,7 @@ export function RowMenu({ items, label }: { items: RowMenuItem[]; label: string 
           aria-label={label}
           onKeyDown={onMenuKey}
           className="fixed z-40 block min-w-48 overflow-hidden rounded-[6px] border border-[var(--hairline)] bg-[var(--panel)] shadow-[0_2px_10px_rgb(0_0_0/0.10)]"
-          style={{ top: pos.top, right: pos.right }}
+          style={pos}
         >
           {items.map((it, i) => (
             <button

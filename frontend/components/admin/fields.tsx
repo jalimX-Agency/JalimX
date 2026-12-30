@@ -24,15 +24,22 @@ export function Field({
   label,
   hint,
   error,
+  group,
   children,
 }: {
   label: string;
   hint?: string;
   error?: string;
+  /**
+   * For a field made of several controls. A <label> hands every click on its
+   * text to the first button inside it, which then does its thing unasked.
+   */
+  group?: boolean;
   children: React.ReactNode;
 }) {
+  const Box = group ? "div" : "label";
   return (
-    <label className="block min-w-0">
+    <Box className="block min-w-0" {...(group ? { role: "group", "aria-label": label } : {})}>
       <span className="mb-1.5 block text-xs font-medium text-[var(--fg-faint)]">
         {label}
       </span>
@@ -42,7 +49,7 @@ export function Field({
       ) : (
         hint && <span className="mt-1 block text-xs text-[var(--fg-faint)]">{hint}</span>
       )}
-    </label>
+    </Box>
   );
 }
 

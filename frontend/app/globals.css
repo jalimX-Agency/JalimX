@@ -361,9 +361,25 @@
     border-color: var(--color-signal);
   }
 
-  .admin-input:read-only {
+  /* Only where typing is possible: a select and a written-out date match
+     :read-only as well, and looked switched off. */
+  :is(input, textarea).admin-input:read-only {
     color: var(--fg-dim);
     cursor: default;
+  }
+
+  select.admin-input {
+    appearance: none;
+    padding-right: 2rem;
+    text-overflow: ellipsis;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23696d75' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
+    background-position: right 0.6rem center;
+    background-repeat: no-repeat;
+    background-size: 1rem;
+  }
+
+  .admin-ui input:is([type="checkbox"], [type="radio"]) {
+    accent-color: var(--color-jx);
   }
 
   /* A disabled primary action has to stop looking clickable, or people keep

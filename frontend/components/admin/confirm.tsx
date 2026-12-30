@@ -110,14 +110,10 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
         {options && (
           <div className={`border-t-2 ${danger ? "border-[var(--color-signal)]" : "border-[var(--link)]"}`}>
             <div className="px-6 pt-6 pb-5">
-              <p
-                className={`font-mono text-[0.75rem] uppercase tracking-[0.16em] ${
-                  danger ? "text-[var(--signal-ink)]" : "text-[var(--fg-faint)]"
-                }`}
-              >
-                {danger ? "Cannot be undone" : "Check"}
-              </p>
-              <h2 id="confirm-title" className="mt-2 font-display text-xl font-semibold leading-snug text-balance">
+              {danger && (
+                <p className="mb-2 text-xs font-medium text-[var(--signal-ink)]">Cannot be undone</p>
+              )}
+              <h2 id="confirm-title" className="font-display text-lg font-semibold leading-snug text-balance">
                 {options.title}
               </h2>
               {paragraphs.map((p, i) => (
@@ -126,12 +122,12 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
                 </p>
               ))}
             </div>
-            <div className="flex flex-wrap items-center justify-end gap-3 border-t border-[var(--hairline)] px-6 py-4">
+            <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[var(--hairline)] px-6 py-3">
               <button
                 ref={cancelButton}
                 type="button"
                 onClick={() => answer(false)}
-                className="px-4 py-2 text-sm text-[var(--fg-dim)] outline-offset-2 hover:text-[var(--fg)]"
+                className="btn-secondary outline-offset-2"
               >
                 {options.cancelLabel ?? "Cancel"}
               </button>

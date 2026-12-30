@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { DateInput } from "@/components/admin/date-input";
+import { Icon } from "@/components/admin/client-parts";
 import { Field } from "@/components/admin/fields";
 import { useToast } from "@/components/admin/toast";
 import {
@@ -106,17 +107,17 @@ export function AmendForm({
   }
 
   return (
-    <div className="border border-[var(--hairline)] bg-[var(--panel)] p-5">
-      <p className="font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+    <div className="rounded-[6px] border border-[var(--hairline)] bg-[var(--ground)] p-4 [&_.admin-input]:bg-[var(--panel)]">
+      <p className="text-sm font-medium">
         Change {doc.number}: prices and dates
       </p>
-      <p className="mt-2 max-w-[62ch] text-xs text-[var(--fg-dim)]">
+      <p className="mt-1 max-w-[62ch] text-xs text-[var(--fg-dim)]">
         The number stays the same and the change is recorded. If the client already has the old PDF, send them the new one.
       </p>
 
       <ul className="mt-4 flex flex-col gap-3">
         {items.map((item, i) => (
-          <li key={i} className="grid gap-3 sm:grid-cols-[1fr_6rem_9rem_auto] sm:items-end">
+          <li key={i} className="grid grid-cols-[4.5rem_1fr_auto] items-end gap-2 max-sm:[&>:first-child]:col-span-3 sm:grid-cols-[1fr_4rem_7rem_auto]">
             <Field label={i === 0 ? "Line" : ""}>
               <input
                 aria-label={`Line ${i + 1} description`}
@@ -148,9 +149,10 @@ export function AmendForm({
               type="button"
               disabled={items.length === 1}
               onClick={() => setItems((rows) => rows.filter((_, n) => n !== i))}
-              className="pb-2 text-xs text-[var(--fg-faint)] hover:text-[var(--signal-ink)] disabled:opacity-30"
+              aria-label={`Remove line ${i + 1}`}
+              className="grid size-11 place-items-center rounded-[6px] text-[var(--fg-faint)] hover:bg-[var(--color-ink-wash)] hover:text-[var(--signal-ink)] disabled:opacity-30 sm:size-9"
             >
-              Remove
+              <Icon name="remove" className="size-3.5" />
             </button>
           </li>
         ))}
@@ -158,13 +160,13 @@ export function AmendForm({
       <button
         type="button"
         onClick={() => setItems((rows) => [...rows, { description: "", quantity: "1", unit_price: "0" }])}
-        className="mt-3 text-xs text-[var(--link)] hover:underline"
+        className="link-action mt-3 text-[0.8125rem]"
       >
         + Add a line
       </button>
       {errors.items && <p className="mt-2 text-xs text-[var(--signal-ink)]">{errors.items[0]}</p>}
 
-      <div className="mt-5 grid gap-4 sm:grid-cols-4">
+      <div className="mt-5 grid gap-4 sm:grid-cols-2">
         <Field label="Issue date" error={errors.issue_date?.[0]}>
           <DateInput className="admin-input" value={issue} onChange={(e) => setIssue(e.target.value)} />
         </Field>
@@ -208,8 +210,8 @@ export function AmendForm({
               ? `, ${money((total - floor) / 100, doc.currency)} still to pay.`
               : "."}
         </p>
-        <div className="flex items-center gap-3">
-          <button type="button" onClick={onClose} className="px-3 py-2 text-sm text-[var(--fg-dim)] hover:text-[var(--fg)]">
+        <div className="flex items-center gap-2">
+          <button type="button" onClick={onClose} className="btn-secondary">
             Cancel
           </button>
           <button
@@ -258,11 +260,11 @@ export function CreditNoteForm({
   }
 
   return (
-    <div className="border border-[var(--hairline)] bg-[var(--panel)] p-5">
-      <p className="font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+    <div className="rounded-[6px] border border-[var(--hairline)] bg-[var(--ground)] p-4 [&_.admin-input]:bg-[var(--panel)]">
+      <p className="text-sm font-medium">
         Credit note against {doc.number}
       </p>
-      <p className="mt-2 max-w-[62ch] text-xs text-[var(--fg-dim)]">
+      <p className="mt-1 max-w-[62ch] text-xs text-[var(--fg-dim)]">
         A credit note takes money off an invoice that is already issued. It starts as a draft and only counts once you issue it.
       </p>
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -279,7 +281,7 @@ export function CreditNoteForm({
         </Field>
       </div>
       <div className="mt-5 flex items-center justify-end gap-3">
-        <button type="button" onClick={onClose} className="px-3 py-2 text-sm text-[var(--fg-dim)] hover:text-[var(--fg)]">
+        <button type="button" onClick={onClose} className="btn-secondary">
           Cancel
         </button>
         <button
@@ -311,8 +313,8 @@ export function RevisionHistory({ doc }: { doc: BillingDocument }) {
   }, [doc.id, doc.totals.total, doc.due_date]);
 
   return (
-    <div className="border border-[var(--hairline)] bg-[var(--panel)] p-5">
-      <p className="font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+    <div className="rounded-[6px] border border-[var(--hairline)] bg-[var(--ground)] p-4 [&_.admin-input]:bg-[var(--panel)]">
+      <p className="text-sm font-medium">
         Changes to {doc.number}
       </p>
       {error && <p className="mt-3 text-xs text-[var(--signal-ink)]">{error}</p>}

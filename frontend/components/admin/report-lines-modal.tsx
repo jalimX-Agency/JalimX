@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { ClientMark } from "@/components/admin/client-mark";
-import { Modal } from "@/components/admin/modal";
+import { ROW, RowChevron } from "@/components/admin/client-parts";
+import { DIALOG, DIALOG_BODY, DialogFoot, DialogHead, Modal } from "@/components/admin/modal";
 import { admin, isSignedOut, type ReportLine } from "@/lib/admin/client";
 
 /**
@@ -54,11 +55,9 @@ export function ReportLinesModal({
 
   return (
     <Modal open={!!target} onClose={onClose} label={target?.title ?? "Invoices"} wide>
-      <div className="px-5 pt-5 pb-2 sm:px-6">
-        <h2 className="font-display text-xl font-bold tracking-tight">{target?.title}</h2>
-        <p className="mt-1 text-sm text-[var(--fg-dim)]">Issued invoices and credit notes in this stretch.</p>
-      </div>
-      <div className="max-h-[calc(100dvh-14rem)] overflow-y-auto px-5 pb-2 sm:px-6">
+      <div className={DIALOG}>
+      <DialogHead icon="money" title={target?.title} note="Issued invoices and credit notes in this stretch." />
+      <div className={rows?.length ? "min-h-0 flex-1 overflow-y-auto overscroll-contain" : DIALOG_BODY}>
         {error ? (
           <p role="alert" className="py-4 text-sm text-[var(--signal-ink)]">
             {error}
@@ -73,7 +72,7 @@ export function ReportLinesModal({
               <li key={r.id} className="border-b border-[var(--hairline)] last:border-b-0">
                 <Link
                   href={r.client_id ? `/admin/clients/${r.client_id}` : "/admin/invoices"}
-                  className="flex min-h-14 items-center justify-between gap-4 py-2 hover:bg-[var(--color-ink-wash)]"
+                  className={`flex items-center gap-3 sm:gap-4 ${ROW}`}
                 >
                   <ClientMark id={r.client_id} name={r.client} />
                   <span className="min-w-0 flex-1">
@@ -85,7 +84,7 @@ export function ReportLinesModal({
                         </span>
                       )}
                     </span>
-                    <span className="block truncate text-xs text-[var(--fg-faint)]">
+                    <span className="block truncate text-xs text-[var(--fg-dim)]">
                       {day(r.issue_date)} · {r.client || "No client"}
                     </span>
                   </span>
@@ -97,20 +96,18 @@ export function ReportLinesModal({
                       </span>
                     )}
                   </span>
+                  <RowChevron />
                 </Link>
               </li>
             ))}
           </ul>
         )}
       </div>
-      <div className="flex justify-end border-t border-[var(--hairline)] px-5 py-3 sm:px-6">
-        <button
-          type="button"
-          onClick={onClose}
-          className="min-h-11 rounded-[6px] border border-[var(--hairline)] px-4 text-sm"
-        >
+      <DialogFoot>
+        <button type="button" onClick={onClose} className="btn-secondary">
           Close
         </button>
+      </DialogFoot>
       </div>
     </Modal>
   );

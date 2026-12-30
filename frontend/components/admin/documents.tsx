@@ -2,19 +2,24 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { useAdminUser } from "@/app/admin/(panel)/layout";
 import { billedOn } from "@/components/admin/billed";
 import { DateInput } from "@/components/admin/date-input";
 import { useConfirm } from "@/components/admin/confirm";
 import { createDocumentGuarded } from "@/components/admin/guarded-create";
 import { Field } from "@/components/admin/fields";
-import { Modal } from "@/components/admin/modal";
+import { Bar, COLUMN_HEAD, Icon, PANEL, PANEL_HEAD, ROW, RowChevron } from "@/components/admin/client-parts";
+import { Tag } from "@/components/admin/surface";
+import { chip, DIALOG, DIALOG_BODY, DialogFoot, DialogHead, Modal, QUIET_HOT } from "@/components/admin/modal";
 import { AmendForm, CreditNoteForm, RevisionHistory } from "@/components/admin/issued-tools";
-import { confirmOverpayment } from "@/components/admin/record-payment";
+import { PhoneMultiChoice } from "@/components/admin/phone-multi-choice";
+import { PaymentForm, usePaymentConfirmation } from "@/components/admin/record-payment";
+import { RowMenu, type RowMenuItem } from "@/components/admin/row-menu";
 import { useToast } from "@/components/admin/toast";
 import {
   admin,
+  can,
   ApiError,
-  PAYMENT_METHODS,
   type BillingDocument,
   type Client,
   type ClientPhone,
@@ -23,7 +28,6 @@ import {
   type DocumentType,
   type Engagement,
   type LineItemInput,
-  type PaymentMethod,
 } from "@/lib/admin/client";
 import { amountOf, decimal, isAmount } from "@/lib/admin/decimal";
 
@@ -51,7 +55,8 @@ const day = (iso: string | null) =>
       })
     : null;
 
-const today = () => new Date().toISOString().slice(0, 10);
+/** The day here, not in London, written as 2026-12-30. */
+const today = () => new Date().toLocaleDateString("en-CA");
 
 /** The first day of a month, as the API wants it. */
 const monthKey = (d: Date) =>
@@ -82,46 +87,63 @@ function billableMonths(startsOn: string | null): string[] {
 const daysBetween = (from: string, to: string) =>
   Math.round((Date.parse(to) - Date.parse(from)) / 86400000);
 
-/* Chip colours, quietest to loudest: dim rest, blue waiting, green done, orange act. */
-const CHIP_DIM = "bg-[var(--color-ink-wash)] text-[var(--fg-dim)]";
-const CHIP_BLUE = "bg-[var(--color-jx-wash)] text-[var(--link)]";
-const CHIP_GREEN = "bg-[#e8f4ee] text-[#1f7a4d]";
-const CHIP_ORANGE = "bg-[var(--color-signal-wash)] text-[var(--signal-ink)]";
+/** The list lines up in columns once there is room for them. */
+const PAPER_COLUMNS = "gap-x-4 xl:grid-cols-[minmax(0,1fr)_7.5rem_7.5rem_11rem_11rem] xl:gap-x-6";
+
+/* Tones, quietest to loudest: dim rest, blue waiting, green done, orange act. */
+type Tone = "dim" | "blue" | "green" | "signal";
 
 /**
  * What the row says about where the document stands, in time rather than
  * status codes: "8 days late" is information, "Part paid" is a riddle.
  */
-function state(doc: BillingDocument): { label: string; chip: string } {
-  if (doc.status === "draft") return { label: "Draft", chip: CHIP_DIM };
-  if (doc.status === "cancelled") return { label: "Cancelled", chip: CHIP_DIM };
-  if (doc.status === "declined") return { label: "Declined", chip: CHIP_DIM };
-  if (doc.type === "credit_note") return { label: "Credit note", chip: CHIP_BLUE };
+function state(doc: BillingDocument): { label: string; tone: Tone } {
+  if (doc.status === "draft") return { label: "Draft", tone: "dim" };
+  if (doc.status === "cancelled") return { label: "Cancelled", tone: "dim" };
+  if (doc.status === "declined") return { label: "Declined", tone: "dim" };
+  if (doc.type === "credit_note") return { label: "Credit note", tone: "blue" };
   if (doc.type === "quote") {
-    if (doc.status === "accepted") return { label: "Accepted", chip: CHIP_GREEN };
+    if (doc.status === "accepted") return { label: "Accepted", tone: "green" };
     if (doc.issue_date) {
       const days = daysBetween(doc.issue_date, today());
-      return { label: days > 0 ? `Waiting ${days} ${days === 1 ? "day" : "days"}` : "Sent today", chip: CHIP_BLUE };
+      return { label: days > 0 ? `Waiting ${days} ${days === 1 ? "day" : "days"}` : "Sent today", tone: "blue" };
     }
-    return { label: "Sent", chip: CHIP_BLUE };
+    return { label: "Sent", tone: "blue" };
   }
   if (doc.settled) {
     const last = doc.payments[doc.payments.length - 1];
     return {
       label: last ? `Paid ${day(last.paid_on)?.replace(/ \d{4}$/, "") ?? ""}` : "Paid",
-      chip: CHIP_GREEN,
+      tone: "green",
     };
   }
   if (doc.due_date && doc.due_date < today()) {
     const late = daysBetween(doc.due_date, today());
-    return { label: `${late} ${late === 1 ? "day" : "days"} late`, chip: CHIP_ORANGE };
+    return { label: `${late} ${late === 1 ? "day" : "days"} late`, tone: "signal" };
   }
   if (doc.due_date) {
     const left = daysBetween(today(), doc.due_date);
-    if (left === 0) return { label: "Due today", chip: CHIP_ORANGE };
-    return { label: `Due in ${left} ${left === 1 ? "day" : "days"}`, chip: CHIP_DIM };
+    if (left === 0) return { label: "Due today", tone: "signal" };
+    return { label: `Due in ${left} ${left === 1 ? "day" : "days"}`, tone: "dim" };
   }
-  return { label: "Sent", chip: CHIP_DIM };
+  return { label: "Sent", tone: "dim" };
+}
+
+/** The questions this list gets asked. Each paper answers one, a part-paid invoice still "to pay". */
+const PILES = [
+  { key: "due", label: "To pay" },
+  { key: "draft", label: "Drafts" },
+  { key: "quote", label: "Quotes" },
+  { key: "paid", label: "Paid" },
+  { key: "other", label: "Cancelled and credits" },
+] as const;
+type Pile = (typeof PILES)[number]["key"];
+
+function pileOf(doc: BillingDocument): Pile {
+  if (doc.status === "draft") return "draft";
+  if (doc.status === "cancelled" || doc.type === "credit_note") return "other";
+  if (doc.type === "quote") return "quote";
+  return doc.settled ? "paid" : "due";
 }
 
 export function Documents({
@@ -152,6 +174,8 @@ export function Documents({
   const [starting, setStarting] = useState<DocumentType | null>(null);
   const [busy, setBusy] = useState(false);
   const [draftDirty, setDraftDirty] = useState(false);
+  const [pile, setPile] = useState<Pile | null>(null);
+  const mayManage = can(useAdminUser(), "money.manage");
   const toast = useToast();
   const ask = useConfirm();
 
@@ -244,34 +268,36 @@ export function Documents({
     }
   }
 
-  /* The owing figure lives in the page's opening sentence now; this tab
-     just lists the paper. */
-  return (
-    <section className="border border-[var(--hairline)] bg-[var(--panel)]">
-      <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[var(--hairline)] px-5 py-3.5">
-        <h2 className="panel-title">
-          Quotes & invoices
-        </h2>
-        <div className="flex items-center gap-4">
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => setStarting(starting === "quote" ? null : "quote")}
-            className="link-action"
-          >
-            + Quote
-          </button>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => setStarting(starting === "invoice" ? null : "invoice")}
-            className="link-action"
-          >
-            + Invoice
-          </button>
-        </div>
-      </header>
+  const piles = PILES.map((p) => ({ ...p, n: rows.filter((d) => pileOf(d) === p.key).length })).filter((p) => p.n > 0);
+  // A pile that just emptied (its last invoice was paid) shows everything again.
+  const showing = piles.some((p) => p.key === pile) ? pile : null;
+  const listed = showing ? rows.filter((d) => pileOf(d) === showing) : rows;
 
+  return (
+    <section aria-label="Quotes and invoices" className={PANEL}>
+      <header className={`${PANEL_HEAD} ${rows.length === 0 ? "hidden" : ""}`}>
+        <h2 className="panel-title">Quotes & invoices</h2>
+        {/* Only once there is something to sort through. */}
+        {rows.length > 3 && piles.length > 1 && (
+          <div role="group" aria-label="Show" className="flex flex-wrap gap-1.5">
+            {[{ key: null, label: "All", n: rows.length }, ...piles].map((p) => (
+              <button
+                key={p.label}
+                type="button"
+                aria-pressed={showing === p.key}
+                onClick={() => setPile(p.key)}
+                className={`min-h-9 rounded-full border px-3 text-xs tabular-nums sm:min-h-7 ${
+                  showing === p.key
+                    ? "border-[var(--link)] bg-[var(--color-jx-wash)] text-[var(--link)]"
+                    : "border-[var(--hairline)] text-[var(--fg-dim)] hover:text-[var(--fg)]"
+                }`}
+              >
+                {p.label} {p.n}
+              </button>
+            ))}
+          </div>
+        )}
+      </header>
 
       {starting && (
         <Starter
@@ -286,64 +312,82 @@ export function Documents({
       )}
 
       {rows.length === 0 && !starting ? (
-        <p className="px-5 py-8 text-sm text-[var(--fg-faint)]">
-          Nothing billed yet. A quote first if they asked for one, an invoice
-          when the work is agreed.
-        </p>
+        <div className="flex flex-col items-center px-5 py-12 text-center">
+          <span className="grid size-11 place-items-center rounded-full bg-[var(--color-jx-wash)] text-[var(--link)]">
+            <Icon name="money" className="size-5" />
+          </span>
+          <p className="mt-3 text-sm font-medium">Nothing billed yet</p>
+          {mayManage && (
+            <div className="mt-4 flex flex-wrap justify-center gap-2">
+              <button type="button" onClick={() => setStarting("invoice")} className="btn-primary">
+                First invoice
+              </button>
+              <button type="button" onClick={() => setStarting("quote")} className="btn-secondary">
+                Quote first
+              </button>
+            </div>
+          )}
+        </div>
       ) : (
-        <ul>
-          {rows.map((doc) => {
-            const s = state(doc);
-            const partPaid =
-              doc.type === "invoice" && !doc.settled && Number(doc.totals.paid) > 0;
-            return (
-              <li key={doc.id} className="border-t border-[var(--hairline)]">
-                <button
-                  type="button"
-                  onClick={() => setOpen(doc.id)}
-                  className="flex w-full flex-wrap items-baseline justify-between gap-x-6 gap-y-1 px-5 py-4 text-left hover:bg-[color-mix(in_oklab,var(--fg)_3%,transparent)]"
-                >
-                  <span className="min-w-0">
-                    <span className="block text-sm font-medium">
-                      {doc.number ?? (doc.type === "invoice" ? "Invoice" : doc.type === "credit_note" ? "Credit note" : "Quote")}
-                      {doc.subject ? (
-                        <span className="font-normal text-[var(--fg-dim)]"> · {doc.subject}</span>
-                      ) : null}
+        <>
+          {listed.length > 0 && (
+            <div aria-hidden="true" className={`hidden xl:grid ${PAPER_COLUMNS} ${COLUMN_HEAD}`}>
+              <span>Document</span>
+              <span>Issued</span>
+              <span>Due</span>
+              <span className="text-right">Amount</span>
+              <span>Status</span>
+            </div>
+          )}
+          <ul>
+            {listed.map((doc) => {
+              const s = state(doc);
+              const partPaid = doc.type === "invoice" && !doc.settled && Number(doc.totals.paid) > 0;
+              const name =
+                doc.number ??
+                (doc.type === "invoice" ? "Invoice" : doc.type === "credit_note" ? "Credit note" : "Quote");
+              const due = doc.type === "invoice" ? day(doc.due_date) : null;
+              return (
+                <li key={doc.id} className="border-t border-[var(--hairline)] first:border-t-0">
+                  <button
+                    type="button"
+                    onClick={() => setOpen(doc.id)}
+                    className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-y-1.5 ${PAPER_COLUMNS} ${ROW}`}
+                  >
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-medium">{name}</span>
+                      {doc.subject && (
+                        <span className="mt-0.5 block truncate text-xs text-[var(--fg-dim)]">{doc.subject}</span>
+                      )}
                     </span>
-                    <span className="mt-1 block text-xs text-[var(--fg-faint)]">
-                      {[
-                        day(doc.issue_date),
-                        doc.type === "invoice" && doc.due_date ? `due ${day(doc.due_date)}` : null,
-                        doc.status === "draft" ? "Not sent yet" : null,
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
+                    <span className="hidden text-sm tabular-nums text-[var(--fg-dim)] xl:block">
+                      {doc.status === "draft" ? "Not sent" : (day(doc.issue_date) ?? "—")}
                     </span>
-                  </span>
-                  <span className="flex shrink-0 flex-col items-end gap-1 text-sm">
-                    {partPaid ? (
-                      <span className="tabular-nums">
-                        {money(doc.totals.due, doc.currency)}{" "}
-                        <span className="text-xs text-[var(--fg-faint)]">
-                          left of {money(doc.totals.total, doc.currency)}
-                        </span>
-                      </span>
-                    ) : (
-                      <span className="tabular-nums text-[var(--fg-dim)]">
-                        {money(doc.totals.total, doc.currency)}
-                      </span>
-                    )}
-                    <span
-                      className={`rounded-full px-2 py-0.5 font-mono text-[0.75rem] uppercase tracking-[0.1em] ${s.chip}`}
-                    >
-                      {s.label}
+                    <span className="hidden text-sm tabular-nums text-[var(--fg-dim)] xl:block">{due ?? "—"}</span>
+                    <span className="text-right text-sm tabular-nums">
+                      {money(partPaid ? doc.totals.due : doc.totals.total, doc.currency)}
+                      {partPaid && (
+                        <>
+                          <span className="block text-xs text-[var(--fg-dim)]">
+                            left of {money(doc.totals.total, doc.currency)}
+                          </span>
+                          <Bar value={Number(doc.totals.paid)} of={Number(doc.totals.total)} className="mt-1" />
+                        </>
+                      )}
                     </span>
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+                    <span className="text-xs tabular-nums text-[var(--fg-dim)] xl:hidden">
+                      {doc.status === "draft" ? "Not sent" : due ? `Due ${due}` : day(doc.issue_date)}
+                    </span>
+                    <span className="flex items-center justify-between gap-3 max-xl:justify-end">
+                      <Tag text={s.label} tone={s.tone} />
+                      <RowChevron />
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </>
       )}
 
       {/* A document opens as a dialog, never as an expanding row: the list
@@ -353,14 +397,19 @@ export function Documents({
         onClose={closeDoc}
         label={openedDoc?.number ?? "Document"}
         wide
+        broad={!!openedDoc?.editable && mayManage}
+        // A draft watches itself (draftDirty); the forms on an issued one do not.
+        guard={!!openedDoc && !openedDoc.editable}
       >
         {openedDoc &&
-          (openedDoc.editable ? (
-            <div>
-              <div className="max-h-[calc(100dvh-10rem)] overflow-y-auto px-6 pt-6">
-                <p className="font-mono text-[0.75rem] uppercase tracking-[0.16em] text-[var(--fg-faint)]">
-                  {openedDoc.type === "quote" ? "Draft quote" : "Draft invoice"}
-                </p>
+          (openedDoc.editable && mayManage ? (
+            <div className={DIALOG}>
+              <DialogHead
+                icon="file"
+                title={openedDoc.type === "quote" ? "Quote" : openedDoc.type === "credit_note" ? "Credit note" : "Invoice"}
+                tag={<Tag text="Draft" tone="dim" />}
+                note={client.name}
+              />
                 <DraftEditor
                   doc={openedDoc}
                   client={client}
@@ -373,10 +422,6 @@ export function Documents({
                     setOpen(null);
                   }}
                 />
-              </div>
-              <p className="border-t border-[var(--hairline)] px-6 py-3 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-[var(--fg-faint)]">
-                Esc closes
-              </p>
             </div>
           ) : (
             <IssuedPanel
@@ -384,6 +429,7 @@ export function Documents({
               clientPhone={client.phone}
               clientPhones={client.phones ?? []}
               clientEmail={client.email}
+              mayManage={mayManage}
               onChanged={replace}
               onCreated={added}
               onDeleted={() => {
@@ -446,11 +492,19 @@ function Starter({
   /* A quote bills nothing; on an invoice, what is already out decides what is offered. */
   const already = billedOn(type === "invoice" && !monthly ? chosen : null, documents);
 
+  // On a phone it opens below the fold, and the button that opened it looks broken.
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // Braces matter: newer browsers return a promise here, which an effect may not.
+    box.current?.scrollIntoView({ block: "nearest" });
+  }, []);
+
   return (
-    <div className="border-b border-[var(--hairline)] bg-[color-mix(in_oklab,var(--fg)_3%,transparent)] px-5 py-5">
-      <p className="font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-dim)]">
-        New {type}
-      </p>
+    <div
+      ref={box}
+      className="scroll-mb-24 border-b border-[var(--hairline)] bg-[color-mix(in_oklab,var(--fg)_3%,transparent)] px-5 py-5"
+    >
+      <h3 className="panel-title">New {type}</h3>
 
       {engagements.length > 0 && (
         <div className="mt-4 max-w-md">
@@ -477,7 +531,7 @@ function Starter({
           disappearing — the answer to "did I bill March?" is the point. */}
       {monthly && budget > 0 && (
         <div className="mt-5">
-          <span className="mb-2 block font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
+          <span className="mb-2 block text-xs font-medium text-[var(--fg-faint)]">
             Which month
           </span>
           <div className="flex flex-wrap gap-2">
@@ -489,14 +543,15 @@ function Starter({
                   type="button"
                   disabled={busy || done}
                   onClick={() => onStart(type, engagementId, "month", key)}
-                  className={`border px-3 py-2 text-sm ${
+                  className={
                     done
-                      ? "border-[var(--hairline)] text-[var(--fg-faint)]"
-                      : "border-[var(--fg)] hover:bg-[var(--fg)] hover:text-[var(--ground)]"
-                  } disabled:cursor-not-allowed`}
+                      ? "inline-flex min-h-9 cursor-default items-center gap-1.5 rounded-[6px] bg-[var(--color-ink-wash)] px-3 text-[0.8125rem] text-[var(--fg-dim)]"
+                      : chip(false)
+                  }
                 >
+                  {done && <Icon name="check" className="size-3.5" />}
                   {monthName(key)}
-                  {done && <span className="ml-2 text-xs">billed</span>}
+                  {done && <span className="text-xs">billed</span>}
                 </button>
               );
             })}
@@ -571,7 +626,7 @@ function Starter({
         <button
           type="button"
           onClick={onCancel}
-          className="px-2 py-2 text-sm text-[var(--fg-dim)] hover:text-[var(--fg)]"
+          className="btn-secondary"
         >
           Cancel
         </button>
@@ -763,7 +818,8 @@ function DraftEditor({
   }
 
   return (
-    <div className="pt-4">
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className={DIALOG_BODY}>
       <div className="grid gap-5 sm:grid-cols-2">
         <Field label="Subject" hint="What this is for, in one line" error={err("subject")}>
           <input
@@ -828,8 +884,8 @@ function DraftEditor({
         </Field>
       </div>
 
-      <div className="mt-6 border border-[var(--hairline)] bg-[var(--panel)]">
-        <div className="hidden border-b border-[var(--hairline)] px-4 py-2 font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-faint)] sm:grid sm:grid-cols-[1fr_5rem_8rem_7rem_2rem] sm:gap-3">
+      <div className="mt-6 overflow-hidden rounded-[6px] border border-[var(--hairline)] bg-[var(--panel)]">
+        <div className="hidden border-b border-[var(--hairline)] bg-[var(--ground)] px-4 py-2 text-xs font-medium text-[var(--fg-faint)] sm:grid sm:grid-cols-[1fr_4.5rem_7.5rem_8rem_2rem] sm:gap-3">
           <span>Description</span>
           <span className="text-right">Qty</span>
           <span className="text-right">Unit price</span>
@@ -850,11 +906,11 @@ function DraftEditor({
           return (
             <div
               key={index}
-              className="grid gap-3 border-b border-[var(--hairline)] px-4 py-3 sm:grid-cols-[1fr_5rem_8rem_7rem_2rem] sm:items-center"
+              className="grid grid-cols-[4.5rem_1fr_auto] items-center gap-3 border-b border-[var(--hairline)] px-4 py-3 sm:grid-cols-[1fr_4.5rem_7.5rem_8rem_2rem] sm:items-center"
             >
               <input
                 autoFocus={index === grown}
-                className="admin-input"
+                className="admin-input max-sm:col-span-3"
                 maxLength={500}
                 aria-label={`Line ${index + 1} description`}
                 placeholder="What they are paying for"
@@ -879,7 +935,7 @@ function DraftEditor({
                 aria-invalid={!!item.unit_price && !isAmount(item.unit_price)}
                 onChange={(e) => setItem(index, { unit_price: e.target.value })}
               />
-              <span className="text-right text-sm tabular-nums text-[var(--fg-dim)]">
+              <span className="text-right text-sm tabular-nums text-[var(--fg-dim)] max-sm:hidden">
                 {c(lineTotal)}
               </span>
               <button
@@ -889,16 +945,16 @@ function DraftEditor({
                   dirty();
                   setInput((i) => ({ ...i, items: i.items.filter((_, n) => n !== index) }));
                 }}
-                className="justify-self-end px-2 text-[var(--fg-faint)] hover:text-[var(--signal-ink)]"
+                className="grid size-11 place-items-center justify-self-end rounded-[6px] text-[var(--fg-faint)] hover:bg-[var(--color-ink-wash)] hover:text-[var(--signal-ink)] sm:size-8"
               >
-                ×
+                <Icon name="remove" className="size-3.5" />
               </button>
             </div>
           );
         })}
 
         <div className="flex flex-wrap items-start justify-between gap-4 px-4 py-3">
-          <div className="flex flex-wrap items-center gap-4">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1.5">
             <button
               type="button"
               onClick={() => {
@@ -915,7 +971,6 @@ function DraftEditor({
                 invoice ends up saying something the client never saw. */}
             {work && (
               <>
-                <span className="text-[var(--fg-faint)]">|</span>
                 <button
                   type="button"
                   onClick={() =>
@@ -928,7 +983,7 @@ function DraftEditor({
                       unit_price: work.budget ?? "0",
                     })
                   }
-                  className="font-mono text-[0.75rem] uppercase tracking-[0.12em] text-[var(--fg-dim)] hover:text-[var(--fg)]"
+                  className="tap-link text-[0.8125rem] text-[var(--fg-dim)] hover:text-[var(--link)]"
                 >
                   + {work.billing === "monthly" ? "The month" : "The whole job"}
                 </button>
@@ -939,7 +994,7 @@ function DraftEditor({
                     onClick={() =>
                       addLine({ description: `${t.name} — ${work.title}`, quantity: "1", unit_price: "0" })
                     }
-                    className="font-mono text-[0.75rem] uppercase tracking-[0.12em] text-[var(--fg-dim)] hover:text-[var(--fg)]"
+                    className="tap-link text-[0.8125rem] text-[var(--fg-dim)] hover:text-[var(--link)]"
                   >
                     + {t.name}
                   </button>
@@ -948,7 +1003,7 @@ function DraftEditor({
             )}
           </div>
 
-          <dl className="min-w-[14rem] text-sm">
+          <dl className="min-w-[14rem] text-sm max-sm:w-full">
             {discount > 0 && (
               <>
                 <div className="flex justify-between gap-6">
@@ -972,7 +1027,7 @@ function DraftEditor({
               <dt className="text-[var(--fg-faint)]">VAT {input.tva_rate || 0}%</dt>
               <dd className="tabular-nums">{c(tva)}</dd>
             </div>
-            <div className="mt-2 flex justify-between gap-6 border-t border-[var(--hairline)] pt-2 font-medium">
+            <div className="mt-2 flex justify-between gap-6 border-t border-[var(--hairline)] pt-2 text-base font-semibold">
               <dt>Total</dt>
               <dd className="tabular-nums">{c(subtotal + tva)}</dd>
             </div>
@@ -1011,48 +1066,28 @@ function DraftEditor({
         </Field>
       </div>
 
-      {/* Always in reach: a long invoice used to hide its own Issue button. */}
-      <div className="sticky bottom-0 z-10 -mx-6 mt-5 flex flex-wrap items-center justify-end gap-3 border-t border-[var(--hairline)] bg-[var(--panel)] px-6 py-3">
-        <div className="flex flex-wrap items-center gap-4">
-          <button
-            type="button"
-            onClick={remove}
-            disabled={busy}
-            className="text-xs text-[var(--fg-dim)] hover:text-[var(--signal-ink)]"
-          >
+      </div>
+      <DialogFoot
+        start={
+          <button type="button" onClick={remove} disabled={busy} className={QUIET_HOT}>
             Delete draft
           </button>
-          <a
-            href={admin.documentPdf(doc.id)}
-            target="_blank"
-            rel="noreferrer"
-            className="px-3 py-2 text-sm text-[var(--fg-dim)] hover:text-[var(--fg)]"
-          >
-            Preview PDF ↗
-          </a>
-          <button
-            type="button"
-            onClick={() => save()}
-            disabled={busy}
-            className="btn-secondary"
-          >
-            {busy ? "Working…" : "Save draft"}
-          </button>
-          <button
-            type="button"
-            onClick={issue}
-            disabled={busy}
-            className="btn-primary"
-          >
-            Issue
-          </button>
-        </div>
-      </div>
+        }
+      >
+        <a href={admin.documentPdf(doc.id)} target="_blank" rel="noreferrer" className={ACT}>
+          <span className="max-sm:hidden">Preview</span> PDF ↗
+        </a>
+        <button type="button" onClick={() => save()} disabled={busy} className={ACT}>
+          {busy ? "Working…" : "Save draft"}
+        </button>
+        <button type="button" onClick={issue} disabled={busy} className={ACT_PRIMARY}>
+          Issue
+        </button>
+      </DialogFoot>
     </div>
   );
 }
 
-/** An issued document: what was sent, and what has come back against it. */
 /**
  * A discount on the whole document: none, a percentage, or a fixed sum.
  * Taken off before VAT, the way a Moroccan invoice shows a "Remise".
@@ -1077,8 +1112,8 @@ function DiscountFields({
 
   return (
     <div className="mt-6 grid gap-5 sm:grid-cols-[auto_10rem_1fr] sm:items-start">
-      <Field label="Discount" hint="Taken off before VAT">
-        <div role="radiogroup" aria-label="Discount" className="flex border border-[var(--hairline)] bg-[var(--panel)]">
+      <Field label="Discount" hint="Taken off before VAT" group>
+        <div role="radiogroup" aria-label="Discount" className="flex gap-2">
           {choices.map((ch) => (
             <button
               key={ch.label}
@@ -1092,11 +1127,7 @@ function DiscountFields({
                     : { discount_type: null, discount_value: null, discount_label: null },
                 )
               }
-              className={`px-3 py-2 text-xs whitespace-nowrap ${
-                kind === ch.value
-                  ? "bg-[var(--fg)] text-[var(--ground)]"
-                  : "text-[var(--fg-dim)] hover:text-[var(--fg)]"
-              }`}
+              className={`whitespace-nowrap ${chip(kind === ch.value)}`}
             >
               {ch.label}
             </button>
@@ -1132,311 +1163,24 @@ function DiscountFields({
 }
 
 /**
- * Which of the client's numbers this send goes to: one, or several at once.
- *
- * An invoice often has to reach two people — the owner and whoever pays — so
- * the field takes a set. It is one line that holds the chosen numbers as
- * slips of paper and a search box after them: type a label ("Accounts") or
- * part of a number, and the list narrows; a click or Enter adds that number to
- * the send, the list stays open for the next one. Each slip comes off with its
- * own × or with Backspace in an empty search. The primary starts on the send,
- * and the whole choice is for this send only, never written back.
- */
-function PhoneMultiChoice({
-  phones,
-  values,
-  onChange,
-}: {
-  phones: ClientPhone[];
-  values: string[];
-  onChange: (numbers: string[]) => void;
-}) {
-  const [query, setQuery] = useState("");
-  const [open, setOpen] = useState(false);
-  const [active, setActive] = useState(0);
-  const [manualOpen, setManualOpen] = useState(phones.length === 0);
-  const [extra, setExtra] = useState("");
-  const boxRef = useRef<HTMLDivElement | null>(null);
-  const inputRef = useRef<HTMLInputElement | null>(null);
-
-  const labelOf = (number: string) => {
-    const phone = phones.find((p) => p.number === number);
-    if (!phone) return "Other";
-    return phone.label || (phone.is_primary ? "Default" : "Number");
-  };
-  const isPrimary = (number: string) =>
-    phones.find((p) => p.number === number)?.is_primary ?? false;
-
-  const needle = query.trim().toLowerCase();
-  const remaining = phones.filter((p) => !values.includes(p.number));
-  const matches = needle
-    ? remaining.filter((p) =>
-        `${labelOf(p.number)} ${p.number}`.toLowerCase().includes(needle)
-      )
-    : remaining;
-
-  // Picking a number takes its row out of the list, and a click whose own row
-  // vanishes mid-dispatch reaches the page a second time, on whatever took its
-  // place — which can be the cross of the chip that just appeared. So the
-  // change waits until the click is over, and a removal is never taken in the
-  // instant after an addition.
-  const justAdded = useRef(0);
-  const afterClick = (change: () => void) => setTimeout(change, 0);
-
-  const add = (number: string) => {
-    const clean = number.trim();
-    if (!clean || values.includes(clean)) return;
-    justAdded.current = Date.now();
-    onChange([...values, clean]);
-    setQuery("");
-    setActive(0);
-  };
-  const remove = (number: string) => {
-    if (Date.now() - justAdded.current < 400) return;
-    onChange(values.filter((v) => v !== number));
-  };
-
-  // A click anywhere else on the page puts the list away.
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (event: MouseEvent) => {
-      if (boxRef.current && !boxRef.current.contains(event.target as Node)) {
-        setOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", onDown);
-    return () => document.removeEventListener("mousedown", onDown);
-  }, [open]);
-
-  return (
-    <div className="flex flex-col gap-2">
-      <div ref={boxRef} className="relative">
-        <div
-          role="group"
-          aria-label="Numbers this invoice goes to"
-          onClick={() => {
-            inputRef.current?.focus();
-            setOpen(true);
-          }}
-          className="flex min-h-[2.6rem] cursor-text flex-wrap items-stretch gap-1.5 border border-[var(--hairline)] bg-[var(--ground)] p-1.5 focus-within:border-[var(--link)]"
-        >
-          {values.map((number) => (
-            <span
-              key={number}
-              className={`inline-flex items-stretch bg-[var(--panel)] ${
-                isPrimary(number)
-                  ? "border border-[var(--link)]"
-                  : "border border-[var(--hairline)]"
-              }`}
-            >
-              <span className="flex flex-col px-2 py-1 leading-tight">
-                <span className="font-mono text-[0.55rem] uppercase tracking-[0.12em] text-[var(--fg-faint)]">
-                  {labelOf(number)}
-                </span>
-                <span className="tabular-nums text-[0.8rem] text-[var(--fg)]">
-                  {number}
-                </span>
-              </span>
-              <button
-                type="button"
-                aria-label={`Remove ${labelOf(number)} ${number} from this send`}
-                onMouseDown={(event) => {
-                  event.stopPropagation();
-                  event.preventDefault();
-                  remove(number);
-                }}
-                className="border-l border-[var(--hairline)] px-1.5 text-sm leading-none text-[var(--fg-faint)] hover:text-[var(--signal-ink)]"
-              >
-                ×
-              </button>
-            </span>
-          ))}
-          <input
-            ref={inputRef}
-            role="combobox"
-            aria-expanded={open}
-            aria-controls="phone-multi-options"
-            aria-autocomplete="list"
-            aria-activedescendant={
-              open && matches[active] ? `phone-multi-option-${active}` : undefined
-            }
-            aria-label="Search the client's numbers by label"
-            className="min-w-[7rem] flex-1 bg-transparent px-1 py-1 text-sm text-[var(--fg)] outline-none placeholder:text-[var(--fg-faint)]"
-            placeholder={values.length ? "Add another…" : "Search by label…"}
-            value={query}
-            onChange={(event) => {
-              setQuery(event.target.value);
-              setActive(0);
-              setOpen(true);
-            }}
-            onFocus={() => setOpen(true)}
-            onKeyDown={(event) => {
-              if (event.key === "ArrowDown") {
-                event.preventDefault();
-                setOpen(true);
-                setActive((i) => Math.min(i + 1, Math.max(matches.length - 1, 0)));
-              } else if (event.key === "ArrowUp") {
-                event.preventDefault();
-                setActive((i) => Math.max(i - 1, 0));
-              } else if (event.key === "Enter") {
-                if (open && matches[active]) {
-                  event.preventDefault();
-                  add(matches[active].number);
-                }
-              } else if (event.key === "Escape") {
-                setOpen(false);
-              } else if (
-                event.key === "Backspace" &&
-                query === "" &&
-                values.length > 0
-              ) {
-                event.preventDefault();
-                remove(values[values.length - 1]);
-              }
-            }}
-          />
-        </div>
-        {open && (
-          <div className="mt-1 border border-[var(--hairline)] bg-[var(--ground)]">
-            <p className="flex items-center justify-between gap-3 border-b border-[var(--hairline)] px-3 py-1.5 font-mono text-[0.55rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
-              <span>
-                {needle
-                  ? `${matches.length} ${matches.length === 1 ? "match" : "matches"}`
-                  : "The client's numbers"}
-              </span>
-              <span>
-                {values.length} of {phones.length} on this send
-              </span>
-            </p>
-            <ul
-              id="phone-multi-options"
-              role="listbox"
-              aria-multiselectable="true"
-              aria-label="The client's numbers"
-              className="max-h-56 overflow-y-auto"
-            >
-              {matches.map((phone, index) => {
-                const on = values.includes(phone.number);
-                return (
-                  <li
-                    key={phone.id ?? phone.number}
-                    id={`phone-multi-option-${index}`}
-                    role="option"
-                    aria-selected={on}
-                    onMouseEnter={() => setActive(index)}
-                    onClick={() => {
-                      const number = phone.number;
-                      afterClick(() => (on ? remove(number) : add(number)));
-                    }}
-                    className={`flex cursor-pointer items-center gap-3 border-l-2 px-3 py-2 ${
-                      index === active
-                        ? "border-[var(--link)] bg-[var(--panel)]"
-                        : "border-transparent"
-                    }`}
-                  >
-                    <span className="w-3 text-center font-mono text-[0.7rem] text-[var(--link)]">
-                      {on ? "✓" : ""}
-                    </span>
-                    <span className="flex-1">
-                      <span className="block font-mono text-[0.55rem] uppercase tracking-[0.12em] text-[var(--fg-faint)]">
-                        {labelOf(phone.number)}
-                        {phone.is_primary ? " · default" : ""}
-                      </span>
-                      <span className="block tabular-nums text-sm text-[var(--fg)]">
-                        {phone.number}
-                      </span>
-                    </span>
-                    <span className="font-mono text-[0.55rem] uppercase tracking-[0.12em] text-[var(--fg-faint)]">
-                      {on ? "remove" : "add"}
-                    </span>
-                  </li>
-                );
-              })}
-              {matches.length === 0 && (
-                <li className="px-3 py-3 text-sm text-[var(--fg-faint)]">
-                  {needle
-                    ? `No number matches “${query.trim()}”.`
-                    : "Every number on file is already on this send."}
-                </li>
-              )}
-            </ul>
-            <div className="border-t border-[var(--hairline)] px-3 py-2">
-              {manualOpen ? (
-                <div className="flex items-center gap-2">
-                  <input
-                    autoFocus
-                    className="admin-input tabular-nums"
-                    inputMode="tel"
-                    maxLength={30}
-                    placeholder="0612345678"
-                    aria-label="Another number to send to"
-                    value={extra}
-                    onChange={(event) => setExtra(event.target.value)}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter" && extra.trim()) {
-                        event.preventDefault();
-                        add(extra);
-                        setExtra("");
-                        setManualOpen(false);
-                      }
-                    }}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (extra.trim()) {
-                        add(extra);
-                        setExtra("");
-                        setManualOpen(false);
-                      }
-                    }}
-                    className="font-mono text-[0.6rem] uppercase tracking-[0.12em] text-[var(--link)]"
-                  >
-                    Add
-                  </button>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setManualOpen(true)}
-                  className="font-mono text-[0.6rem] uppercase tracking-[0.12em] text-[var(--fg-faint)] hover:text-[var(--link)]"
-                >
-                  + A number that is not on file
-                </button>
-              )}
-            </div>
-          </div>
-        )}
-      </div>
-      <p
-        aria-live="polite"
-        className="font-mono text-[0.6rem] uppercase tracking-[0.12em] text-[var(--fg-faint)]"
-      >
-        {values.length === 0
-          ? "Choose at least one number"
-          : phones.length > 0
-            ? `${values.length} of ${phones.length} numbers on this send`
-            : `${values.length} number${values.length > 1 ? "s" : ""} on this send`}
-      </p>
-    </div>
-  );
-}
-
-/**
  * The issued invoice, sent to the client on WhatsApp with the same PDF as
  * "Open the PDF". The number defaults to the client's and can be changed
  * for this one send — to the person who actually pays, say.
  */
 function SendInvoiceOnWhatsApp({
+  open,
+  setOpen,
   doc,
   clientPhone,
   clientPhones,
 }: {
+  /** One way of sending is open at a time: two Send buttons is one too many. */
+  open: boolean;
+  setOpen: (open: boolean) => void;
   doc: BillingDocument;
   clientPhone: string | null;
   clientPhones: ClientPhone[];
 }) {
-  const [open, setOpen] = useState(false);
   const [to, setTo] = useState<string[]>([]);
   // The client's numbers can arrive after this panel does, so the primary is
   // put on the send as soon as there is one — and never again once the sender
@@ -1477,12 +1221,14 @@ function SendInvoiceOnWhatsApp({
     setBusy(true);
     const sent: string[] = [];
     const failed: string[] = [];
+    let why = "";
     try {
       for (const number of numbers) {
         try {
           const r = await admin.sendInvoiceWhatsApp(doc.id, number);
           sent.push(r.sent_to);
-        } catch {
+        } catch (e) {
+          if (e instanceof Error) why = e.message;
           failed.push(number);
         }
       }
@@ -1493,13 +1239,12 @@ function SendInvoiceOnWhatsApp({
             ? `${doc.number} sent on WhatsApp to +${sent[0]}.`
             : `${doc.number} sent on WhatsApp to ${sent.length} numbers: ${sent.map((n) => `+${n}`).join(", ")}.`
         );
-        setOpen(false);
+        if (!failed.length) setOpen(false);
       }
       if (failed.length) {
-        toast.error(
-          `${doc.number} did not reach ${failed.join(", ")}. It may still be delivered — check the receipt below.`,
-          "Not sent to every number."
-        );
+        // Those that went are off the list, so Send again only goes to the rest.
+        if (sent.length) setTo(failed);
+        toast.error(`${doc.number} was not sent to ${failed.join(", ")}. ${why}`.trim());
       }
     } finally {
       setBusy(false);
@@ -1508,18 +1253,23 @@ function SendInvoiceOnWhatsApp({
 
   return (
     <div className="contents">
-      {!open ? (
-        <button type="button" onClick={() => setOpen(true)} className={ACT}>
-          Send on WhatsApp
-        </button>
-      ) : (
-        <div className="w-full border border-[var(--hairline)] bg-[var(--panel)] p-4">
-          <p className="font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
-            Send on WhatsApp
-          </p>
-          <div className="mt-3">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-label="Send on WhatsApp"
+        title="Send the PDF to the client"
+        onClick={() => setOpen(!open)}
+        className={`${ACT} ${open ? "border-[var(--link)] bg-[var(--color-jx-wash)] text-[var(--link)]" : ""}`}
+      >
+        <Icon name="chat" className="size-3.5" />
+        WhatsApp
+      </button>
+      {open && (
+        <div className="order-1 w-full rounded-[6px] border border-[var(--hairline)] bg-[var(--ground)] p-4 [&_.admin-input]:bg-[var(--panel)]">
+          <div>
             <Field
               label="To"
+              group
               hint={
                 clientPhones.length > 0
                   ? "One or several of the client's numbers; this choice is for this send only."
@@ -1538,11 +1288,11 @@ function SendInvoiceOnWhatsApp({
               />
             </Field>
           </div>
-          <div className="mt-3 flex items-center justify-end gap-3">
+          <div className="mt-3 flex items-center justify-end gap-2">
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="px-2 py-2 text-sm text-[var(--fg-dim)] hover:text-[var(--fg)]"
+              className="btn-secondary"
             >
               Cancel
             </button>
@@ -1558,14 +1308,14 @@ function SendInvoiceOnWhatsApp({
         </div>
       )}
       {sentTo && (
-        <p className="mt-2 w-full text-xs text-[var(--link)]">
+        <p className="order-2 w-full text-xs text-[var(--link)]">
           Sent on WhatsApp to {sentTo.map((n) => `+${n}`).join(", ")} just now.
         </p>
       )}
       {/* How far the last one got, from WhatsApp's own receipts. */}
       {!sentTo && doc.whatsapp && (
         <p
-          className={`mt-2 w-full text-xs ${doc.whatsapp.status === "failed" ? "text-[var(--signal-ink)]" : "text-[var(--fg-faint)]"}`}
+          className={`order-2 w-full text-xs ${doc.whatsapp.status === "failed" ? "text-[var(--signal-ink)]" : "text-[var(--fg-faint)]"}`}
         >
           Sent on WhatsApp
           {doc.whatsapp.sent_at
@@ -1591,15 +1341,18 @@ function SendInvoiceOnWhatsApp({
  * agency's own address, not to the one it is sent from.
  */
 function SendInvoiceByEmail({
+  open,
+  setOpen,
   doc,
   clientEmail,
   onSent,
 }: {
+  open: boolean;
+  setOpen: (open: boolean) => void;
   doc: BillingDocument;
   clientEmail: string | null;
   onSent: (next: BillingDocument) => void;
 }) {
-  const [open, setOpen] = useState(false);
   const [to, setTo] = useState(clientEmail ?? "");
   const [busy, setBusy] = useState(false);
   const toast = useToast();
@@ -1622,17 +1375,24 @@ function SendInvoiceByEmail({
 
   return (
     <div className="contents">
-      {!open ? (
-        <button type="button" onClick={() => setOpen(true)} className={ACT}>
-          Send by email
-        </button>
-      ) : (
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-label="Send by email"
+        title="Send the PDF to the client"
+        onClick={() => setOpen(!open)}
+        className={`${ACT} ${open ? "border-[var(--link)] bg-[var(--color-jx-wash)] text-[var(--link)]" : ""}`}
+      >
+        <Icon name="mail" className="size-3.5" />
+        Email
+      </button>
+      {open && (
         <form
           onSubmit={(e) => {
             e.preventDefault();
             send();
           }}
-          className="w-full border border-[var(--hairline)] bg-[var(--panel)] p-4"
+          className="order-1 w-full rounded-[6px] border border-[var(--hairline)] bg-[var(--ground)] p-4 [&_.admin-input]:bg-[var(--panel)]"
         >
           <Field
             label="Email the invoice to"
@@ -1648,11 +1408,11 @@ function SendInvoiceByEmail({
             />
           </Field>
           <p className="mt-2 text-xs text-[var(--fg-faint)]">A short message in French, with the invoice PDF attached.</p>
-          <div className="mt-3 flex items-center justify-end gap-3">
+          <div className="mt-3 flex items-center justify-end gap-2">
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="px-2 py-2 text-sm text-[var(--fg-dim)] hover:text-[var(--fg)]"
+              className="btn-secondary"
             >
               Cancel
             </button>
@@ -1663,7 +1423,7 @@ function SendInvoiceByEmail({
         </form>
       )}
       {doc.emailed_at && (
-        <p className="mt-2 w-full text-xs text-[var(--fg-faint)]">
+        <p className="order-2 w-full text-xs text-[var(--fg-dim)]">
           Emailed {day(doc.emailed_at.slice(0, 10))}
           {doc.emailed_to ? ` to ${doc.emailed_to}` : ""}
         </p>
@@ -1680,7 +1440,13 @@ const ACT_HOT =
   "btn-secondary border-[var(--color-signal)] bg-[var(--color-signal-wash)] text-[var(--signal-ink)]";
 
 /** One line that says where an issued document stands, in time. */
-function issuedSentence(doc: BillingDocument): { head: string; hot: boolean; tail: string | null } {
+function issuedSentence(doc: BillingDocument): { head: string; hot: boolean; tail: string | null; when?: string } {
+  if (doc.status === "cancelled") {
+    return { head: "Cancelled.", hot: false, tail: "Nothing is owed on it." };
+  }
+  if (doc.type === "credit_note") {
+    return { head: `${money(doc.totals.total, doc.currency)} credited.`, hot: false, tail: null };
+  }
   if (doc.type === "quote") {
     if (doc.status === "accepted") {
       return { head: `${money(doc.totals.total, doc.currency)} quoted - accepted.`, hot: false, tail: null };
@@ -1719,14 +1485,13 @@ function issuedSentence(doc: BillingDocument): { head: string; hot: boolean; tai
         ? daysBetween(t, doc.due_date) === 0
           ? "due today"
           : `due in ${daysBetween(t, doc.due_date)} days`
-        : "with no due date set";
-  const head = `${money(doc.totals.due, doc.currency)} left of ${money(doc.totals.total, doc.currency)} - ${when}.`;
+        : "no due date set";
   const tail = doc.reminders_sent
     ? `${doc.reminders_sent === 1 ? "One reminder" : `${doc.reminders_sent} reminders`} sent${
         doc.last_reminded_at ? `, last on ${day(doc.last_reminded_at.slice(0, 10))}` : ""
       }, no answer yet.`
     : "No reminder sent yet.";
-  return { head, hot: lateDays > 0, tail };
+  return { head: "", hot: lateDays > 0, tail, when: `${when[0].toUpperCase()}${when.slice(1)}.` };
 }
 
 function IssuedPanel({
@@ -1734,6 +1499,7 @@ function IssuedPanel({
   clientPhone,
   clientPhones,
   clientEmail,
+  mayManage,
   onChanged,
   onCreated,
   onDeleted,
@@ -1742,81 +1508,19 @@ function IssuedPanel({
   clientPhone: string | null;
   clientPhones: ClientPhone[];
   clientEmail: string | null;
+  /** Without it the paper is only read. */
+  mayManage: boolean;
   onChanged: (next: BillingDocument) => void;
   onCreated: (...docs: BillingDocument[]) => void;
   onDeleted: () => void;
 }) {
   const [tool, setTool] = useState<"amend" | "credit" | "history" | null>(null);
-  const [amount, setAmount] = useState(doc.totals.due);
-  const [paidOn, setPaidOn] = useState(today());
-  const [method, setMethod] = useState<PaymentMethod>("transfer");
-  const [reference, setReference] = useState("");
-  // On by default when there is a number to send it to.
-  const [confirmOnWhatsApp, setConfirmOnWhatsApp] = useState(
-    !!clientPhone || clientPhones.length > 0
-  );
-  const [confirmTo, setConfirmTo] = useState<string[]>([]);
-  // The client's numbers can arrive after this form does, so the primary is
-  // put on the confirmation as soon as there is one — and never again once
-  // the sender has made a choice of their own.
-  const picked = useRef(false);
-  useEffect(() => {
-    if (picked.current || confirmTo.length > 0) return;
-    const seed =
-      clientPhones.find((p) => p.is_primary)?.number ??
-      clientPhone ??
-      clientPhones[0]?.number ??
-      null;
-    if (seed) setConfirmTo([seed]);
-  }, [clientPhones, clientPhone, confirmTo.length]);
-  // Email is on by default only when WhatsApp cannot be, so nobody is told twice unasked.
-  const [confirmByEmail, setConfirmByEmail] = useState(!clientPhone && !!clientEmail);
-  const [confirmEmail, setConfirmEmail] = useState(clientEmail ?? "");
+  const [sending, setSending] = useState<"email" | "whatsapp" | null>(null);
   const ask = useConfirm();
   const [busy, setBusy] = useState(false);
   const toast = useToast();
 
-  /**
-   * Tells the client the money arrived. A failure here does not undo the
-   * payment: it is recorded either way, and can be confirmed again from
-   * its row.
-   */
-  async function confirmPayment(paymentId: number, numbers: string[]) {
-    const sent: string[] = [];
-    const failed: string[] = [];
-    for (const number of numbers) {
-      try {
-        const r = await admin.sendPaymentWhatsApp(paymentId, number);
-        onChanged(r.document);
-        sent.push(r.sent_to);
-      } catch {
-        failed.push(number);
-      }
-    }
-    if (sent.length) {
-      toast.success(
-        sent.length === 1
-          ? `Payment confirmation sent on WhatsApp to +${sent[0]}.`
-          : `Payment confirmation sent on WhatsApp to ${sent.length} numbers: ${sent.map((n) => `+${n}`).join(", ")}.`
-      );
-    }
-    if (failed.length) {
-      toast.error(
-        `The confirmation did not reach ${failed.join(", ")}. The payment is recorded either way.`,
-        "Not sent to every number."
-      );
-    }
-  }
-
-  async function confirmPaymentByEmail(paymentId: number, to: string) {
-    try {
-      const r = await admin.sendPaymentEmail(paymentId, to);
-      onChanged(r.document);
-      toast.success(`Payment confirmation emailed to ${r.sent_to}.`);
-    } catch (e) {
-      toast.error(e, "The email confirmation was not sent.");
-    }
-  }
+  const confirm = usePaymentConfirmation(onChanged);
 
   /** `done` is what the alert says once it worked. */
   async function run(work: () => Promise<BillingDocument>, done?: string) {
@@ -1831,184 +1535,38 @@ function IssuedPanel({
     }
   }
 
-  const canBePaid = doc.type === "invoice" && doc.status === "sent" && !doc.settled;
+  const canBePaid = mayManage && doc.type === "invoice" && doc.status === "sent" && !doc.settled;
 
   const typeLabel = doc.type === "quote" ? "Quote" : doc.type === "credit_note" ? "Credit note" : "Invoice";
   const [view, setView] = useState<"doc" | "pay">("doc");
   const s = state(doc);
   const sentence = issuedSentence(doc);
+  const owes = !!sentence.when;
   if (view === "pay") {
     return (
-      <div>
-        <div className="max-h-[calc(100dvh-10rem)] overflow-y-auto px-6 pt-6 pb-4">
-          <p className="font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
-            Record a payment
-          </p>
-          <h3 className="mt-1 font-display text-xl font-semibold tracking-[-0.01em]">
-            {doc.number ?? "Invoice"}
-          </h3>
-          <p className="mt-1 text-sm text-[var(--fg-dim)]">
-            {money(doc.totals.due, doc.currency)} still owed
-          </p>
-          <div className="mt-4 flex flex-col gap-3">
-            <Field label={`Amount (${doc.currency})`}>
-              <input
-                inputMode="decimal"
-                className="admin-input tabular-nums"
-                value={amount}
-                aria-invalid={!!amount && !isAmount(amount)}
-                onChange={(e) => setAmount(e.target.value)}
-              />
-            </Field>
-            <Field label="Date">
-              <DateInput
-                className="admin-input"
-                value={paidOn}
-                onChange={(e) => setPaidOn(e.target.value)}
-              />
-            </Field>
-            <Field label="How">
-              <select
-                className="admin-input"
-                value={method}
-                onChange={(e) => setMethod(e.target.value as PaymentMethod)}
-              >
-                {PAYMENT_METHODS.map((m) => (
-                  <option key={m} value={m}>
-                    {m[0].toUpperCase() + m.slice(1)}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field label="Reference" hint="Cheque number, transfer note">
-              <input
-                className="admin-input"
-                maxLength={120}
-                value={reference}
-                onChange={(e) => setReference(e.target.value)}
-              />
-            </Field>
-            <label className="flex cursor-pointer items-start gap-2 text-xs text-[var(--fg-dim)]">
-              <input
-                type="checkbox"
-                className="mt-0.5"
-                checked={confirmOnWhatsApp}
-                onChange={(e) => setConfirmOnWhatsApp(e.target.checked)}
-              />
-              <span>Confirm it to the client on WhatsApp, with the updated invoice</span>
-            </label>
-            {confirmOnWhatsApp && (
-              <Field
-                label="To"
-                hint={
-                  clientPhones.length > 0
-                    ? "One or several of the client's numbers; this choice is for this confirmation only."
-                    : clientPhone
-                      ? "The client's number; this choice is for this confirmation only."
-                      : "This client has no number on file."
-                }
-              >
-                <PhoneMultiChoice
-                  phones={clientPhones}
-                  values={confirmTo}
-                  onChange={(numbers) => {
-                    picked.current = true;
-                    setConfirmTo(numbers);
-                  }}
-                />
-              </Field>
-            )}
-            <label className="flex cursor-pointer items-start gap-2 text-xs text-[var(--fg-dim)]">
-              <input
-                type="checkbox"
-                className="mt-0.5"
-                checked={confirmByEmail}
-                onChange={(e) => setConfirmByEmail(e.target.checked)}
-              />
-              <span>Confirm it to the client by email, with the updated invoice</span>
-            </label>
-            {confirmByEmail && (
-              <Field label="Email" hint={clientEmail ? undefined : "This client has no email on file."}>
-                <input
-                  className="admin-input"
-                  type="email"
-                  maxLength={190}
-                  value={confirmEmail}
-                  onChange={(e) => setConfirmEmail(e.target.value)}
-                />
-              </Field>
-            )}
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--hairline)] px-6 py-3">
-          <button
-            type="button"
-            onClick={() => setView("doc")}
-            className="text-xs text-[var(--fg-dim)] hover:text-[var(--fg)]"
-          >
-            ← Back to the invoice
-          </button>
-          <button
-            type="button"
-            disabled={busy || amountOf(amount) <= 0 || (confirmOnWhatsApp && confirmTo.filter((n) => n.trim()).length === 0) || (confirmByEmail && !confirmEmail.trim())}
-            onClick={async () => {
-              if (!(await confirmOverpayment(ask, amount, doc.totals.due, doc.currency))) return;
-              const before = new Set(doc.payments.map((p) => p.id));
-              let added: number | null = null;
-              await run(async () => {
-                const next = await admin.addPayment(doc.id, {
-                  amount: decimal(amount),
-                  paid_on: paidOn,
-                  method,
-                  reference: reference || null,
-                });
-                setReference("");
-                setAmount(next.totals.due);
-                added = next.payments.find((p) => !before.has(p.id))?.id ?? null;
-                return next;
-              }, "Payment recorded.");
-              // Refused: the form stays, with what was typed.
-              if (added === null) return;
-              setView("doc");
-              if (added !== null && confirmOnWhatsApp) {
-                setBusy(true);
-                await confirmPayment(added, confirmTo.map((n) => n.trim()).filter(Boolean));
-                setBusy(false);
-              }
-              if (added !== null && confirmByEmail) {
-                setBusy(true);
-                await confirmPaymentByEmail(added, confirmEmail.trim());
-                setBusy(false);
-              }
-            }}
-            className="btn-primary"
-          >
-            {busy ? "Saving…" : "Record it"}
-          </button>
-        </div>
-      </div>
+      <PaymentForm
+        target={{ id: doc.id, number: doc.number, due: doc.totals.due, total: doc.totals.total, currency: doc.currency }}
+        note={doc.number ?? "Invoice"}
+        contact={{ phone: clientPhone, phones: clientPhones, email: clientEmail }}
+        tell
+        leaveLabel="Back"
+        onLeave={() => setView("doc")}
+        onChanged={onChanged}
+        onDone={() => setView("doc")}
+      />
     );
   }
   return (
-    <div>
-      <div className="max-h-[calc(100dvh-10rem)] overflow-y-auto px-6 pt-6 pb-4">
-        <p className="font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">
-          {typeLabel}
-        </p>
-        <h3 className="mt-1 flex flex-wrap items-center gap-3 font-display text-xl font-semibold tracking-[-0.01em]">
-          {doc.number ?? typeLabel}
-          <span
-            className={`rounded-full px-2 py-0.5 font-mono text-[0.75rem] font-normal uppercase tracking-[0.1em] ${s.chip}`}
-          >
-            {s.label}
-          </span>
-        </h3>
-        <p className="mt-1 text-sm text-[var(--fg-dim)]">
-          {[doc.subject, doc.issue_date ? `issued ${day(doc.issue_date)}` : null].filter(Boolean).join(" · ")}
-        </p>
-
-        {doc.client_details_changed && (
-          <div className="border border-[var(--color-signal)] bg-[var(--panel)] p-4 text-xs">
+    <div className={DIALOG}>
+      <DialogHead
+        icon="file"
+        title={doc.number ?? typeLabel}
+        tag={<Tag text={s.label} tone={s.tone} />}
+        note={[typeLabel, doc.subject, doc.issue_date ? `issued ${day(doc.issue_date)}` : null].filter(Boolean).join(" · ")}
+      />
+      <div className={DIALOG_BODY}>
+        {mayManage && doc.client_details_changed && (
+          <div className="mb-4 rounded-[6px] border border-[var(--color-signal)] bg-[var(--color-signal-wash)] p-4 text-[0.8125rem]">
             <p className="text-[var(--fg)]">
               The client&apos;s details changed after this was issued. The PDF still shows the old ones.
             </p>
@@ -2036,12 +1594,31 @@ function IssuedPanel({
           </div>
         )}
 
-        <p className="mt-4 text-sm leading-relaxed">
-          <span className={sentence.hot ? "font-medium text-[var(--signal-ink)]" : "font-medium"}>
-            {sentence.head}
-          </span>
-          {sentence.tail ? <span className="text-[var(--fg-dim)]"> {sentence.tail}</span> : null}
-        </p>
+        {owes ? (
+          <div>
+            <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <span className="font-display text-3xl font-semibold leading-none tabular-nums tracking-[-0.01em]">
+                {Number(doc.totals.due).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                <span className="ml-1.5 font-sans text-sm font-normal text-[var(--fg-dim)]">{doc.currency}</span>
+              </span>
+              <span className="text-sm text-[var(--fg-dim)]">
+                {Number(doc.totals.paid) > 0 ? `left of ${money(doc.totals.total, doc.currency)}` : "to pay"}
+              </span>
+            </p>
+            {Number(doc.totals.paid) > 0 && (
+              <Bar value={Number(doc.totals.paid)} of={Number(doc.totals.total)} className="mt-3 max-w-sm" />
+            )}
+            <p className="mt-2.5 text-sm">
+              <span className={sentence.hot ? "font-medium text-[var(--signal-ink)]" : "font-medium"}>{sentence.when}</span>
+              {sentence.tail ? <span className="text-[var(--fg-dim)]"> {sentence.tail}</span> : null}
+            </p>
+          </div>
+        ) : (
+          <p className="text-sm leading-relaxed">
+            <span className="font-medium">{sentence.head}</span>
+            {sentence.tail ? <span className="text-[var(--fg-dim)]"> {sentence.tail}</span> : null}
+          </p>
+        )}
 
         <div className="mt-4 flex flex-wrap items-center gap-2">
           {canBePaid && (
@@ -2049,7 +1626,7 @@ function IssuedPanel({
               Record a payment
             </button>
           )}
-          {doc.type === "invoice" && doc.status === "sent" && !doc.settled && clientPhone && (
+          {canBePaid && clientPhone && (
             <button
               type="button"
               disabled={busy}
@@ -2072,16 +1649,25 @@ function IssuedPanel({
               Remind{doc.reminders_sent ? ` (${doc.reminders_sent} sent)` : ""}
             </button>
           )}
-          {doc.type === "invoice" && doc.status === "sent" && doc.number && (
+          {mayManage && doc.type === "invoice" && doc.status === "sent" && doc.number && (
             <>
-              <SendInvoiceByEmail doc={doc} clientEmail={clientEmail} onSent={onChanged} />
-              <SendInvoiceOnWhatsApp doc={doc} clientPhone={clientPhone} clientPhones={clientPhones} />
+              <SendInvoiceByEmail
+                open={sending === "email"}
+                setOpen={(o) => setSending(o ? "email" : null)}
+                doc={doc}
+                clientEmail={clientEmail}
+                onSent={onChanged}
+              />
+              <SendInvoiceOnWhatsApp
+                open={sending === "whatsapp"}
+                setOpen={(o) => setSending(o ? "whatsapp" : null)}
+                doc={doc} clientPhone={clientPhone} clientPhones={clientPhones} />
             </>
           )}
           <a href={admin.documentPdf(doc.id)} target="_blank" rel="noreferrer" className={ACT}>
-            Open the PDF ↗
+            PDF ↗
           </a>
-          {doc.type === "quote" && doc.status === "sent" && (
+          {mayManage && doc.type === "quote" && doc.status === "sent" && (
             <>
               <button
                 type="button"
@@ -2105,7 +1691,7 @@ function IssuedPanel({
 
         <div className="mt-5 grid gap-5 sm:grid-cols-[1fr_13rem]">
           <div>
-            <ul className="border border-[var(--hairline)] bg-[var(--panel)]">
+            <ul className="rounded-[6px] border border-[var(--hairline)] bg-[var(--panel)]">
               {doc.items.map((item) => (
                 <li
                   key={item.id}
@@ -2120,113 +1706,6 @@ function IssuedPanel({
               ))}
             </ul>
 
-            {doc.payments.length > 0 && (
-              <ul className="mt-5 text-sm">
-                {doc.payments.map((p) => (
-                  <li
-                    key={p.id}
-                    className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[var(--hairline)] py-2"
-                  >
-                    <span className="text-[var(--fg-dim)]">
-                      {day(p.paid_on)} · {p.method}
-                      {p.reference ? ` · ${p.reference}` : ""}
-                    </span>
-                    <span className="flex flex-wrap items-baseline gap-x-4 gap-y-1 whitespace-nowrap">
-                      <span className="tabular-nums">{money(p.amount, doc.currency)}</span>
-                      {p.whatsapp_sent_at ? (
-                        <span
-                          className="text-xs text-[#1f7a4d]"
-                          title={`Confirmed on WhatsApp ${new Date(p.whatsapp_sent_at).toLocaleString("en-GB")}`}
-                        >
-                          ✓ WhatsApp
-                        </span>
-                      ) : (
-                        clientPhone && (
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={async () => {
-                              if (
-                                !(await ask({
-                                  title: "Confirm this payment on WhatsApp?",
-                                  body: [
-                                    `To ${clientPhone}: “payment of ${money(p.amount, doc.currency)} received”, with the invoice as it now stands attached.`,
-                                  ],
-                                  confirmLabel: "Send",
-                                }))
-                              ) {
-                                return;
-                              }
-                              setBusy(true);
-                              await confirmPayment(p.id, [clientPhone]);
-                              setBusy(false);
-                            }}
-                            className="text-xs text-[var(--link)] hover:underline disabled:opacity-40"
-                          >
-                            Confirm on WhatsApp
-                          </button>
-                        )
-                      )}
-                      {p.emailed_at ? (
-                        <span
-                          className="text-xs text-[#1f7a4d]"
-                          title={`Confirmed by email ${new Date(p.emailed_at).toLocaleString("en-GB")}`}
-                        >
-                          ✓ Email
-                        </span>
-                      ) : (
-                        clientEmail &&
-                        doc.status === "sent" && (
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={async () => {
-                              if (
-                                !(await ask({
-                                  title: "Confirm this payment by email?",
-                                  body: [
-                                    `To ${clientEmail}: “payment of ${money(p.amount, doc.currency)} received”, with the invoice as it now stands attached.`,
-                                  ],
-                                  confirmLabel: "Send",
-                                }))
-                              ) {
-                                return;
-                              }
-                              setBusy(true);
-                              await confirmPaymentByEmail(p.id, clientEmail);
-                              setBusy(false);
-                            }}
-                            className="text-xs text-[var(--link)] hover:underline disabled:opacity-40"
-                          >
-                            Confirm by email
-                          </button>
-                        )
-                      )}
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={async () => {
-                          if (
-                            await ask({
-                              title: `Remove the payment of ${money(p.amount, doc.currency)}?`,
-                              body: `Received ${day(p.paid_on)} by ${p.method}. ${doc.number ?? "The invoice"} goes back to being owed that much.`,
-                              confirmLabel: "Remove payment",
-                              cancelLabel: "Keep it",
-                              tone: "danger",
-                            })
-                          ) {
-                            await run(() => admin.removePayment(p.id), "Payment removed.");
-                          }
-                        }}
-                        className="text-xs text-[var(--fg-faint)] hover:text-[var(--signal-ink)]"
-                      >
-                        Remove
-                      </button>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
           </div>
           <dl className="text-sm">
             {Number(doc.totals.discount) > 0 && (
@@ -2281,9 +1760,118 @@ function IssuedPanel({
           </dl>
         </div>
 
-        {doc.type === "invoice" && doc.status === "sent" && doc.number && (
-          <details className="mt-5 border-t border-[var(--hairline)] pt-3">
-            <summary className="cursor-pointer text-sm text-[var(--fg-dim)] hover:text-[var(--fg)]">
+        {doc.payments.length > 0 && (
+          <>
+            <h4 className="mt-6 text-sm font-medium">{doc.payments.length === 1 ? "Payment" : "Payments"}</h4>
+            <ul className="mt-2 rounded-[6px] border border-[var(--hairline)] text-sm">
+              {doc.payments.map((p) => {
+                const how = p.method[0].toUpperCase() + p.method.slice(1);
+                const told = [
+                  p.whatsapp_sent_at && { by: "WhatsApp", at: p.whatsapp_sent_at },
+                  p.emailed_at && { by: "Email", at: p.emailed_at },
+                ].filter((x): x is { by: string; at: string } => !!x);
+                const items: RowMenuItem[] = [];
+                if (mayManage && !p.whatsapp_sent_at && clientPhone) {
+                  items.push({
+                    label: "Confirm on WhatsApp",
+                    icon: <Icon name="chat" />,
+                    run: async () => {
+                      if (
+                        !(await ask({
+                          title: "Confirm this payment on WhatsApp?",
+                          body: [
+                            `To ${clientPhone}: “payment of ${money(p.amount, doc.currency)} received”, with the invoice as it now stands attached.`,
+                          ],
+                          confirmLabel: "Send",
+                        }))
+                      )
+                        return;
+                      setBusy(true);
+                      await confirm.onWhatsApp(p.id, [clientPhone]);
+                      setBusy(false);
+                    },
+                  });
+                }
+                if (mayManage && !p.emailed_at && clientEmail && doc.status === "sent") {
+                  items.push({
+                    label: "Confirm by email",
+                    icon: <Icon name="mail" />,
+                    run: async () => {
+                      if (
+                        !(await ask({
+                          title: "Confirm this payment by email?",
+                          body: [
+                            `To ${clientEmail}: “payment of ${money(p.amount, doc.currency)} received”, with the invoice as it now stands attached.`,
+                          ],
+                          confirmLabel: "Send",
+                        }))
+                      )
+                        return;
+                      setBusy(true);
+                      await confirm.byEmail(p.id, clientEmail);
+                      setBusy(false);
+                    },
+                  });
+                }
+                if (mayManage) {
+                  items.push({
+                    label: "Remove payment",
+                    icon: <Icon name="remove" />,
+                    hot: true,
+                    run: async () => {
+                      if (
+                        await ask({
+                          title: `Remove the payment of ${money(p.amount, doc.currency)}?`,
+                          body: `Received ${day(p.paid_on)} by ${p.method}. ${doc.number ?? "The invoice"} goes back to being owed that much.`,
+                          confirmLabel: "Remove payment",
+                          cancelLabel: "Keep it",
+                          tone: "danger",
+                        })
+                      ) {
+                        await run(() => admin.removePayment(p.id), "Payment removed.");
+                      }
+                    },
+                  });
+                }
+                return (
+                  <li
+                    key={p.id}
+                    className="flex min-h-14 items-center gap-3 border-b border-[var(--hairline)] py-2 pl-4 pr-2 last:border-b-0"
+                  >
+                    <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[#e8f4ee] text-[#1f7a4d]">
+                      <Icon name="check" className="size-3.5" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-medium tabular-nums">{money(p.amount, doc.currency)}</span>
+                      <span className="mt-0.5 block break-words text-xs text-[var(--fg-dim)]">
+                        {[day(p.paid_on), how, p.reference].filter(Boolean).join(" · ")}
+                      </span>
+                    </span>
+                    {told.length > 0 && (
+                      <span
+                        className="shrink-0 text-right text-xs text-[#1f7a4d]"
+                        title={told.map((x) => `${x.by}: ${new Date(x.at).toLocaleString("en-GB")}`).join("\n")}
+                      >
+                        Client told
+                        <span className="block text-[var(--fg-dim)]">{told.map((x) => x.by).join(", ")}</span>
+                      </span>
+                    )}
+                    {items.length > 0 && (
+                      <span className={busy ? "pointer-events-none opacity-40" : ""}>
+                        <RowMenu items={items} label={`Actions for the payment of ${money(p.amount, doc.currency)}`} />
+                      </span>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </>
+        )}
+
+        {mayManage && doc.type === "invoice" && doc.status === "sent" && doc.number && (
+          <details className="group mt-5 border-t border-[var(--hairline)] pt-3">
+            <summary className="flex min-h-9 cursor-pointer list-none items-center gap-1.5 text-sm text-[var(--fg-dim)] hover:text-[var(--fg)] [&::-webkit-details-marker]:hidden">
+              <Icon name="chevron" className="size-3.5 transition-transform group-open:rotate-90" />
               Fix this invoice
             </summary>
             <div className="mt-3 flex flex-wrap gap-2">
@@ -2320,7 +1908,7 @@ function IssuedPanel({
                     );
                   }
                 }}
-                className="border border-[var(--hairline)] px-3 py-2 text-left text-xs hover:border-[var(--fg)] disabled:opacity-40"
+                className={chip(false)}
               >
                 Cancel it and start a new one
               </button>
@@ -2343,8 +1931,11 @@ function IssuedPanel({
           </div>
         )}
 
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          {doc.status !== "cancelled" ? (
+      </div>
+      {mayManage && (
+        <DialogFoot
+          start={
+          doc.status !== "cancelled" ? (
             <button
               type="button"
               disabled={busy}
@@ -2360,14 +1951,13 @@ function IssuedPanel({
                   run(() => admin.setDocumentStatus(doc.id, "cancelled"), `${doc.number ?? "It"} is cancelled.`);
                 }
               }}
-              className="text-xs text-[var(--fg-dim)] hover:text-[var(--signal-ink)]"
+              className={QUIET_HOT}
             >
               Cancel this {doc.type}
             </button>
-          ) : (
-            <span />
-          )}
-
+          ) : null
+          }
+        >
           {/* Deleting an issued document leaves a hole in the numbering,
               so the question says exactly that, and exactly what else
               disappears with it. */}
@@ -2405,15 +1995,12 @@ function IssuedPanel({
                 );
               }
             }}
-            className="text-xs text-[var(--fg-faint)] hover:text-[var(--signal-ink)]"
+            className={QUIET_HOT}
           >
             Delete
           </button>
-        </div>
-      </div>
-      <p className="border-t border-[var(--hairline)] px-6 py-3 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-[var(--fg-faint)]">
-        Esc closes
-      </p>
+        </DialogFoot>
+      )}
     </div>
   );
 }
@@ -2432,9 +2019,7 @@ function ToolButton({
       type="button"
       onClick={onClick}
       aria-expanded={active}
-      className={`border px-3 py-2 text-left text-xs hover:border-[var(--fg)] ${
-        active ? "border-[var(--fg)]" : "border-[var(--hairline)]"
-      }`}
+      className={chip(active)}
     >
       {children}
     </button>

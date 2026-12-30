@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-import { Modal } from "@/components/admin/modal";
+import { chip, DIALOG, DialogFoot, DialogHead, Modal } from "@/components/admin/modal";
 import { RowMenu } from "@/components/admin/row-menu";
 import { useToast } from "@/components/admin/toast";
 import { admin, type MyShare, type WorkPerson, type WorkTeam } from "@/lib/admin/client";
@@ -26,7 +26,7 @@ export function AvatarStack({ team, onOpen }: { team: WorkTeam | null; onOpen: (
           <span
             key={p.id}
             title={p.name}
-            className="grid size-7 place-items-center rounded-[4px] border border-[var(--hairline)] bg-[var(--panel)] font-mono text-[0.75rem] text-[var(--link)]"
+            className="grid size-7 place-items-center rounded-full border border-[var(--hairline)] bg-[var(--color-jx-wash)] font-mono text-[0.75rem] text-[var(--link)]"
           >
             {initial(p.name)}
           </span>
@@ -45,7 +45,7 @@ const RANK: Record<Lvl, number> = { none: 0, see: 1, manage: 2 };
 /** One None / View / Edit choice. Levels above the role's ceiling are greyed. */
 function Levels({ label, hint, value, max, options, onChange, note }: { label: string; hint: string; value: Lvl; max: Lvl; options: Lvl[]; onChange: (l: Lvl) => void; note?: string }) {
   return (
-    <div className="border-b border-[var(--hairline)] px-5 py-4 last:border-b-0">
+    <div className="border-b border-[var(--hairline)] px-4 sm:px-6 py-4 last:border-b-0">
       <div className="flex items-baseline justify-between gap-3">
         <b className="text-sm font-semibold">{label}</b>
         <span className="text-xs text-[var(--fg-dim)]">{hint}</span>
@@ -61,9 +61,7 @@ function Levels({ label, hint, value, max, options, onChange, note }: { label: s
               aria-checked={value === o}
               disabled={off}
               onClick={() => onChange(o)}
-              className={`min-h-11 flex-1 rounded-[6px] border px-3 text-sm disabled:opacity-40 ${
-                value === o ? "border-[var(--link)] bg-[color-mix(in_oklab,var(--link)_8%,transparent)] font-medium" : "border-[var(--hairline)] text-[var(--fg-dim)]"
-              }`}
+              className={`flex-1 ${chip(value === o)}`}
             >
               {WORD[o]}
             </button>
@@ -87,7 +85,7 @@ function Chips({ p }: { p: WorkPerson }) {
       {items.map(([n, l]) => (
         <span
           key={n}
-          className={`rounded-[4px] border px-1.5 font-mono text-[0.75rem] ${
+          className={`rounded-[4px] border px-1.5 text-xs ${
             l === "none" ? "border-[var(--hairline)] text-[var(--fg-faint)] line-through" : "border-[var(--link)] text-[var(--link)]"
           }`}
         >
@@ -146,11 +144,12 @@ export function WorkTeamPanel({
   const onlyOwner = team.team.every((p) => p.source === "owner");
 
   return (
-    <div className="flex-1 overflow-y-auto px-5 py-5 sm:px-6">
+    <div className="flex-1 overflow-y-auto px-4 py-5 sm:px-6">
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-        <p className="max-w-[48ch] text-sm text-[var(--fg-dim)]">
-          People who see this work, its tasks and its files. The owner always sees everything.
-        </p>
+        <div>
+          <h4 className="panel-title">Team</h4>
+          <p className="text-[0.8125rem] text-[var(--fg-dim)]">Who sees this work, its tasks and its files</p>
+        </div>
         <button
           type="button"
           className="btn-primary"
@@ -165,12 +164,12 @@ export function WorkTeamPanel({
         </button>
       </div>
 
-      <ul className="mt-5 border border-[var(--hairline)] bg-[var(--panel)]">
+      <ul className="mt-4 overflow-hidden rounded-[6px] border border-[var(--hairline)] bg-[var(--panel)]">
         {team.team.map((p) => (
-          <li key={p.id} className="flex min-h-16 items-center gap-3 border-b border-[var(--hairline)] px-3 py-2 last:border-b-0">
+          <li key={p.id} className="flex min-h-16 items-center gap-3 border-b border-[var(--hairline)] px-4 py-2.5 last:border-b-0">
             <span
-              className={`grid size-10 shrink-0 place-items-center rounded-[4px] font-mono text-sm ${
-                p.source === "owner" ? "bg-[var(--color-signal-wash)] text-[var(--signal-ink)]" : "bg-[var(--color-ink-wash)] text-[var(--link)]"
+              className={`grid size-10 shrink-0 place-items-center rounded-[6px] font-mono text-sm ${
+                p.source === "owner" ? "bg-[var(--color-jx-wash)] text-[var(--link)]" : "bg-[var(--color-ink-wash)] text-[var(--link)]"
               }`}
             >
               {initial(p.name)}
@@ -195,7 +194,7 @@ export function WorkTeamPanel({
             {p.source === "work" && (
               <button
                 type="button"
-                className="min-h-11 rounded-[6px] border border-[var(--hairline)] px-3 text-sm"
+                className="btn-secondary"
                 onClick={() => {
                   setDraft({ level: p.level ?? "see", tasks: p.tasks ?? p.level ?? "see", files: p.files ?? p.level ?? "see", share: p.share ? String(p.share) : "" });
                   setEditing(p.id);
@@ -227,19 +226,13 @@ export function WorkTeamPanel({
 
       <Modal open={editedPerson !== null} onClose={() => setEditing(null)} label="What this person can do on this work">
         {editedPerson && (
-          <>
-            <div className="flex items-center justify-between border-b border-[var(--hairline)] px-5 py-4">
-              <div className="min-w-0">
-                <h3 className="truncate font-display text-lg font-semibold">{editedPerson.name} on this work</h3>
-                <p className="truncate text-xs text-[var(--fg-dim)]">
-                  {editedPerson.role} · the role sets the top level
-                </p>
-              </div>
-              <button type="button" onClick={() => setEditing(null)} aria-label="Close" className="grid size-11 place-items-center text-xl text-[var(--fg-dim)]">
-                ×
-              </button>
-            </div>
-            <div className="max-h-[60dvh] overflow-y-auto">
+          <div className={DIALOG}>
+            <DialogHead
+              icon="person"
+              title={editedPerson.name}
+              note={`${editedPerson.role} · the role sets the top level`}
+            />
+            <div className="min-h-0 flex-1 overflow-y-auto">
               <Levels label="The work itself" hint="name, notes, status" value={draft.level} max="manage" options={["see", "manage"]} onChange={(l) => setDraft((d) => ({ ...d, level: l as "see" | "manage" }))} />
               <Levels
                 label="Tasks"
@@ -260,7 +253,7 @@ export function WorkTeamPanel({
                 note={editedPerson.max?.files !== "manage" ? `Edit is off: ${editedPerson.name}'s role allows files up to ${WORD[editedPerson.max?.files ?? "none"]}.` : undefined}
               />
               {team?.shares?.supported && (
-                <div className="border-b border-[var(--hairline)] px-5 py-4">
+                <div className="border-b border-[var(--hairline)] px-4 sm:px-6 py-4">
                   <div className="flex items-baseline justify-between gap-3">
                     <b className="text-sm font-semibold">Share of the price</b>
                     <span className="text-xs text-[var(--fg-dim)]">paid when the client has paid in full</span>
@@ -288,9 +281,7 @@ export function WorkTeamPanel({
                         aria-checked={team.shares?.basis === b}
                         disabled={busy}
                         onClick={() => run(() => admin.setShareBasis(workId, b), b === "net" ? "Shares now come off the price less costs." : "Shares now come off the price.")}
-                        className={`min-h-11 flex-1 rounded-[6px] border px-3 text-sm ${
-                          team.shares?.basis === b ? "border-[var(--link)] bg-[color-mix(in_oklab,var(--link)_8%,transparent)] font-medium" : "border-[var(--hairline)] text-[var(--fg-dim)]"
-                        }`}
+                        className={`flex-1 ${chip(team.shares?.basis === b)}`}
                       >
                         {b === "price" ? "Of the price" : "Of price less costs"}
                       </button>
@@ -303,12 +294,12 @@ export function WorkTeamPanel({
                 </div>
               )}
               {editedPerson.share ? (
-                <div className="border-t border-[var(--hairline)] px-5 py-4" data-testid="payout">
+                <div className="border-t border-[var(--hairline)] px-4 sm:px-6 py-4" data-testid="payout">
                   <b className="text-sm font-semibold">Payout</b>
                   {editedPerson.paid_out_at ? (
                     <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
                       <p className="text-sm text-[var(--fg-dim)]">Paid out on {editedPerson.paid_out_at}. This is a note only: no money moves from here.</p>
-                      <button type="button" disabled={busy} className="min-h-11 rounded-[6px] border border-[var(--hairline)] px-4 text-sm" onClick={() => run(() => admin.setWorkLevel(workId, editedPerson.id, { paid: false }), "Payout note removed.")}>
+                      <button type="button" disabled={busy} className="btn-secondary" onClick={() => run(() => admin.setWorkLevel(workId, editedPerson.id, { paid: false }), "Payout note removed.")}>
                         Undo
                       </button>
                     </div>
@@ -324,10 +315,10 @@ export function WorkTeamPanel({
                   )}
                 </div>
               ) : null}
-              <p className="px-5 py-3 text-xs text-[var(--fg-faint)]">Passwords (Logins) stay separate: set them per person in Settings, Team.</p>
+              <p className="px-4 sm:px-6 py-3 text-xs text-[var(--fg-faint)]">Passwords (Logins) stay separate: set them per person in Settings, Team.</p>
             </div>
-            <div className="flex justify-end gap-2 px-5 py-4">
-              <button type="button" className="min-h-11 rounded-[6px] border border-[var(--hairline)] px-4 text-sm" onClick={() => setEditing(null)}>
+            <DialogFoot>
+              <button type="button" className="btn-secondary" onClick={() => setEditing(null)}>
                 Cancel
               </button>
               <button
@@ -340,31 +331,27 @@ export function WorkTeamPanel({
               >
                 Save
               </button>
-            </div>
-          </>
+            </DialogFoot>
+          </div>
         )}
       </Modal>
 
       <Modal open={adding} onClose={() => setAdding(false)} label="Add people to this work">
-        <div className="flex items-center justify-between border-b border-[var(--hairline)] px-5 py-4">
-          <h3 className="font-display text-lg font-semibold">Add people to this work</h3>
-          <button type="button" onClick={() => setAdding(false)} aria-label="Close" className="grid size-11 place-items-center text-xl text-[var(--fg-dim)]">
-            ×
-          </button>
-        </div>
-        <ul className="max-h-[50dvh] overflow-y-auto">
+        <div className={DIALOG}>
+        <DialogHead icon="team" title="Add people to this work" />
+        <ul className="min-h-0 flex-1 overflow-y-auto">
           {team.candidates.map((c) => {
             const on = picked.includes(c.id);
             return (
               <li key={c.id}>
-                <label className="flex min-h-14 cursor-pointer items-center gap-3 border-b border-[var(--hairline)] px-5 py-2">
+                <label className="flex min-h-14 cursor-pointer items-center gap-3 border-b border-[var(--hairline)] px-4 sm:px-6 py-2">
                   <input
                     type="checkbox"
                     checked={on}
                     onChange={() => setPicked((p) => (on ? p.filter((id) => id !== c.id) : [...p, c.id]))}
                     className="size-5 accent-[var(--link)]"
                   />
-                  <span className="grid size-9 shrink-0 place-items-center rounded-[4px] bg-[var(--color-ink-wash)] font-mono text-sm text-[var(--link)]">{initial(c.name)}</span>
+                  <span className="grid size-9 shrink-0 place-items-center rounded-[6px] bg-[var(--color-ink-wash)] font-mono text-sm text-[var(--link)]">{initial(c.name)}</span>
                   <span className="min-w-0">
                     <span className="block truncate text-sm font-medium">{c.name}</span>
                     <span className="block truncate text-xs text-[var(--fg-dim)]">{c.role ?? c.email}</span>
@@ -374,7 +361,7 @@ export function WorkTeamPanel({
             );
           })}
         </ul>
-        <div className="flex items-center gap-2 px-5 pt-4" role="radiogroup" aria-label="What they can do">
+        <div className="flex items-center gap-2 px-4 sm:px-6 pt-4" role="radiogroup" aria-label="What they can do">
           {(["see", "manage"] as const).map((l) => (
             <button
               key={l}
@@ -382,17 +369,15 @@ export function WorkTeamPanel({
               role="radio"
               aria-checked={level === l}
               onClick={() => setLevel(l)}
-              className={`min-h-11 flex-1 rounded-[6px] border px-3 text-sm ${
-                level === l ? "border-[var(--link)] bg-[color-mix(in_oklab,var(--link)_8%,transparent)] font-medium" : "border-[var(--hairline)] text-[var(--fg-dim)]"
-              }`}
+              className={`flex-1 ${chip(level === l)}`}
             >
               {LEVEL_LABEL[l]}
             </button>
           ))}
         </div>
-        <p className="px-5 pt-2 text-xs text-[var(--fg-faint)]">You can change this later, person by person.</p>
-        <div className="flex justify-end gap-2 px-5 py-4">
-          <button type="button" className="min-h-11 rounded-[6px] border border-[var(--hairline)] px-4 text-sm" onClick={() => setAdding(false)}>
+        <p className="px-4 sm:px-6 pb-4 pt-2 text-xs text-[var(--fg-faint)]">You can change this later, person by person.</p>
+        <DialogFoot>
+          <button type="button" className="btn-secondary" onClick={() => setAdding(false)}>
             Cancel
           </button>
           <button
@@ -405,6 +390,7 @@ export function WorkTeamPanel({
           >
             {picked.length ? `Add ${picked.length} ${picked.length === 1 ? "person" : "people"}` : "Add"}
           </button>
+        </DialogFoot>
         </div>
       </Modal>
     </div>
@@ -424,7 +410,7 @@ export function MyShareLine({ workId }: { workId: number }) {
   if (!share) return null;
   return (
     <span>
-      <span className="block font-mono text-[0.75rem] uppercase tracking-[0.14em] text-[var(--fg-faint)]">Your share</span>
+      <span className="block text-xs text-[var(--fg-dim)]">Your share</span>
       <span className="mt-0.5 block text-sm tabular-nums">
         {share.percent}% · {share.amount.toLocaleString("en-GB", { maximumFractionDigits: 2 })} MAD{" "}
         <span className={share.owed ? "text-[var(--link)]" : "text-[var(--fg-faint)]"}>{share.owed ? "owed" : "after the client pays in full"}</span>
