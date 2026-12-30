@@ -5,6 +5,8 @@ import { useEffect, useMemo, useState } from "react";
 import { DateInput } from "@/components/admin/date-input";
 import { ClientMark } from "@/components/admin/client-mark";
 import { useAdminUser } from "@/app/admin/(panel)/layout";
+import { Bar, PANEL, PANEL_HEAD, ROW, RowChevron } from "@/components/admin/client-parts";
+import { chip } from "@/components/admin/modal";
 import { MoneyTabs } from "@/components/admin/money-tabs";
 import { ExpenseModal } from "@/components/admin/expense-modal";
 import { ReportLinesModal, type LinesTarget } from "@/components/admin/report-lines-modal";
@@ -177,7 +179,7 @@ export default function ReportsPage() {
           <button
             type="button"
             onClick={csv}
-            className="hidden min-h-11 rounded-[6px] border border-[var(--hairline)] bg-[var(--panel)] px-4 text-sm font-medium sm:inline-flex sm:items-center"
+            className="btn-secondary hidden sm:inline-flex"
           >
             Download CSV
           </button>
@@ -193,7 +195,7 @@ export default function ReportsPage() {
         </div>
       </div>
 
-      <div className="-mx-1 mt-5 flex gap-1.5 overflow-x-auto px-1 pb-1" role="radiogroup" aria-label="Period">
+      <div className="-mx-1 mt-5 flex gap-2 overflow-x-auto px-1 pb-1" role="radiogroup" aria-label="Period">
         {PERIODS.map(([key, label]) => (
           <button
             key={key}
@@ -201,11 +203,7 @@ export default function ReportsPage() {
             role="radio"
             aria-checked={period === key}
             onClick={() => pick(key)}
-            className={`min-h-11 shrink-0 rounded-[6px] border px-3.5 text-sm font-medium ${
-              period === key
-                ? "border-[var(--link)] bg-[var(--color-jx-wash)] text-[var(--link)]"
-                : "border-[var(--hairline)] bg-[var(--panel)] text-[var(--fg-dim)]"
-            }`}
+            className={`${chip(period === key)} shrink-0 max-sm:min-h-11`}
           >
             {label}
           </button>
@@ -240,7 +238,7 @@ export default function ReportsPage() {
         </div>
       ) : report && s ? (
         <div className={`mt-4 transition-opacity ${loading ? "opacity-60" : ""}`}>
-          <div className={`grid grid-cols-2 gap-3 ${num(s.team_paid) > 0 ? "lg:grid-cols-5" : "lg:grid-cols-4"}`}>
+          <div className={`grid grid-cols-2 gap-px overflow-hidden rounded-[6px] border border-[var(--hairline)] bg-[var(--hairline)] ${num(s.team_paid) > 0 ? "lg:grid-cols-5" : "lg:grid-cols-4"}`}>
             <Kpi label="Billed" value={s.billed} prev={s.previous.billed} />
             <Kpi label="Collected" value={s.collected} prev={s.previous.collected} />
             {/* Shares paid to the team came in from the client but are not yours. */}
@@ -248,20 +246,19 @@ export default function ReportsPage() {
               <Kpi label="Paid to the team" value={s.team_paid} prev={s.previous.team_paid ?? "0"} costly />
             )}
             <Kpi label="Expenses" value={s.expenses} prev={s.previous.expenses} costly />
-            <div className="rounded-[6px] border border-[var(--fg)] bg-[var(--fg)] p-4 text-[var(--ground)]">
-              <p className="text-xs text-[color-mix(in_oklab,var(--ground)_65%,transparent)]">
-                {s.registered
-                  ? "Profit (VAT left out)"
-                  : num(s.team_paid) > 0
-                    ? "Profit (collected − team − expenses)"
-                    : "Profit (collected − expenses)"}
+            {/* The answer of the page: the one cell that is filled. */}
+            <div className={`bg-[var(--color-jx-wash)] px-4 py-3 sm:px-5 sm:py-4 ${num(s.team_paid) > 0 ? "max-lg:col-span-2" : ""}`}>
+              <p className="text-xs text-[var(--fg-dim)]">
+                Profit{" "}
+                {s.registered ? "(VAT left out)" : num(s.team_paid) > 0 ? "(collected − team − expenses)" : "(collected − expenses)"}
               </p>
-              <p className="mt-1.5 font-display text-2xl font-bold tabular-nums">
-                {whole(num(s.profit))} <small className="font-mono text-xs font-medium opacity-60">MAD</small>
+              <p
+                className={`mt-1 font-display text-xl font-semibold leading-tight tabular-nums sm:text-2xl ${num(s.profit) < 0 ? "text-[var(--signal-ink)]" : ""}`}
+              >
+                {whole(num(s.profit))}
+                <span className="ml-1 font-sans text-xs font-normal text-[var(--fg-dim)]">MAD</span>
               </p>
-              <p className="mt-0.5 font-mono text-xs tabular-nums text-[#9cc7e6]">
-                Still owed to you: {whole(num(s.owed))} MAD
-              </p>
+              <p className="mt-1 text-xs tabular-nums text-[var(--fg-dim)]">{whole(num(s.owed))} still owed to you</p>
             </div>
           </div>
 
@@ -299,6 +296,7 @@ export default function ReportsPage() {
 
           <Card
             className="mt-3"
+            flush
             title="Expenses"
             hint={expenses && expenses.total > expenses.rows.length ? `Latest ${expenses.rows.length} of ${expenses.total}` : undefined}
             action={
@@ -318,7 +316,7 @@ export default function ReportsPage() {
             }
           >
             {expenses && expenses.rows.length === 0 ? (
-              <div className="py-6 text-center">
+              <div className="px-4 py-8 text-center">
                 <p className="text-sm text-[var(--fg-dim)]">
                   {category ? "No expense in this category for this stretch." : "No expenses recorded for this stretch."}
                 </p>
@@ -340,24 +338,19 @@ export default function ReportsPage() {
                       type="button"
                       disabled={!mayManage}
                       onClick={() => setEditing({ expense: e })}
-                      className="grid min-h-14 w-full grid-cols-[3.75rem_minmax(0,1fr)_auto] items-center gap-3 py-2 text-left enabled:hover:bg-[var(--color-ink-wash)]"
+                      className={`grid grid-cols-[3.25rem_minmax(0,1fr)_auto_auto] items-center gap-3 ${ROW}`}
                     >
-                      <span className="font-mono text-xs text-[var(--fg-faint)]">{dayName(e.spent_on)}</span>
+                      <span className="text-xs tabular-nums text-[var(--fg-dim)]">{dayName(e.spent_on)}</span>
                       <span className="min-w-0">
                         <span className="block truncate text-sm font-medium">{e.title}</span>
-                        <span
-                          className={`mt-0.5 inline-block rounded-[4px] border px-2 text-xs ${
-                            e.repeats
-                              ? "border-[#cfe1f0] bg-[var(--color-jx-wash)] text-[var(--link)]"
-                              : "border-[var(--hairline)] bg-[var(--ground)] text-[var(--fg-dim)]"
-                          }`}
-                        >
+                        <span className="mt-0.5 block text-xs text-[var(--fg-dim)]">
                           {e.category_label}
                           {e.repeats ? " · monthly" : ""}
                           {num(e.tva_rate) > 0 ? ` · VAT ${num(e.tva_rate)}%${e.tva_deductible ? "" : " not deducted"}` : ""}
                         </span>
                       </span>
-                      <span className="font-mono text-sm tabular-nums">−{cents(e.amount)}</span>
+                      <span className="text-sm tabular-nums">−{cents(e.amount)}</span>
+                      {mayManage && <RowChevron />}
                     </button>
                   </li>
                 ))}
@@ -366,9 +359,9 @@ export default function ReportsPage() {
           </Card>
 
           <div className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-3 lg:grid-cols-2">
-            <Card title="By month" hint="Tap a month to see its invoices.">
+            <Card flush title="By month" hint="Tap a month to see its invoices.">
               {report.by_month.length === 0 ? (
-                <p className="py-4 text-sm text-[var(--fg-dim)]">Nothing billed in this stretch.</p>
+                <p className="px-4 py-5 text-sm text-[var(--fg-dim)] sm:px-5">Nothing billed in this stretch.</p>
               ) : (
                 <ul>
                   {report.by_month.map((row) => (
@@ -383,9 +376,9 @@ export default function ReportsPage() {
                 </ul>
               )}
             </Card>
-            <Card title="By client" hint="Tap a client to see what they owe.">
+            <Card flush title="By client" hint="Tap a client to see what they owe.">
               {report.by_client.length === 0 ? (
-                <p className="py-4 text-sm text-[var(--fg-dim)]">Nothing billed in this stretch.</p>
+                <p className="px-4 py-5 text-sm text-[var(--fg-dim)] sm:px-5">Nothing billed in this stretch.</p>
               ) : (
                 <ul>
                   {report.by_client.map((row) => (
@@ -439,13 +432,14 @@ function Kpi({ label, value, prev, costly }: { label: string; value: string; pre
   // More spending is the thing to notice; more income is plain good news.
   const warn = pct !== null && (costly ? pct > 0 : pct < 0);
   return (
-    <div className="rounded-[6px] border border-[var(--hairline)] bg-[var(--panel)] p-4">
+    <div className="bg-[var(--panel)] px-4 py-3 sm:px-5 sm:py-4">
       <p className="text-xs text-[var(--fg-dim)]">{label}</p>
-      <p className="mt-1.5 font-display text-2xl font-bold tabular-nums">
-        {whole(num(value))} <small className="font-mono text-xs font-medium text-[var(--fg-faint)]">MAD</small>
+      <p className="mt-1 font-display text-xl font-semibold leading-tight tabular-nums sm:text-2xl">
+        {whole(num(value))}
+        <span className="ml-1 font-sans text-xs font-normal text-[var(--fg-dim)]">MAD</span>
       </p>
-      <p className={`mt-0.5 font-mono text-xs tabular-nums ${warn ? "text-[var(--signal-ink)]" : "text-[var(--link)]"}`}>
-        {pct === null ? "No earlier figure" : `${pct > 0 ? "+" : ""}${pct}% vs previous period`}
+      <p className={`mt-1 text-xs tabular-nums ${warn ? "text-[var(--signal-ink)]" : "text-[var(--fg-dim)]"}`}>
+        {pct === null ? "Nothing to compare with" : `${pct > 0 ? "+" : ""}${pct}% vs previous period`}
       </p>
     </div>
   );
@@ -478,13 +472,8 @@ function CatRow({ label, amount, share, width, grey }: { label: string; amount: 
   return (
     <div className="grid min-h-9 grid-cols-[6.5rem_minmax(0,1fr)_4rem] items-center gap-2.5 py-0.5 sm:grid-cols-[8.5rem_1fr_5.5rem]">
       <span className="text-sm leading-tight">{label}</span>
-      <span className="h-2.5 overflow-hidden rounded-[3px] bg-[var(--hairline)]">
-        <i
-          className="block h-full"
-          style={{ width: `${Math.max(width, 2)}%`, background: grey ? "#aeb2b8" : "var(--color-jx)" }}
-        />
-      </span>
-      <span className="text-right font-mono text-[0.8125rem] tabular-nums">
+      <Bar value={Math.max(width, 2)} of={100} className={grey ? "opacity-50 grayscale" : ""} />
+      <span className="text-right text-[0.8125rem] tabular-nums">
         {whole(amount)}
         <em className="ml-1.5 hidden font-normal not-italic text-[var(--fg-faint)] sm:inline">{Math.round(share)}%</em>
       </span>
@@ -497,24 +486,27 @@ function Card({
   hint,
   action,
   className = "",
+  flush,
   children,
 }: {
   title: string;
   hint?: string;
   action?: React.ReactNode;
   className?: string;
+  /** The rows run to the edges. */
+  flush?: boolean;
   children: React.ReactNode;
 }) {
   return (
-    <section className={`rounded-[6px] border border-[var(--hairline)] bg-[var(--panel)] p-4 ${className}`}>
-      <header className="mb-2 flex flex-wrap items-center justify-between gap-3">
+    <section className={`${PANEL} ${className}`}>
+      <header className={PANEL_HEAD}>
         <div>
-          <h2 className="font-display text-base font-bold">{title}</h2>
-          {hint && <p className="text-[0.8125rem] text-[var(--fg-dim)]">{hint}</p>}
+          <h2 className="panel-title">{title}</h2>
+          {hint && <p className="text-xs text-[var(--fg-dim)]">{hint}</p>}
         </div>
         {action}
       </header>
-      {children}
+      {flush ? children : <div className="p-4 sm:p-5">{children}</div>}
     </section>
   );
 }
@@ -526,15 +518,18 @@ function Line({ mark, title, billed, collected, onOpen }: { mark?: React.ReactNo
       <button
         type="button"
         onClick={onOpen}
-        className="flex min-h-14 w-full items-center justify-between gap-4 py-2 text-left hover:bg-[var(--color-ink-wash)]"
+        className={`flex items-center justify-between gap-4 ${ROW}`}
       >
         <span className="flex min-w-0 items-center gap-2.5">
           {mark}
           <span className="min-w-0 truncate text-sm">{title}</span>
         </span>
-        <span className="shrink-0 text-right">
-          <span className="block font-mono text-sm tabular-nums">{billed}</span>
-          <span className="block font-mono text-xs tabular-nums text-[var(--fg-faint)]">{collected} in</span>
+        <span className="flex shrink-0 items-center gap-3 text-right tabular-nums">
+          <span>
+            <span className="block text-sm">{billed}</span>
+            <span className="mt-0.5 block text-xs text-[var(--fg-dim)]">{collected} in</span>
+          </span>
+          <RowChevron />
         </span>
       </button>
     </li>

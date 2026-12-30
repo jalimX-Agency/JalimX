@@ -12,13 +12,14 @@ import { Bar, COLUMN_HEAD, Icon, PANEL, PANEL_HEAD, ROW, RowChevron } from "@/co
 import { Tag } from "@/components/admin/surface";
 import { chip, DIALOG, DIALOG_BODY, DialogFoot, DialogHead, Modal, QUIET_HOT } from "@/components/admin/modal";
 import { AmendForm, CreditNoteForm, RevisionHistory } from "@/components/admin/issued-tools";
-import { confirmOverpayment } from "@/components/admin/record-payment";
+import { PhoneMultiChoice } from "@/components/admin/phone-multi-choice";
+import { PaymentForm, usePaymentConfirmation } from "@/components/admin/record-payment";
+import { RowMenu, type RowMenuItem } from "@/components/admin/row-menu";
 import { useToast } from "@/components/admin/toast";
 import {
   admin,
   can,
   ApiError,
-  PAYMENT_METHODS,
   type BillingDocument,
   type Client,
   type ClientPhone,
@@ -27,7 +28,6 @@ import {
   type DocumentType,
   type Engagement,
   type LineItemInput,
-  type PaymentMethod,
 } from "@/lib/admin/client";
 import { amountOf, decimal, isAmount } from "@/lib/admin/decimal";
 
@@ -1163,287 +1163,6 @@ function DiscountFields({
 }
 
 /**
- * Which of the client's numbers this send goes to: one, or several at once.
- *
- * An invoice often has to reach two people — the owner and whoever pays — so
- * the field takes a set. It is one line that holds the chosen numbers as
- * slips of paper and a search box after them: type a label ("Accounts") or
- * part of a number, and the list narrows; a click or Enter adds that number to
- * the send, the list stays open for the next one. Each slip comes off with its
- * own × or with Backspace in an empty search. The primary starts on the send,
- * and the whole choice is for this send only, never written back.
- */
-function PhoneMultiChoice({
-  phones,
-  values,
-  onChange,
-}: {
-  phones: ClientPhone[];
-  values: string[];
-  onChange: (numbers: string[]) => void;
-}) {
-  const [query, setQuery] = useState("");
-  const [open, setOpen] = useState(false);
-  const [active, setActive] = useState(0);
-  const [manualOpen, setManualOpen] = useState(phones.length === 0);
-  const [extra, setExtra] = useState("");
-  const boxRef = useRef<HTMLDivElement | null>(null);
-  const inputRef = useRef<HTMLInputElement | null>(null);
-
-  const labelOf = (number: string) => {
-    const phone = phones.find((p) => p.number === number);
-    if (!phone) return "Other";
-    return phone.label || (phone.is_primary ? "Default" : "Number");
-  };
-
-  const needle = query.trim().toLowerCase();
-  const remaining = phones.filter((p) => !values.includes(p.number));
-  const matches = needle
-    ? remaining.filter((p) =>
-        `${labelOf(p.number)} ${p.number}`.toLowerCase().includes(needle)
-      )
-    : remaining;
-
-  // Picking a number takes its row out of the list, and a click whose own row
-  // vanishes mid-dispatch reaches the page a second time, on whatever took its
-  // place — which can be the cross of the chip that just appeared. So the
-  // change waits until the click is over, and a removal is never taken in the
-  // instant after an addition.
-  const justAdded = useRef(0);
-  const afterClick = (change: () => void) => setTimeout(change, 0);
-
-  const add = (number: string) => {
-    const clean = number.trim();
-    if (!clean || values.includes(clean)) return;
-    justAdded.current = Date.now();
-    onChange([...values, clean]);
-    setQuery("");
-    setActive(0);
-  };
-  const remove = (number: string) => {
-    if (Date.now() - justAdded.current < 400) return;
-    onChange(values.filter((v) => v !== number));
-  };
-
-  // A click anywhere else on the page puts the list away.
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (event: MouseEvent) => {
-      if (boxRef.current && !boxRef.current.contains(event.target as Node)) {
-        setOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", onDown);
-    return () => document.removeEventListener("mousedown", onDown);
-  }, [open]);
-
-  return (
-    <div className="flex flex-col gap-2">
-      <div ref={boxRef} className="relative">
-        <div
-          role="group"
-          aria-label="Numbers this invoice goes to"
-          onClick={() => {
-            inputRef.current?.focus();
-            setOpen(true);
-          }}
-          className="flex min-h-[2.6rem] cursor-text flex-wrap items-stretch gap-1.5 rounded-[6px] border border-[var(--hairline)] bg-[var(--panel)] p-1.5 focus-within:border-[var(--link)]"
-        >
-          {values.map((number) => (
-            <span
-              key={number}
-              className="inline-flex items-stretch overflow-hidden rounded-[4px] border border-[color-mix(in_oklab,var(--link)_35%,var(--hairline))] bg-[var(--color-jx-wash)]"
-            >
-              <span className="flex flex-col px-2 py-1 leading-tight">
-                <span className="text-xs text-[var(--fg-dim)]">
-                  {labelOf(number)}
-                </span>
-                <span className="tabular-nums text-[0.8rem] text-[var(--fg)]">
-                  {number}
-                </span>
-              </span>
-              <button
-                type="button"
-                aria-label={`Remove ${labelOf(number)} ${number} from this send`}
-                onMouseDown={(event) => {
-                  event.stopPropagation();
-                  event.preventDefault();
-                  remove(number);
-                }}
-                className="grid w-8 place-items-center text-[var(--fg-dim)] hover:text-[var(--signal-ink)]"
-              >
-                <Icon name="remove" className="size-3" />
-              </button>
-            </span>
-          ))}
-          <input
-            ref={inputRef}
-            role="combobox"
-            aria-expanded={open}
-            aria-controls="phone-multi-options"
-            aria-autocomplete="list"
-            aria-activedescendant={
-              open && matches[active] ? `phone-multi-option-${active}` : undefined
-            }
-            aria-label="Search the client's numbers by label"
-            className="min-w-[7rem] flex-1 bg-transparent px-1 py-1 text-sm text-[var(--fg)] outline-none placeholder:text-[var(--fg-faint)]"
-            placeholder={values.length ? "Add another…" : "Search by label…"}
-            value={query}
-            onChange={(event) => {
-              setQuery(event.target.value);
-              setActive(0);
-              setOpen(true);
-            }}
-            onFocus={() => setOpen(true)}
-            onKeyDown={(event) => {
-              if (event.key === "ArrowDown") {
-                event.preventDefault();
-                setOpen(true);
-                setActive((i) => Math.min(i + 1, Math.max(matches.length - 1, 0)));
-              } else if (event.key === "ArrowUp") {
-                event.preventDefault();
-                setActive((i) => Math.max(i - 1, 0));
-              } else if (event.key === "Enter") {
-                if (open && matches[active]) {
-                  event.preventDefault();
-                  add(matches[active].number);
-                }
-              } else if (event.key === "Escape") {
-                setOpen(false);
-              } else if (
-                event.key === "Backspace" &&
-                query === "" &&
-                values.length > 0
-              ) {
-                event.preventDefault();
-                remove(values[values.length - 1]);
-              }
-            }}
-          />
-        </div>
-        {open && (
-          <div className="mt-1 overflow-hidden rounded-[6px] border border-[var(--hairline)] bg-[var(--panel)]">
-            <p className="flex items-center justify-between gap-3 border-b border-[var(--hairline)] px-3 py-1.5 text-xs text-[var(--fg-dim)]">
-              <span>
-                {needle
-                  ? `${matches.length} ${matches.length === 1 ? "match" : "matches"}`
-                  : "The client's numbers"}
-              </span>
-              <span>
-                {values.length} of {phones.length} on this send
-              </span>
-            </p>
-            <ul
-              id="phone-multi-options"
-              role="listbox"
-              aria-multiselectable="true"
-              aria-label="The client's numbers"
-              className="max-h-56 overflow-y-auto"
-            >
-              {matches.map((phone, index) => {
-                const on = values.includes(phone.number);
-                return (
-                  <li
-                    key={phone.id ?? phone.number}
-                    id={`phone-multi-option-${index}`}
-                    role="option"
-                    aria-selected={on}
-                    onMouseEnter={() => setActive(index)}
-                    onClick={() => {
-                      const number = phone.number;
-                      afterClick(() => (on ? remove(number) : add(number)));
-                    }}
-                    className={`flex min-h-11 cursor-pointer items-center gap-3 px-3 py-2 ${index === active ? "bg-[var(--color-ink-wash)]" : ""}`}
-                  >
-                    <span className="w-3 text-center font-mono text-xs text-[var(--link)]">
-                      {on ? "✓" : ""}
-                    </span>
-                    <span className="flex-1">
-                      <span className="block text-xs text-[var(--fg-dim)]">
-                        {labelOf(phone.number)}
-                        {phone.is_primary ? " · default" : ""}
-                      </span>
-                      <span className="block tabular-nums text-sm text-[var(--fg)]">
-                        {phone.number}
-                      </span>
-                    </span>
-                    <span className="text-xs text-[var(--fg-dim)]">
-                      {on ? "remove" : "add"}
-                    </span>
-                  </li>
-                );
-              })}
-              {matches.length === 0 && (
-                <li className="px-3 py-3 text-sm text-[var(--fg-faint)]">
-                  {needle
-                    ? `No number matches “${query.trim()}”.`
-                    : "Every number on file is already on this send."}
-                </li>
-              )}
-            </ul>
-            <div className="border-t border-[var(--hairline)] px-3 py-2">
-              {manualOpen ? (
-                <div className="flex items-center gap-2">
-                  <input
-                    autoFocus
-                    className="admin-input tabular-nums"
-                    inputMode="tel"
-                    maxLength={30}
-                    placeholder="0612345678"
-                    aria-label="Another number to send to"
-                    value={extra}
-                    onChange={(event) => setExtra(event.target.value)}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter" && extra.trim()) {
-                        event.preventDefault();
-                        add(extra);
-                        setExtra("");
-                        setManualOpen(false);
-                      }
-                    }}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (extra.trim()) {
-                        add(extra);
-                        setExtra("");
-                        setManualOpen(false);
-                      }
-                    }}
-                    className="btn-secondary"
-                  >
-                    Add
-                  </button>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setManualOpen(true)}
-                  className="link-action text-[0.8125rem]"
-                >
-                  + A number that is not on file
-                </button>
-              )}
-            </div>
-          </div>
-        )}
-      </div>
-      <p
-        aria-live="polite"
-        className="text-xs text-[var(--fg-dim)]"
-      >
-        {values.length === 0
-          ? "Choose at least one number"
-          : phones.length > 0
-            ? `${values.length} of ${phones.length} numbers on this send`
-            : `${values.length} number${values.length > 1 ? "s" : ""} on this send`}
-      </p>
-    </div>
-  );
-}
-
-/**
  * The issued invoice, sent to the client on WhatsApp with the same PDF as
  * "Open the PDF". The number defaults to the client's and can be changed
  * for this one send — to the person who actually pays, say.
@@ -1721,7 +1440,13 @@ const ACT_HOT =
   "btn-secondary border-[var(--color-signal)] bg-[var(--color-signal-wash)] text-[var(--signal-ink)]";
 
 /** One line that says where an issued document stands, in time. */
-function issuedSentence(doc: BillingDocument): { head: string; hot: boolean; tail: string | null } {
+function issuedSentence(doc: BillingDocument): { head: string; hot: boolean; tail: string | null; when?: string } {
+  if (doc.status === "cancelled") {
+    return { head: "Cancelled.", hot: false, tail: "Nothing is owed on it." };
+  }
+  if (doc.type === "credit_note") {
+    return { head: `${money(doc.totals.total, doc.currency)} credited.`, hot: false, tail: null };
+  }
   if (doc.type === "quote") {
     if (doc.status === "accepted") {
       return { head: `${money(doc.totals.total, doc.currency)} quoted - accepted.`, hot: false, tail: null };
@@ -1760,14 +1485,13 @@ function issuedSentence(doc: BillingDocument): { head: string; hot: boolean; tai
         ? daysBetween(t, doc.due_date) === 0
           ? "due today"
           : `due in ${daysBetween(t, doc.due_date)} days`
-        : "with no due date set";
-  const head = `${money(doc.totals.due, doc.currency)} left of ${money(doc.totals.total, doc.currency)} - ${when}.`;
+        : "no due date set";
   const tail = doc.reminders_sent
     ? `${doc.reminders_sent === 1 ? "One reminder" : `${doc.reminders_sent} reminders`} sent${
         doc.last_reminded_at ? `, last on ${day(doc.last_reminded_at.slice(0, 10))}` : ""
       }, no answer yet.`
     : "No reminder sent yet.";
-  return { head, hot: lateDays > 0, tail };
+  return { head: "", hot: lateDays > 0, tail, when: `${when[0].toUpperCase()}${when.slice(1)}.` };
 }
 
 function IssuedPanel({
@@ -1792,77 +1516,11 @@ function IssuedPanel({
 }) {
   const [tool, setTool] = useState<"amend" | "credit" | "history" | null>(null);
   const [sending, setSending] = useState<"email" | "whatsapp" | null>(null);
-  const [amount, setAmount] = useState(doc.totals.due);
-  const [paidOn, setPaidOn] = useState(today());
-  const [method, setMethod] = useState<PaymentMethod>("transfer");
-  const [reference, setReference] = useState("");
-  // On by default when there is a number to send it to.
-  const [confirmOnWhatsApp, setConfirmOnWhatsApp] = useState(
-    !!clientPhone || clientPhones.length > 0
-  );
-  const [confirmTo, setConfirmTo] = useState<string[]>([]);
-  // The client's numbers can arrive after this form does, so the primary is
-  // put on the confirmation as soon as there is one — and never again once
-  // the sender has made a choice of their own.
-  const picked = useRef(false);
-  useEffect(() => {
-    if (picked.current || confirmTo.length > 0) return;
-    const seed =
-      clientPhones.find((p) => p.is_primary)?.number ??
-      clientPhone ??
-      clientPhones[0]?.number ??
-      null;
-    if (seed) setConfirmTo([seed]);
-  }, [clientPhones, clientPhone, confirmTo.length]);
-  // Email is on by default only when WhatsApp cannot be, so nobody is told twice unasked.
-  const [confirmByEmail, setConfirmByEmail] = useState(!clientPhone && !!clientEmail);
-  const [confirmEmail, setConfirmEmail] = useState(clientEmail ?? "");
   const ask = useConfirm();
   const [busy, setBusy] = useState(false);
   const toast = useToast();
 
-  /**
-   * Tells the client the money arrived. A failure here does not undo the
-   * payment: it is recorded either way, and can be confirmed again from
-   * its row.
-   */
-  async function confirmPayment(paymentId: number, numbers: string[]) {
-    const sent: string[] = [];
-    const failed: string[] = [];
-    let why = "";
-    for (const number of numbers) {
-      try {
-        const r = await admin.sendPaymentWhatsApp(paymentId, number);
-        onChanged(r.document);
-        sent.push(r.sent_to);
-      } catch (e) {
-        if (e instanceof Error) why = e.message;
-        failed.push(number);
-      }
-    }
-    if (sent.length) {
-      toast.success(
-        sent.length === 1
-          ? `Payment confirmation sent on WhatsApp to +${sent[0]}.`
-          : `Payment confirmation sent on WhatsApp to ${sent.length} numbers: ${sent.map((n) => `+${n}`).join(", ")}.`
-      );
-    }
-    if (failed.length) {
-      toast.error(
-        `The payment is recorded, but the confirmation was not sent to ${failed.join(", ")}. ${why}`.trim(),
-      );
-    }
-  }
-
-  async function confirmPaymentByEmail(paymentId: number, to: string) {
-    try {
-      const r = await admin.sendPaymentEmail(paymentId, to);
-      onChanged(r.document);
-      toast.success(`Payment confirmation emailed to ${r.sent_to}.`);
-    } catch (e) {
-      toast.error(e, "The email confirmation was not sent.");
-    }
-  }
+  const confirm = usePaymentConfirmation(onChanged);
 
   /** `done` is what the alert says once it worked. */
   async function run(work: () => Promise<BillingDocument>, done?: string) {
@@ -1883,155 +1541,19 @@ function IssuedPanel({
   const [view, setView] = useState<"doc" | "pay">("doc");
   const s = state(doc);
   const sentence = issuedSentence(doc);
+  const owes = !!sentence.when;
   if (view === "pay") {
     return (
-      <div className={DIALOG}>
-        <DialogHead
-          icon="money"
-          title="Record a payment"
-          note={`${doc.number ?? "Invoice"} · ${money(doc.totals.due, doc.currency)} still owed`}
-        />
-        <div className={DIALOG_BODY}>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label={`Amount (${doc.currency})`}>
-              <input
-                inputMode="decimal"
-                className="admin-input tabular-nums"
-                value={amount}
-                aria-invalid={!!amount && !isAmount(amount)}
-                onChange={(e) => setAmount(e.target.value)}
-              />
-            </Field>
-            <Field label="Date">
-              <DateInput
-                className="admin-input"
-                value={paidOn}
-                onChange={(e) => setPaidOn(e.target.value)}
-              />
-            </Field>
-            <Field label="How">
-              <select
-                className="admin-input"
-                value={method}
-                onChange={(e) => setMethod(e.target.value as PaymentMethod)}
-              >
-                {PAYMENT_METHODS.map((m) => (
-                  <option key={m} value={m}>
-                    {m[0].toUpperCase() + m.slice(1)}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field label="Reference" hint="Cheque number, transfer note">
-              <input
-                className="admin-input"
-                maxLength={120}
-                value={reference}
-                onChange={(e) => setReference(e.target.value)}
-              />
-            </Field>
-          </div>
-          <fieldset className="mt-6 border-t border-[var(--hairline)] pt-4">
-            <legend className="float-left mb-3 w-full text-sm font-medium">
-              Tell the client
-              <span className="block text-xs font-normal text-[var(--fg-dim)]">With the updated invoice attached</span>
-            </legend>
-            <div className="clear-both flex flex-col gap-3">
-            <label className="flex min-h-9 cursor-pointer items-center gap-2.5 text-sm">
-              <input
-                type="checkbox"
-                checked={confirmOnWhatsApp}
-                onChange={(e) => setConfirmOnWhatsApp(e.target.checked)}
-              />
-              On WhatsApp
-            </label>
-            {confirmOnWhatsApp && (
-              <Field
-                label="To"
-                group
-                hint={
-                  clientPhones.length > 0
-                    ? "One or several of the client's numbers; this choice is for this confirmation only."
-                    : clientPhone
-                      ? "The client's number; this choice is for this confirmation only."
-                      : "This client has no number on file."
-                }
-              >
-                <PhoneMultiChoice
-                  phones={clientPhones}
-                  values={confirmTo}
-                  onChange={(numbers) => {
-                    picked.current = true;
-                    setConfirmTo(numbers);
-                  }}
-                />
-              </Field>
-            )}
-            <label className="flex min-h-9 cursor-pointer items-center gap-2.5 text-sm">
-              <input
-                type="checkbox"
-                checked={confirmByEmail}
-                onChange={(e) => setConfirmByEmail(e.target.checked)}
-              />
-              By email
-            </label>
-            {confirmByEmail && (
-              <Field label="Email" hint={clientEmail ? undefined : "This client has no email on file."}>
-                <input
-                  className="admin-input"
-                  type="email"
-                  maxLength={190}
-                  value={confirmEmail}
-                  onChange={(e) => setConfirmEmail(e.target.value)}
-                />
-              </Field>
-            )}
-            </div>
-          </fieldset>
-        </div>
-        <DialogFoot>
-          <button type="button" onClick={() => setView("doc")} className={ACT}>
-            Back
-          </button>
-          <button
-            type="button"
-            disabled={busy || amountOf(amount) <= 0 || (confirmOnWhatsApp && confirmTo.filter((n) => n.trim()).length === 0) || (confirmByEmail && !confirmEmail.trim())}
-            onClick={async () => {
-              if (!(await confirmOverpayment(ask, amount, doc.totals.due, doc.currency))) return;
-              const before = new Set(doc.payments.map((p) => p.id));
-              let added: number | null = null;
-              await run(async () => {
-                const next = await admin.addPayment(doc.id, {
-                  amount: decimal(amount),
-                  paid_on: paidOn,
-                  method,
-                  reference: reference || null,
-                });
-                setReference("");
-                setAmount(next.totals.due);
-                added = next.payments.find((p) => !before.has(p.id))?.id ?? null;
-                return next;
-              }, "Payment recorded.");
-              // Refused: the form stays, with what was typed.
-              if (added === null) return;
-              setView("doc");
-              if (added !== null && confirmOnWhatsApp) {
-                setBusy(true);
-                await confirmPayment(added, confirmTo.map((n) => n.trim()).filter(Boolean));
-                setBusy(false);
-              }
-              if (added !== null && confirmByEmail) {
-                setBusy(true);
-                await confirmPaymentByEmail(added, confirmEmail.trim());
-                setBusy(false);
-              }
-            }}
-            className="btn-primary"
-          >
-            {busy ? "Saving…" : "Record the payment"}
-          </button>
-        </DialogFoot>
-      </div>
+      <PaymentForm
+        target={{ id: doc.id, number: doc.number, due: doc.totals.due, total: doc.totals.total, currency: doc.currency }}
+        note={doc.number ?? "Invoice"}
+        contact={{ phone: clientPhone, phones: clientPhones, email: clientEmail }}
+        tell
+        leaveLabel="Back"
+        onLeave={() => setView("doc")}
+        onChanged={onChanged}
+        onDone={() => setView("doc")}
+      />
     );
   }
   return (
@@ -2072,12 +1594,31 @@ function IssuedPanel({
           </div>
         )}
 
-        <p className="text-sm leading-relaxed">
-          <span className={sentence.hot ? "font-medium text-[var(--signal-ink)]" : "font-medium"}>
-            {sentence.head}
-          </span>
-          {sentence.tail ? <span className="text-[var(--fg-dim)]"> {sentence.tail}</span> : null}
-        </p>
+        {owes ? (
+          <div>
+            <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <span className="font-display text-3xl font-semibold leading-none tabular-nums tracking-[-0.01em]">
+                {Number(doc.totals.due).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                <span className="ml-1.5 font-sans text-sm font-normal text-[var(--fg-dim)]">{doc.currency}</span>
+              </span>
+              <span className="text-sm text-[var(--fg-dim)]">
+                {Number(doc.totals.paid) > 0 ? `left of ${money(doc.totals.total, doc.currency)}` : "to pay"}
+              </span>
+            </p>
+            {Number(doc.totals.paid) > 0 && (
+              <Bar value={Number(doc.totals.paid)} of={Number(doc.totals.total)} className="mt-3 max-w-sm" />
+            )}
+            <p className="mt-2.5 text-sm">
+              <span className={sentence.hot ? "font-medium text-[var(--signal-ink)]" : "font-medium"}>{sentence.when}</span>
+              {sentence.tail ? <span className="text-[var(--fg-dim)]"> {sentence.tail}</span> : null}
+            </p>
+          </div>
+        ) : (
+          <p className="text-sm leading-relaxed">
+            <span className="font-medium">{sentence.head}</span>
+            {sentence.tail ? <span className="text-[var(--fg-dim)]"> {sentence.tail}</span> : null}
+          </p>
+        )}
 
         <div className="mt-4 flex flex-wrap items-center gap-2">
           {canBePaid && (
@@ -2219,117 +1760,113 @@ function IssuedPanel({
           </dl>
         </div>
 
-            {doc.payments.length > 0 && (
-              <>
-              <h4 className="mt-5 text-sm font-medium">Payments</h4>
-              <ul className="mt-2 rounded-[6px] border border-[var(--hairline)] text-sm">
-                {doc.payments.map((p) => (
+        {doc.payments.length > 0 && (
+          <>
+            <h4 className="mt-6 text-sm font-medium">{doc.payments.length === 1 ? "Payment" : "Payments"}</h4>
+            <ul className="mt-2 rounded-[6px] border border-[var(--hairline)] text-sm">
+              {doc.payments.map((p) => {
+                const how = p.method[0].toUpperCase() + p.method.slice(1);
+                const told = [
+                  p.whatsapp_sent_at && { by: "WhatsApp", at: p.whatsapp_sent_at },
+                  p.emailed_at && { by: "Email", at: p.emailed_at },
+                ].filter((x): x is { by: string; at: string } => !!x);
+                const items: RowMenuItem[] = [];
+                if (mayManage && !p.whatsapp_sent_at && clientPhone) {
+                  items.push({
+                    label: "Confirm on WhatsApp",
+                    icon: <Icon name="chat" />,
+                    run: async () => {
+                      if (
+                        !(await ask({
+                          title: "Confirm this payment on WhatsApp?",
+                          body: [
+                            `To ${clientPhone}: “payment of ${money(p.amount, doc.currency)} received”, with the invoice as it now stands attached.`,
+                          ],
+                          confirmLabel: "Send",
+                        }))
+                      )
+                        return;
+                      setBusy(true);
+                      await confirm.onWhatsApp(p.id, [clientPhone]);
+                      setBusy(false);
+                    },
+                  });
+                }
+                if (mayManage && !p.emailed_at && clientEmail && doc.status === "sent") {
+                  items.push({
+                    label: "Confirm by email",
+                    icon: <Icon name="mail" />,
+                    run: async () => {
+                      if (
+                        !(await ask({
+                          title: "Confirm this payment by email?",
+                          body: [
+                            `To ${clientEmail}: “payment of ${money(p.amount, doc.currency)} received”, with the invoice as it now stands attached.`,
+                          ],
+                          confirmLabel: "Send",
+                        }))
+                      )
+                        return;
+                      setBusy(true);
+                      await confirm.byEmail(p.id, clientEmail);
+                      setBusy(false);
+                    },
+                  });
+                }
+                if (mayManage) {
+                  items.push({
+                    label: "Remove payment",
+                    icon: <Icon name="remove" />,
+                    hot: true,
+                    run: async () => {
+                      if (
+                        await ask({
+                          title: `Remove the payment of ${money(p.amount, doc.currency)}?`,
+                          body: `Received ${day(p.paid_on)} by ${p.method}. ${doc.number ?? "The invoice"} goes back to being owed that much.`,
+                          confirmLabel: "Remove payment",
+                          cancelLabel: "Keep it",
+                          tone: "danger",
+                        })
+                      ) {
+                        await run(() => admin.removePayment(p.id), "Payment removed.");
+                      }
+                    },
+                  });
+                }
+                return (
                   <li
                     key={p.id}
-                    className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[var(--hairline)] px-4 py-2.5 last:border-b-0"
+                    className="flex min-h-14 items-center gap-3 border-b border-[var(--hairline)] py-2 pl-4 pr-2 last:border-b-0"
                   >
-                    <span className="text-[var(--fg-dim)]">
-                      {day(p.paid_on)} · {p.method}
-                      {p.reference ? ` · ${p.reference}` : ""}
+                    <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[#e8f4ee] text-[#1f7a4d]">
+                      <Icon name="check" className="size-3.5" />
                     </span>
-                    <span className="flex flex-wrap items-baseline gap-x-4 gap-y-1 whitespace-nowrap">
-                      <span className="tabular-nums">{money(p.amount, doc.currency)}</span>
-                      {p.whatsapp_sent_at ? (
-                        <span
-                          className="text-xs text-[#1f7a4d]"
-                          title={`Confirmed on WhatsApp ${new Date(p.whatsapp_sent_at).toLocaleString("en-GB")}`}
-                        >
-                          ✓ WhatsApp
-                        </span>
-                      ) : (
-                        mayManage && clientPhone && (
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={async () => {
-                              if (
-                                !(await ask({
-                                  title: "Confirm this payment on WhatsApp?",
-                                  body: [
-                                    `To ${clientPhone}: “payment of ${money(p.amount, doc.currency)} received”, with the invoice as it now stands attached.`,
-                                  ],
-                                  confirmLabel: "Send",
-                                }))
-                              ) {
-                                return;
-                              }
-                              setBusy(true);
-                              await confirmPayment(p.id, [clientPhone]);
-                              setBusy(false);
-                            }}
-                            className="text-xs text-[var(--link)] hover:underline disabled:opacity-40"
-                          >
-                            Confirm on WhatsApp
-                          </button>
-                        )
-                      )}
-                      {p.emailed_at ? (
-                        <span
-                          className="text-xs text-[#1f7a4d]"
-                          title={`Confirmed by email ${new Date(p.emailed_at).toLocaleString("en-GB")}`}
-                        >
-                          ✓ Email
-                        </span>
-                      ) : (
-                        mayManage &&
-                        clientEmail &&
-                        doc.status === "sent" && (
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={async () => {
-                              if (
-                                !(await ask({
-                                  title: "Confirm this payment by email?",
-                                  body: [
-                                    `To ${clientEmail}: “payment of ${money(p.amount, doc.currency)} received”, with the invoice as it now stands attached.`,
-                                  ],
-                                  confirmLabel: "Send",
-                                }))
-                              ) {
-                                return;
-                              }
-                              setBusy(true);
-                              await confirmPaymentByEmail(p.id, clientEmail);
-                              setBusy(false);
-                            }}
-                            className="text-xs text-[var(--link)] hover:underline disabled:opacity-40"
-                          >
-                            Confirm by email
-                          </button>
-                        )
-                      )}
-                      {mayManage && <button
-                        type="button"
-                        disabled={busy}
-                        onClick={async () => {
-                          if (
-                            await ask({
-                              title: `Remove the payment of ${money(p.amount, doc.currency)}?`,
-                              body: `Received ${day(p.paid_on)} by ${p.method}. ${doc.number ?? "The invoice"} goes back to being owed that much.`,
-                              confirmLabel: "Remove payment",
-                              cancelLabel: "Keep it",
-                              tone: "danger",
-                            })
-                          ) {
-                            await run(() => admin.removePayment(p.id), "Payment removed.");
-                          }
-                        }}
-                        className="tap-link text-xs text-[var(--fg-dim)] hover:text-[var(--signal-ink)]"
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-medium tabular-nums">{money(p.amount, doc.currency)}</span>
+                      <span className="mt-0.5 block break-words text-xs text-[var(--fg-dim)]">
+                        {[day(p.paid_on), how, p.reference].filter(Boolean).join(" · ")}
+                      </span>
+                    </span>
+                    {told.length > 0 && (
+                      <span
+                        className="shrink-0 text-right text-xs text-[#1f7a4d]"
+                        title={told.map((x) => `${x.by}: ${new Date(x.at).toLocaleString("en-GB")}`).join("\n")}
                       >
-                        Remove
-                      </button>}
-                    </span>
+                        Client told
+                        <span className="block text-[var(--fg-dim)]">{told.map((x) => x.by).join(", ")}</span>
+                      </span>
+                    )}
+                    {items.length > 0 && (
+                      <span className={busy ? "pointer-events-none opacity-40" : ""}>
+                        <RowMenu items={items} label={`Actions for the payment of ${money(p.amount, doc.currency)}`} />
+                      </span>
+                    )}
                   </li>
-                ))}
-              </ul>
-              </>
-            )}
+                );
+              })}
+            </ul>
+          </>
+        )}
 
         {mayManage && doc.type === "invoice" && doc.status === "sent" && doc.number && (
           <details className="group mt-5 border-t border-[var(--hairline)] pt-3">

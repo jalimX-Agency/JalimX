@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { ClientMark } from "@/components/admin/client-mark";
-import { Modal } from "@/components/admin/modal";
+import { ROW, RowChevron } from "@/components/admin/client-parts";
+import { DIALOG, DialogFoot, DialogHead, Modal } from "@/components/admin/modal";
 import { admin, isSignedOut, type Client } from "@/lib/admin/client";
 
 /** "+ Invoice" needs a client: pick one, and the client's page opens on a new invoice. */
@@ -30,45 +31,47 @@ export function ClientPickerModal({ open, onClose }: { open: boolean; onClose: (
 
   return (
     <Modal open={open} onClose={onClose} label="Pick a client">
-      <div className="px-5 pt-5 pb-2 sm:px-6">
-        <h2 className="font-display text-xl font-bold tracking-tight">Invoice for which client?</h2>
+      <div className={DIALOG}>
+      <DialogHead icon="file" title="New invoice" note="Which client is it for?" />
+      <div className="flex-none border-b border-[var(--hairline)] px-4 py-3 sm:px-6">
         <input
           autoFocus
-          className="admin-input mt-3 min-h-11"
+          className="admin-input min-h-11"
           placeholder="Search clients"
           aria-label="Search clients"
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
       </div>
-      <div className="max-h-[calc(100dvh-16rem)] overflow-y-auto px-5 pb-2 sm:px-6">
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         {!clients ? (
-          <p className="py-6 text-sm text-[var(--fg-faint)]">Loading…</p>
+          <p className="px-4 py-6 text-sm sm:px-6 text-[var(--fg-faint)]">Loading…</p>
         ) : shown.length === 0 ? (
-          <p className="py-6 text-sm text-[var(--fg-dim)]">No client matches. Use Quick invoice for someone new.</p>
+          <p className="px-4 py-6 text-sm sm:px-6 text-[var(--fg-dim)]">No client matches. Use Quick invoice for someone new.</p>
         ) : (
           <ul>
             {shown.map((c) => (
               <li key={c.id} className="border-b border-[var(--hairline)] last:border-b-0">
                 <Link
                   href={`/admin/clients/${c.id}?new=invoice`}
-                  className="flex min-h-12 items-center justify-between gap-3 py-2 text-sm hover:bg-[var(--color-ink-wash)]"
+                  className={`flex items-center justify-between gap-3 text-sm ${ROW}`}
                 >
                   <span className="flex min-w-0 items-center gap-2.5">
                     <ClientMark id={c.id} name={c.name} />
                     <span className="truncate font-medium">{c.name}</span>
                   </span>
-                  <span aria-hidden className="text-[var(--fg-faint)]">→</span>
+                  <RowChevron />
                 </Link>
               </li>
             ))}
           </ul>
         )}
       </div>
-      <div className="flex justify-end border-t border-[var(--hairline)] px-5 py-3 sm:px-6">
-        <button type="button" onClick={onClose} className="min-h-11 rounded-[6px] border border-[var(--hairline)] px-4 text-sm">
+      <DialogFoot>
+        <button type="button" onClick={onClose} className="btn-secondary">
           Cancel
         </button>
+      </DialogFoot>
       </div>
     </Modal>
   );

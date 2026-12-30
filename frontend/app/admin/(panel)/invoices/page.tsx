@@ -10,11 +10,14 @@ import { useAdminUser } from "@/app/admin/(panel)/layout";
 import { useConfirm } from "@/components/admin/confirm";
 import { useToast } from "@/components/admin/toast";
 import { ClientPickerModal } from "@/components/admin/client-picker-modal";
+import { COLUMN_HEAD, Icon, PANEL, ROW } from "@/components/admin/client-parts";
 import { MoneyTabs } from "@/components/admin/money-tabs";
+import { chip } from "@/components/admin/modal";
 import { MenuIcons, RowMenu, type RowMenuItem } from "@/components/admin/row-menu";
 import { QuickInvoiceModal } from "@/components/admin/quick-invoice-modal";
 import { RecordPaymentModal, type PayTarget } from "@/components/admin/record-payment";
 import { PanelsSkeleton } from "@/components/admin/skeleton";
+import { Tag } from "@/components/admin/surface";
 import {
   admin,
   can,
@@ -36,15 +39,18 @@ const CHIPS: [InvoiceFilter, string][] = [
   ["credit_notes", "Credit notes"],
 ];
 
-const STATE: Record<InvoiceState, { label: string; cls: string }> = {
-  late: { label: "Late", cls: "border-[var(--color-signal)] bg-[var(--color-signal-wash)] text-[var(--signal-ink)]" },
-  waiting: { label: "Waiting", cls: "border-[var(--hairline)] text-[var(--fg-dim)]" },
-  paid: { label: "Paid", cls: "border-[var(--link)] bg-[var(--color-jx-wash)] text-[var(--link)]" },
-  draft: { label: "Draft", cls: "border-[var(--hairline)] text-[var(--fg-faint)]" },
-  quote: { label: "Quote", cls: "border-[var(--hairline)] text-[var(--fg-dim)]" },
-  credit_note: { label: "Credit note", cls: "border-[var(--hairline)] text-[var(--fg-dim)]" },
-  cancelled: { label: "Cancelled", cls: "border-[var(--hairline)] text-[var(--fg-faint)] line-through" },
+const STATE: Record<InvoiceState, { label: string; tone: "signal" | "dim" | "blue" | "green" }> = {
+  late: { label: "Late", tone: "signal" },
+  waiting: { label: "Waiting", tone: "blue" },
+  paid: { label: "Paid", tone: "green" },
+  draft: { label: "Draft", tone: "dim" },
+  quote: { label: "Quote", tone: "dim" },
+  credit_note: { label: "Credit note", tone: "dim" },
+  cancelled: { label: "Cancelled", tone: "dim" },
 };
+
+/** The list as a table, where there is room for one. */
+const COLUMNS = "xl:grid-cols-[minmax(0,1fr)_6.5rem_7.5rem_9rem_7rem] xl:gap-x-5";
 
 const whole = (n: number) => Math.round(n).toLocaleString("en-GB");
 const amount = (v: string) =>
@@ -143,7 +149,7 @@ export default function InvoicesPage() {
       </div>
 
       {s && (
-        <div className={`mt-4 grid grid-cols-2 gap-2 sm:mt-5 sm:gap-3 lg:grid-cols-4 ${loading ? "opacity-60" : ""}`}>
+        <div className={`mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-[6px] border border-[var(--hairline)] bg-[var(--hairline)] sm:mt-5 lg:grid-cols-4 ${loading ? "opacity-60" : ""}`}>
           <Kpi label="Owed" value={s.owed} note={`${s.owed_count} open`} on={status === "owed"} onPick={() => setStatus(status === "owed" ? "all" : "owed")} />
           <Kpi label="Late" value={s.late} note={`${s.late_count} past due`} hot={s.late_count > 0} on={status === "late"} onPick={() => setStatus(status === "late" ? "all" : "late")} />
           <Kpi label="Paid this month" value={s.paid_month} note={`${s.paid_month_count} ${s.paid_month_count === 1 ? "invoice" : "invoices"}`} on={status === "paid"} onPick={() => setStatus(status === "paid" ? "all" : "paid")} />
@@ -151,7 +157,7 @@ export default function InvoicesPage() {
         </div>
       )}
 
-      <div className="-mx-1 mt-3 flex gap-1.5 overflow-x-auto sm:mt-5 px-1 pb-1" role="radiogroup" aria-label="Status">
+      <div className="-mx-1 mt-3 flex gap-2 overflow-x-auto px-1 pb-1 sm:mt-5" role="radiogroup" aria-label="Status">
         {CHIPS.map(([k, label]) => (
           <button
             key={k}
@@ -159,14 +165,10 @@ export default function InvoicesPage() {
             role="radio"
             aria-checked={status === k}
             onClick={() => setStatus(k)}
-            className={`min-h-11 shrink-0 rounded-[6px] border px-3.5 text-sm font-medium ${
-              status === k
-                ? "border-[var(--link)] bg-[var(--color-jx-wash)] text-[var(--link)]"
-                : "border-[var(--hairline)] bg-[var(--panel)] text-[var(--fg-dim)]"
-            }`}
+            className={`${chip(status === k)} shrink-0 max-sm:min-h-11`}
           >
             {label}
-            {list && <span className="ml-1.5 font-mono text-xs opacity-70">{list.meta.counts[k]}</span>}
+            {list && <span className="ml-1.5 tabular-nums opacity-70">{list.meta.counts[k]}</span>}
           </button>
         ))}
       </div>
@@ -223,7 +225,7 @@ export default function InvoicesPage() {
           <PanelsSkeleton panels={1} />
         </div>
       ) : list ? (
-        <div className={`mt-4 rounded-[6px] border border-[var(--hairline)] bg-[var(--panel)] ${loading ? "opacity-60" : ""}`}>
+        <div className={`mt-4 ${PANEL} ${loading ? "opacity-60" : ""}`}>
           {list.data.length === 0 ? (
             <div className="px-5 py-10 text-center">
               <p className="text-sm text-[var(--fg-dim)]">
@@ -252,11 +254,20 @@ export default function InvoicesPage() {
               )}
             </div>
           ) : (
+            <>
+            <div aria-hidden="true" className={`hidden pr-[4.25rem] xl:grid ${COLUMNS} ${COLUMN_HEAD}`}>
+              <span>Client</span>
+              <span>Issued</span>
+              <span>Due</span>
+              <span className="text-right">Amount</span>
+              <span>Status</span>
+            </div>
             <ul>
               {list.data.map((r) => (
                 <Row key={r.id} r={r} mayManage={mayManage} onChanged={reload} onPay={setPaying} />
               ))}
             </ul>
+            </>
           )}
         </div>
       ) : null}
@@ -288,15 +299,20 @@ function Kpi({
       type="button"
       aria-pressed={on}
       onClick={onPick}
-      className={`min-h-11 rounded-[6px] border bg-[var(--panel)] px-3 py-2.5 text-left sm:p-4 transition-colors hover:border-[var(--fg)] ${
-        on ? "border-[var(--link)] bg-[var(--color-jx-wash)]" : hot ? "border-[var(--color-signal)]" : "border-[var(--hairline)]"
+      className={`px-4 py-3 text-left transition-colors focus-visible:-outline-offset-2 sm:px-5 sm:py-4 ${
+        on
+          ? "bg-[var(--color-jx-wash)] shadow-[inset_0_-2px_var(--link)]"
+          : "bg-[var(--panel)] hover:bg-[color-mix(in_oklab,var(--link)_4%,var(--panel))]"
       }`}
     >
-      <span className="block text-xs text-[var(--fg-faint)]">{label}</span>
-      <span className="block font-display text-lg font-bold tabular-nums sm:mt-1.5 sm:text-2xl">
-        {whole(Number(value))} <small className="font-mono text-xs font-medium text-[var(--fg-faint)]">MAD</small>
+      <span className="block text-xs text-[var(--fg-dim)]">{label}</span>
+      <span
+        className={`mt-1 block font-display text-xl font-semibold leading-tight tabular-nums sm:text-2xl ${hot ? "text-[var(--signal-ink)]" : ""}`}
+      >
+        {whole(Number(value))}
+        <span className="ml-1 font-sans text-xs font-normal text-[var(--fg-dim)]">MAD</span>
       </span>
-      <span className={`mt-0.5 block font-mono text-xs tabular-nums ${hot ? "text-[var(--signal-ink)]" : "text-[var(--fg-faint)]"}`}>{note}</span>
+      <span className="mt-1 block text-xs tabular-nums text-[var(--fg-dim)]">{note}</span>
     </button>
   );
 }
@@ -312,9 +328,9 @@ function daysTo(d: string): number {
 function dueNote(r: InvoiceRow): { text: string; late: boolean } | null {
   if (!r.due_date || (r.state !== "waiting" && r.state !== "late")) return null;
   const n = daysTo(r.due_date);
-  if (n < 0) return { text: `due ${day(r.due_date)} · ${-n} ${-n === 1 ? "day" : "days"} late`, late: true };
-  if (n === 0) return { text: `due ${day(r.due_date)} · today`, late: false };
-  return { text: `due ${day(r.due_date)} · in ${n} ${n === 1 ? "day" : "days"}`, late: false };
+  if (n < 0) return { text: `${-n} ${-n === 1 ? "day" : "days"} late`, late: true };
+  if (n === 0) return { text: "today", late: false };
+  return { text: `in ${n} ${n === 1 ? "day" : "days"}`, late: false };
 }
 
 function Row({
@@ -335,45 +351,64 @@ function Row({
   const noClient = !r.client_id;
   const who = noClient ? r.bill_to || "" : r.client || "";
   const due = dueNote(r);
-  const issued = [r.subject, day(r.issue_date)].filter(Boolean).join(" · ");
+  const partPaid = Number(r.balance) > 0 && Number(r.balance) < Number(r.total) && r.state !== "draft" && r.state !== "quote";
   const href0 = admin.documentPdf(r.id);
   const href = noClient ? href0 : `/admin/clients/${r.client_id}?doc=${r.id}`;
   const body = (
     <>
-      <ClientMark id={r.client_id} name={who} size="md" className="max-sm:hidden" />
-      <span className="min-w-0 flex-1">
-        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="font-mono text-sm font-medium">{r.number ?? "Draft"}</span>
-          <span className={`rounded-[4px] border px-1.5 text-xs ${st.cls}`}>{st.label}</span>
-        </span>
-        <span className="mt-0.5 flex items-center gap-2">
-          {/* On a phone the name needs the width. */}
-          <ClientMark id={r.client_id} name={who} size="xs" className="sm:hidden" />
-          <span className="truncate text-sm">{who}</span>
-          {noClient && (
-            <span className="shrink-0 rounded-[4px] border border-dashed border-[var(--fg-faint)] px-1.5 text-xs text-[var(--fg-dim)]">
-              No client
+      <span className="flex min-w-0 items-center gap-3">
+        {noClient ? (
+          <span className="grid size-9 shrink-0 place-items-center rounded-[4px] border border-dashed border-[var(--hairline)] text-[var(--fg-faint)]">
+            <Icon name="person" />
+          </span>
+        ) : (
+          <ClientMark id={r.client_id} name={who} size="md" />
+        )}
+        <span className="min-w-0">
+          <span className="flex items-center gap-2">
+            <span className="truncate text-sm font-medium">{who || "No name"}</span>
+            {noClient && (
+              <span className="shrink-0 rounded-[4px] border border-dashed border-[var(--fg-faint)] px-1.5 text-xs text-[var(--fg-dim)]">
+                No client
+              </span>
+            )}
+          </span>
+          <span className="mt-0.5 block truncate text-xs tabular-nums text-[var(--fg-dim)]">
+            {[r.number ?? "Draft", r.subject].filter(Boolean).join(" · ")}
+          </span>
+          {due && (
+            <span className={`mt-0.5 block text-xs xl:hidden ${due.late ? "text-[var(--signal-ink)]" : "text-[var(--fg-dim)]"}`}>
+              Due {day(r.due_date)}, {due.text}
             </span>
           )}
         </span>
-        <span className="block truncate text-xs text-[var(--fg-faint)]">{issued}</span>
-        {due && (
-          <span className={`block text-xs ${due.late ? "font-medium text-[var(--signal-ink)]" : "text-[var(--fg-dim)]"}`}>
-            {due.text}
-          </span>
+      </span>
+      <span className="hidden text-sm tabular-nums text-[var(--fg-dim)] xl:block">{day(r.issue_date) || "—"}</span>
+      <span className="hidden text-sm tabular-nums text-[var(--fg-dim)] xl:block">
+        {due ? (
+          <>
+            {day(r.due_date)}
+            <span className={`block text-xs ${due.late ? "text-[var(--signal-ink)]" : ""}`}>{due.text}</span>
+          </>
+        ) : (
+          "—"
         )}
       </span>
-      <span className="shrink-0 text-right">
-        <span className="block font-display text-[0.95rem] font-bold tabular-nums sm:text-base">
-          {amount(r.total)} <small className="font-mono text-xs font-medium text-[var(--fg-faint)]">{r.currency}</small>
+      <span className="text-right text-sm tabular-nums">
+        {amount(partPaid ? r.balance : r.total)}
+        {/* On a phone the name needs the width; another currency is still said. */}
+        <span className={`ml-1 text-xs text-[var(--fg-dim)] ${r.currency === "MAD" ? "max-sm:hidden" : ""}`}>{r.currency}</span>
+        {partPaid && <span className="block text-xs text-[var(--fg-dim)]">left of {amount(r.total)}</span>}
+        <span className="mt-1 block xl:hidden">
+          <Tag text={st.label} tone={st.tone} />
         </span>
-        {Number(r.balance) > 0 && r.state !== "draft" && r.state !== "quote" && (
-          <span className="hidden font-mono text-xs tabular-nums text-[var(--fg-faint)] sm:block">{amount(r.balance)} left</span>
-        )}
+      </span>
+      <span className="hidden xl:block">
+        <Tag text={st.label} tone={st.tone} />
       </span>
     </>
   );
-  const linkCls = "flex min-h-16 min-w-0 flex-1 items-center justify-between gap-3 px-3 py-2.5 sm:px-4 hover:bg-[var(--color-ink-wash)]";
+  const linkCls = `grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 max-sm:pr-1 ${COLUMNS} ${ROW}`;
 
   async function remind() {
     const ok = await ask({
