@@ -217,8 +217,54 @@ class InvoicingTest extends TestCase
 
         $this->assertFalse($rows->contains('period', '2026-02-01'));
         $this->assertTrue($rows->contains('period', '2026-03-01'));
-        $this->assertTrue($rows->contains('period', '2026-12-01'));
-        $this->assertSame(10, $rows->count()); // Mar..Dec
+        // December's month runs to the 15th; today is the 10th.
+        $this->assertFalse($rows->contains('period', '2026-12-01'));
+        $this->assertSame(9, $rows->count()); // Mar..Nov
+    }
+
+    public function test_a_month_joins_the_unbilled_list_the_day_it_is_due(): void
+    {
+        $end = $this->retainer(['starts_on' => '2026-11-21']);
+        $start = $this->retainer(['starts_on' => '2026-12-21', 'payment_timing' => 'start']);
+        $ended = $this->retainer(['starts_on' => '2026-11-25', 'ends_on' => '2026-12-28', 'status' => 'done']);
+        $this->invoice(3000, ['engagement_id' => $end->id, 'period' => '2026-12-01']);
+        $this->invoice(3000, ['engagement_id' => $ended->id, 'period' => '2026-12-01']);
+        $listed = fn () => collect($this->getJson('/api/v1/admin/overview')->json('data.unbilled'))
+            ->where('period', '2027-01-01')->pluck('engagement_id')->sort()->values()->all();
+
+        // New year's day: December is billed and January's month is still running.
+        Carbon::setTestNow('2027-01-01 09:00:00');
+        $this->assertSame([$start->id, $ended->id], $listed());
+
+        Carbon::setTestNow('2027-01-20 09:00:00');
+        $this->assertNotContains($end->id, $listed());
+
+        Carbon::setTestNow('2027-01-21 09:00:00');
+        $this->assertContains($end->id, $listed());
+    }
+
+    public function test_a_month_is_drafted_the_day_it_is_due_and_not_before(): void
+    {
+        $end = $this->retainer(['starts_on' => '2026-11-21']);
+        $this->invoice(3000, ['engagement_id' => $end->id, 'period' => '2026-12-01']);
+        $drafts = fn () => Document::where('engagement_id', $end->id)->where('status', 'draft')->count();
+
+        Carbon::setTestNow('2027-01-20 06:00:00');
+        Artisan::call('invoices:generate-monthly');
+        $this->assertSame(0, $drafts());
+
+        Carbon::setTestNow('2027-01-21 06:00:00');
+        Artisan::call('invoices:generate-monthly');
+        $this->assertSame(1, $drafts());
+    }
+
+    public function test_free_work_is_never_unbilled_but_work_without_a_price_is(): void
+    {
+        $this->retainer(['title' => 'Free', 'budget' => 0]);
+        $this->retainer(['title' => 'No price yet', 'budget' => null]);
+
+        $titles = collect($this->getJson('/api/v1/admin/overview')->json('data.unbilled'))->pluck('title')->unique()->values()->all();
+        $this->assertSame(['No price yet'], $titles);
     }
 
     public function test_a_cancelled_invoice_makes_its_month_owed_again(): void

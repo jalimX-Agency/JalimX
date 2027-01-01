@@ -46,9 +46,9 @@ class GenerateMonthlyInvoices extends Command
 
         foreach ($retainers as $retainer) {
             foreach (RetainerBilling::months($retainer, $now, $lookback) as $month) {
-                // The month's cycle has to have begun: nothing is drafted
-                // for a month that has not started.
-                if ($retainer->billingCycle($month)['start']->gt($now->copy()->startOfDay())) {
+                // Nothing is drafted for a month that is not to be paid yet:
+                // the same rule as the unbilled list on Today.
+                if (! RetainerBilling::isDue($retainer, $month, $now)) {
                     continue;
                 }
 
