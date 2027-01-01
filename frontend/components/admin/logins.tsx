@@ -5,7 +5,7 @@ import { useMemo, useRef, useState } from "react";
 import { useAdminUser } from "@/app/admin/(panel)/layout";
 import { useConfirm } from "@/components/admin/confirm";
 import { Field } from "@/components/admin/fields";
-import { Icon, PANEL, PANEL_HEAD, ROW, RowChevron } from "@/components/admin/client-parts";
+import { COLUMN_HEAD, Icon, PANEL, PANEL_HEAD, ROW, RowChevron } from "@/components/admin/client-parts";
 import { chip, DIALOG, DIALOG_BODY, DialogFoot, DialogHead, FieldLabel, Modal, QUIET_HOT } from "@/components/admin/modal";
 import { useToast } from "@/components/admin/toast";
 import {
@@ -31,8 +31,9 @@ import {
  * cache and anything watching the network, to draw a row of dots.
  *
  * A login opens as a dialog, never as an expanding row: the list stays the
- * list. Handing logins over is its own dialog too, started from "Send to
- * client" — there is nothing to tick in the everyday view.
+ * list. To hand some over, tick them: a bar rises with "Send to client", and
+ * the dialog behind it only asks how. One alone can be sent from its own
+ * dialog.
  */
 const ACT =
   "btn-secondary";
@@ -53,7 +54,9 @@ export function Logins({ client, signalNew }: { client: Client; signalNew?: numb
   const mayManage = can(user, "logins.manage");
   const [rows, setRows] = useState<Credential[]>(client.credentials ?? []);
   const [open, setOpen] = useState<number | "new" | null>(null);
-  const [sendOpen, setSendOpen] = useState(false);
+  const [selected, setSelected] = useState<ReadonlySet<number>>(() => new Set());
+  /* What the send dialog holds. Its own list: the ticks clear once it is sent, while the dialog still shows the password. */
+  const [sending, setSending] = useState<number[] | null>(null);
   const toast = useToast();
 
   /* The page's "+ Login" quick action bumps this after switching tabs. */
@@ -67,14 +70,13 @@ export function Logins({ client, signalNew }: { client: Client; signalNew?: numb
   const workTitle = (id: number | null) => works.find((w) => w.id === id)?.title ?? null;
 
   /*
-   * Search, behind the ⌕ in the header: for the client with thirty logins.
    * Applied in the browser — the list is already here (without secrets), so
    * a search is instant and costs no request.
    */
-  const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState("");
   const [workFilter, setWorkFilter] = useState<"all" | number>("all");
-  const searchRef = useRef<HTMLInputElement>(null);
+  /* Only the work that has logins: any other choice would empty the list. */
+  const loginWorks = works.filter((w) => rows.some((r) => r.engagement_id === w.id));
 
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -95,82 +97,93 @@ export function Logins({ client, signalNew }: { client: Client; signalNew?: numb
     setWorkFilter("all");
   };
 
+  const chosen = rows.filter((r) => selected.has(r.id)).sort((a, b) => a.label.localeCompare(b.label));
+  const shownChosen = visible.filter((r) => selected.has(r.id)).length;
+  const allShown = visible.length > 0 && shownChosen === visible.length;
+  const outOfSight = chosen.length - shownChosen;
+
+  /* Shift and a second tick takes everything between the two. */
+  const lastTick = useRef<number | null>(null);
+  function tick(id: number, on: boolean, range: boolean) {
+    const from = range ? visible.findIndex((r) => r.id === lastTick.current) : -1;
+    const at = visible.findIndex((r) => r.id === id);
+    const ids = from < 0 ? [id] : visible.slice(Math.min(from, at), Math.max(from, at) + 1).map((r) => r.id);
+    lastTick.current = id;
+    setSelected((s) => {
+      const next = new Set(s);
+      for (const i of ids) {
+        if (on) next.add(i);
+        else next.delete(i);
+      }
+      return next;
+    });
+  }
+
+  /** Only what is on screen: a search narrows what "all" means. */
+  function tickShown() {
+    setSelected((s) => {
+      const next = new Set(s);
+      for (const r of visible) {
+        if (allShown) next.delete(r.id);
+        else next.add(r.id);
+      }
+      return next;
+    });
+  }
+
   const openedRow = typeof open === "number" ? (rows.find((r) => r.id === open) ?? null) : null;
 
   return (
-    // Passwords and usernames: the writing assistant stays out of here.
+    <>
+    {/* Passwords and usernames: the writing assistant stays out of here. */}
     <section aria-label="Logins" data-ai="off" className={PANEL}>
       {rows.length > 0 && (
         <header className={PANEL_HEAD}>
           <h2 className="panel-title">Logins</h2>
-          <div className="flex items-center gap-2">
-            {rows.length > 1 && (
-              <button
-                type="button"
-                aria-expanded={searching}
-                onClick={() => {
-                  if (searching) clearSearch();
-                  setSearching(!searching);
-                  if (!searching) setTimeout(() => searchRef.current?.focus(), 0);
-                }}
-                className="btn-secondary gap-1.5 px-3 py-1 text-[0.8125rem]"
-              >
-                <Icon name="search" className="size-3.5" />
-                {searching ? "Close search" : "Search"}
-              </button>
-            )}
-            {mayReveal && (
-              <button
-                type="button"
-                onClick={() => setSendOpen(true)}
-                className="btn-secondary gap-1.5 px-3 py-1 text-[0.8125rem]"
-              >
-                <Icon name="send" className="size-3.5" />
-                Send to client
-              </button>
-            )}
-          </div>
+          {rows.length > 3 && (
+            <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+              {loginWorks.length > 1 && (
+                <select
+                  value={String(workFilter)}
+                  onChange={(e) => setWorkFilter(e.target.value === "all" ? "all" : Number(e.target.value))}
+                  aria-label="Filter by work"
+                  className="admin-input sm:!w-44"
+                >
+                  <option value="all">All work</option>
+                  {loginWorks.map((w) => (
+                    <option key={w.id} value={w.id}>
+                      {w.title}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search logins"
+                aria-label="Search logins by name, address, user or work"
+                className="admin-input sm:!w-56"
+              />
+            </div>
+          )}
         </header>
       )}
 
-      {searching && (
-        <div className="flex flex-wrap items-center gap-3 border-b border-[var(--hairline)] px-4 py-3 text-xs sm:px-5">
-          <input
-            ref={searchRef}
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search name, address, username, work…"
-            aria-label="Search logins"
-            className="admin-input !w-auto min-w-[14rem] flex-1"
-          />
-          {works.length > 0 && (
-            <select
-              value={String(workFilter)}
-              onChange={(e) => {
-                const v = e.target.value;
-                setWorkFilter(v === "all" ? "all" : Number(v));
+      {mayReveal && rows.length > 1 && visible.length > 0 && (
+        <div className={`flex items-center ${COLUMN_HEAD} !px-0 !py-0`}>
+          <label className="flex min-h-11 cursor-pointer items-center gap-3 pl-4 pr-5 font-sans text-[0.8125rem] normal-case tracking-normal text-[var(--fg-dim)] hover:text-[var(--fg)] sm:pl-5">
+            <input
+              type="checkbox"
+              className="size-4"
+              checked={allShown}
+              ref={(el) => {
+                if (el) el.indeterminate = shownChosen > 0 && !allShown;
               }}
-              aria-label="Filter by work"
-              className="admin-input !w-auto"
-            >
-              <option value="all">All work</option>
-              {works.map((w) => (
-                <option key={w.id} value={w.id}>
-                  {w.title}
-                </option>
-              ))}
-            </select>
-          )}
-          {(query.trim() !== "" || workFilter !== "all") && (
-            <button
-              type="button"
-              onClick={clearSearch}
-              className="text-[var(--fg-faint)] hover:text-[var(--fg)]"
-            >
-              Clear
-            </button>
-          )}
+              onChange={tickShown}
+            />
+            {visible.length < rows.length ? `Select these ${visible.length}` : `Select all ${rows.length}`}
+          </label>
         </div>
       )}
 
@@ -204,6 +217,8 @@ export function Logins({ client, signalNew }: { client: Client; signalNew?: numb
               <LoginRow
                 credential={row}
                 mayReveal={mayReveal}
+                selected={selected.has(row.id)}
+                onSelect={(on, range) => tick(row.id, on, range)}
                 work={workTitle(row.engagement_id)}
                 onOpen={() => setOpen(row.id)}
               />
@@ -235,8 +250,13 @@ export function Logins({ client, signalNew }: { client: Client; signalNew?: numb
             onChanged={(next) => {
               setRows((r) => r.map((x) => (x.id === next.id ? next : x)));
             }}
+            onSend={() => {
+              setOpen(null);
+              setSending([openedRow.id]);
+            }}
             onDeleted={async () => {
               await admin.removeCredential(openedRow.id);
+              setSelected((s) => new Set([...s].filter((id) => id !== openedRow.id)));
               setRows((r) => r.filter((x) => x.id !== openedRow.id));
               setOpen(null);
               toast.success(`“${openedRow.label}” deleted.`);
@@ -265,20 +285,67 @@ export function Logins({ client, signalNew }: { client: Client; signalNew?: numb
 
       {/* Handing over. */}
       <Modal
-        open={sendOpen}
-        onClose={() => setSendOpen(false)}
+        open={sending !== null}
+        onClose={() => setSending(null)}
         label="Send logins to the client"
         guard
       >
-        {sendOpen && (
+        {sending && (
           <SendDialog
             client={client}
-            rows={rows}
-            onClose={() => setSendOpen(false)}
+            rows={rows.filter((r) => sending.includes(r.id)).sort((a, b) => a.label.localeCompare(b.label))}
+            onDrop={(id) => {
+              setSending(sending.filter((x) => x !== id));
+              setSelected((s) => new Set([...s].filter((x) => x !== id)));
+            }}
+            onSent={() => setSelected(new Set())}
+            onClose={() => setSending(null)}
           />
         )}
       </Modal>
     </section>
+
+    <p role="status" className="sr-only">
+      {chosen.length > 0 ? `${chosen.length} selected` : ""}
+    </p>
+    {chosen.length > 0 && (
+      <>
+        {/* Room under the list, so the bar never sits on the last login. */}
+        <div aria-hidden="true" className="h-20" />
+        <div className="pointer-events-none fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom)+0.75rem)] z-20 flex justify-center px-3 md:bottom-6 md:left-60 md:px-6">
+          <div
+            role="group"
+            aria-label="Selected logins"
+            className="admin-rise pointer-events-auto flex w-full max-w-[38rem] items-center gap-2 rounded-[6px] bg-[var(--fg)] py-2 pl-2 pr-2 text-[var(--ground)] shadow-[0_16px_40px_-12px_rgb(0_0_0/0.5)]"
+          >
+            <button
+              type="button"
+              onClick={() => setSelected(new Set())}
+              aria-label="Clear the selection"
+              title="Clear the selection"
+              className="grid size-11 shrink-0 place-items-center rounded-[4px] hover:bg-white/10 md:size-9"
+            >
+              <Icon name="remove" />
+            </button>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-medium tabular-nums">{chosen.length} selected</p>
+              <p className="truncate text-xs opacity-75">
+                {outOfSight > 0 ? `${outOfSight} not in this search` : chosen.map((r) => r.label).join(", ")}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSending(chosen.map((r) => r.id))}
+              className="btn-secondary min-h-11 shrink-0 md:min-h-9"
+            >
+              <Icon name="send" />
+              Send to client
+            </button>
+          </div>
+        </div>
+      </>
+    )}
+    </>
   );
 }
 
@@ -290,11 +357,15 @@ function LoginRow({
   credential,
   work,
   mayReveal,
+  selected,
+  onSelect,
   onOpen,
 }: {
   credential: Credential;
   work: string | null;
   mayReveal: boolean;
+  selected: boolean;
+  onSelect: (on: boolean, range: boolean) => void;
   onOpen: () => void;
 }) {
   const [copied, setCopied] = useState<"user" | "secret" | null>(null);
@@ -322,7 +393,20 @@ function LoginRow({
 
   return (
     // The name is the button and stretches over the row; the link and the copies sit above it.
-    <div className={`relative grid items-center gap-x-6 gap-y-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,13rem)_11rem_0.875rem] ${ROW}`}>
+    <div className={`relative flex items-start xl:items-center ${ROW} ${selected ? "bg-[var(--color-jx-wash)]" : ""}`}>
+      {mayReveal && (
+        // Wider than the box it holds: a near miss ticks, it does not open the login.
+        <label className="relative z-[1] -my-3.5 -ml-4 flex min-h-16 shrink-0 cursor-pointer items-center self-stretch pl-4 pr-3 max-xl:items-start max-xl:pt-6 sm:-ml-5 sm:pl-5">
+          <input
+            type="checkbox"
+            className="size-4"
+            checked={selected}
+            aria-label={`Select ${credential.label}`}
+            onChange={(e) => onSelect(e.target.checked, (e.nativeEvent as MouseEvent).shiftKey === true)}
+          />
+        </label>
+      )}
+      <div className="grid min-w-0 flex-1 items-center gap-x-6 gap-y-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,13rem)_11rem_0.875rem]">
       <div className="flex min-w-0 items-center gap-3">
         <span
           aria-hidden="true"
@@ -382,6 +466,7 @@ function LoginRow({
         )}
       </div>
       <RowChevron className="max-xl:hidden" />
+      </div>
     </div>
   );
 }
@@ -427,6 +512,7 @@ function LoginDialog({
   mayReveal,
   mayManage,
   onChanged,
+  onSend,
   onDeleted,
 }: {
   client: Client;
@@ -435,6 +521,7 @@ function LoginDialog({
   mayReveal: boolean;
   mayManage: boolean;
   onChanged: (next: Credential) => void;
+  onSend: () => void;
   onDeleted: () => Promise<void>;
 }) {
   const [editing, setEditing] = useState(false);
@@ -605,17 +692,27 @@ function LoginDialog({
                 </div>
               )}
             </dl>
-            {mayManage && (
+            {(mayManage || mayReveal) && (
               <DialogFoot
                 start={
-                  <button type="button" disabled={busy} onClick={remove} className={QUIET_HOT}>
-                    Delete this login
-                  </button>
+                  mayManage && (
+                    <button type="button" disabled={busy} onClick={remove} className={QUIET_HOT}>
+                      Delete this login
+                    </button>
+                  )
                 }
               >
-                <button type="button" className={ACT_PRIMARY} onClick={() => setEditing(true)}>
-                  Edit
-                </button>
+                {mayReveal && (
+                  <button type="button" disabled={busy} className={ACT} onClick={onSend}>
+                    <Icon name="send" />
+                    Send to client
+                  </button>
+                )}
+                {mayManage && (
+                  <button type="button" className={ACT_PRIMARY} onClick={() => setEditing(true)}>
+                    Edit
+                  </button>
+                )}
               </DialogFoot>
             )}
           </>
@@ -625,7 +722,7 @@ function LoginDialog({
 }
 
 /**
- * Handing logins over: which ones, which way, protected or not. The sheet
+ * Handing the ticked logins over: which way, protected or not. The sheet
  * never sits behind a URL — it downloads, or goes straight to their inbox
  * or chat. When it is protected, its password shows here, once, after it
  * leaves: never in the same message as the file.
@@ -633,14 +730,19 @@ function LoginDialog({
 function SendDialog({
   client,
   rows,
+  onDrop,
+  onSent,
   onClose,
 }: {
   client: Client;
+  /** The chosen ones, in the order they are listed. */
   rows: Credential[];
+  /** Left out after all. */
+  onDrop: (id: number) => void;
+  /** It went: nothing is waiting to be sent any more. */
+  onSent: () => void;
   onClose: () => void;
 }) {
-  const sorted = useMemo(() => [...rows].sort((a, b) => a.label.localeCompare(b.label)), [rows]);
-  const [checked, setChecked] = useState<Set<number>>(() => new Set(sorted.map((r) => r.id)));
   const [channel, setChannel] = useState<Channel>(
     client.phone ? "whatsapp" : client.email ? "email" : "pdf",
   );
@@ -656,16 +758,9 @@ function SendDialog({
   } | null>(null);
   const toast = useToast();
 
-  const ids = sorted.filter((r) => checked.has(r.id)).map((r) => r.id);
+  const ids = rows.map((r) => r.id);
   const count = `${ids.length} ${ids.length === 1 ? "login" : "logins"}`;
-
-  const toggle = (id: number) =>
-    setChecked((s) => {
-      const next = new Set(s);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+  const bare = rows.filter((r) => !r.has_secret);
 
   /** Decoded in the browser and saved; the PDF never sits behind a URL. */
   async function downloadSheet() {
@@ -679,6 +774,7 @@ function SendDialog({
       a.download = sheet.filename;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      onSent();
       if (sheet.password) {
         setHanded({ password: sheet.password });
       } else {
@@ -702,6 +798,7 @@ function SendDialog({
         note.trim() || null,
         protect,
       );
+      onSent();
       if (sent.password) {
         setHanded({ password: sent.password, sentTo: sent.sent_to, via: "email" });
       } else {
@@ -719,6 +816,7 @@ function SendDialog({
     setBusy(true);
     try {
       const sent = await admin.sendCredentialsWhatsApp(client.id, ids, protect, phone.trim());
+      onSent();
       if (sent.password) {
         setHanded({ password: sent.password, sentTo: `+${sent.sent_to}`, via: "whatsapp" });
       } else {
@@ -754,21 +852,35 @@ function SendDialog({
     <div className={DIALOG}>
       <DialogHead icon="send" title="Send logins" note={`${count} to ${client.name}`} />
       <div className={DIALOG_BODY}>
-        <FieldLabel>Which</FieldLabel>
-        <ul className="mt-1.5 max-h-56 overflow-y-auto rounded-[6px] border border-[var(--hairline)]">
-          {sorted.map((r) => (
-            <li key={r.id} className="border-b border-[var(--hairline)] last:border-b-0">
-              <label className="flex min-h-11 cursor-pointer items-center gap-3 px-3 py-2 text-sm hover:bg-[var(--color-ink-wash)]">
-                <input
-                  type="checkbox"
-                  checked={checked.has(r.id)}
-                  onChange={() => toggle(r.id)}
-                />
-                <span className="min-w-0 flex-1 truncate">{r.label}</span>
-              </label>
+        <ul aria-label="Logins to send" className="flex max-h-40 flex-wrap gap-2 overflow-y-auto">
+          {rows.map((r) => (
+            <li
+              key={r.id}
+              className="flex min-h-9 max-w-full items-center rounded-[6px] bg-[var(--color-ink-wash)] pl-3 text-[0.8125rem]"
+            >
+              <span className="min-w-0 truncate">{r.label}</span>
+              {rows.length > 1 ? (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => onDrop(r.id)}
+                  aria-label={`Leave out ${r.label}`}
+                  title="Leave out"
+                  className="grid size-11 shrink-0 place-items-center text-[var(--fg-dim)] hover:text-[var(--fg)] sm:size-9"
+                >
+                  <Icon name="remove" className="size-3" />
+                </button>
+              ) : (
+                <span className="w-3" />
+              )}
             </li>
           ))}
         </ul>
+        {bare.length > 0 && (
+          <p className="mt-2 text-xs text-[var(--signal-ink)]">
+            No password stored for {bare.map((r) => r.label).join(", ")}.
+          </p>
+        )}
 
         <div className="mt-5">
           <FieldLabel>How</FieldLabel>

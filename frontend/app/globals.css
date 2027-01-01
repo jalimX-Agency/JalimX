@@ -433,6 +433,15 @@
   .admin-toast { animation: none; }
 }
 
+/* The bar of a selection: up from below, once. */
+@keyframes admin-rise-in {
+  from { opacity: 0; transform: translateY(12px); }
+}
+.admin-rise { animation: admin-rise-in 180ms ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .admin-rise { animation: none; }
+}
+
 /* Perceived-performance rule: a skeleton that shows for under ~300 ms is a
    flash, not help. Hold it back that long; fast answers never show it. */
 @keyframes admin-skel-late {
