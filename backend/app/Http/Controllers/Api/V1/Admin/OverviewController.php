@@ -158,7 +158,11 @@ class OverviewController extends Controller
     }
 
     /**
-     * Months of a retainer that have not been invoiced.
+     * Months of a retainer that are to be paid and have not been invoiced.
+     *
+     * A month still running is not missing an invoice: it joins the list the
+     * day it is due. Work done for free (a price of 0) never owes one; work
+     * with no price at all stays, so that the price gets written.
      *
      * Looks back six months and no further: a year-old gap is not
      * something a reminder on a dashboard is going to fix, and a list that
@@ -171,6 +175,7 @@ class OverviewController extends Controller
         $retainers = $this->scope(Engagement::query(), 'client_id', 'money')
             ->where('billing', 'monthly')
             ->whereIn('status', RetainerBilling::BILLABLE_STATUSES)
+            ->where(fn (Builder $q) => $q->whereNull('budget')->orWhere('budget', '>', 0))
             ->with('client:id,name,currency')
             ->get();
 
@@ -181,7 +186,8 @@ class OverviewController extends Controller
 
         foreach ($retainers as $retainer) {
             foreach (RetainerBilling::months($retainer, $now, $lookback) as $month) {
-                if ($billed->has($retainer->id.'|'.$month->toDateString())) {
+                if (! RetainerBilling::isDue($retainer, $month, $now)
+                    || $billed->has($retainer->id.'|'.$month->toDateString())) {
                     continue;
                 }
 

@@ -59,6 +59,18 @@ class RetainerBilling
     }
 
     /**
+     * True once a month is to be paid: when its cycle closes, when it
+     * opens for a retainer paid in advance, or as soon as the work ended.
+     */
+    public static function isDue(Engagement $retainer, Carbon $month, Carbon $now): bool
+    {
+        $today = $now->copy()->startOfDay();
+
+        return $retainer->billingCycle($month)['due']->lte($today)
+            || ($retainer->ends_on && $retainer->ends_on->lt($today));
+    }
+
+    /**
      * What a month is worth in centimes, and the days it covers.
      *
      * A retainer that ends inside a cycle is billed for the days it ran:
