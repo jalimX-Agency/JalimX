@@ -127,9 +127,9 @@ class TeamControlTest extends TestCase
 
     public function test_deleting_needs_the_right_address_and_an_owner(): void
     {
-        $member = $this->member();
         $other = $this->member();
         $other->forceFill(['email' => 'other@example.test'])->save();
+        $member = $this->member();
 
         Sanctum::actingAs($this->owner());
         $this->deleteJson("/api/v1/admin/team/{$member->id}", [])->assertUnprocessable();
